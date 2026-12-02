@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>麻將影相標記計數器（單檔 HTML）</title>
+  <style>
+    :root {
+      --bg: #111318;
+      --panel: #1b1f27;
+      --text: #f3f5f8;
+      --muted: #9aa3b2;
+      --accent: #22c55e;
+      --accent-2: #3b82f6;
+      --danger: #ef4444;
+      --border: #2c3240;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang HK", "Noto Sans CJK TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .count-badge {
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #86efac;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .toolbar {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button, .file-label {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #242a36;
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+    }
+
+    button:active, .file-label:active {
+      transform: scale(0.98);
+    }
+
+    button.active {
+      background: var(--accent-2);
+      border-color: var(--accent-2);
+      color: #fff;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #08150c;
+    }
+
+    button.danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .zoom-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .zoom-box input[type="range"] {
+      width: 90px;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .workspace {
+      flex: 1;
+      overflow: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .empty-state {
+      max-width: 420px;
+      text-align: center;
+      background: var(--panel);
+      border: 1px dashed #3a4254;
+      border-radius: 16px;
+      padding: 28px 20px;
+      color: var(--muted);
+    }
+
+    .empty-state strong {
+      display: block;
+      color: var(--text);
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .canvas-wrap {
+      display: none;
+      transform-origin: top center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #000;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .hint-bar {
+      padding: 8px 16px;
+      font-size: 12px;
+      color: var(--muted);
+      background: #151820;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 54px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 24, 32, 0.95);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <h1>麻將影相標記計數</h1>
+      <p>手機影相或揀相後，點選或框選每隻牌自動計數</p>
+    </div>
+    <div class="count-badge" id="countBadge">已計：0 張</div>
+  </header>
+
+  <div class="toolbar">
+    <label class="file-label" for="photoInput">
+      📷 影相／揀相
+    </label>
+    <input id="photoInput" type="file" accept="image/*" capture="environment" />
+
+    <button id="tapModeBtn" class="active" type="button">● 點選計數</button>
+    <button id="boxModeBtn" type="button">▭ 框選計數</button>
+    <button id="undoBtn" type="button">↩ 撤銷</button>
+    <button id="clearBtn" class="danger" type="button">🗑 清除全部</button>
+    <button id="copyBtn" class="primary" type="button">📋 複製結果</button>
+
+    <div class="zoom-box">
+      <span>縮放</span>
+      <input id="zoomRange" type="range" min="1" max="3" step="0.1" value="1" />
+      <span id="zoomLabel">1.0x</span>
+    </div>
+  </div>
+
+  <main class="workspace" id="workspace">
+    <div class="empty-state" id="emptyState">
+      <strong>未載入麻將相片</strong>
+      撳上方「📷 影相／揀相」，影低排好嘅麻將牌。載入後可直接<strong>點一下</strong>每隻牌，或切換成<strong>框選計數</strong>拖曳框住每隻牌。
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="photoCanvas"></canvas>
+    </div>
+  </main>
+
+  <div class="hint-bar">
+    <span id="modeHint">目前模式：點選計數 — 喺每隻麻將牌上點一下即加 1 張。</span>
+    <span>提示：放大相片後再點選或框選，細牌更準確。</span>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const photoInput = document.getElementById("photoInput");
+    const tapModeBtn = document.getElementById("tapModeBtn");
+    const boxModeBtn = document.getElementById("boxModeBtn");
+    const undoBtn = document.getElementById("undoBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const zoomRange = document.getElementById("zoomRange");
+    const zoomLabel = document.getElementById("zoomLabel");
+    const countBadge = document.getElementById("countBadge");
+    const emptyState = document.getElementById("emptyState");
+    const canvasWrap = document.getElementById("canvasWrap");
+    const canvas = document.getElementById("photoCanvas");
+    const ctx = canvas.getContext("2d");
+    const modeHint = document.getElementById("modeHint");
+    const toast = document.getElementById("toast");
+
+    let mode = "tap"; // "tap" | "box"
+    let img = new Image();
+    let hasImage = false;
+    let marks = []; // { type: "tap", x, y } | { type: "box", x1, y1, x2, y2 }
+    let isDragging = false;
+    let dragStart = null;
+    let dragCurrent = null;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.remove("show"), 1800);
+    }
+
+    function updateCount() {
+      countBadge.textContent = `已計：${marks.length} 張`;
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+      tapModeBtn.classList.toggle("active", mode === "tap");
+      boxModeBtn.classList.toggle("active", mode === "box");
+      modeHint.textContent =
+        mode === "tap"
+          ? "目前模式：點選計數 — 喺每隻麻將牌上點一下即加 1 張。"
+          : "目前模式：框選計數 — 喺麻將牌上拖曳拉出矩形框即加 1 張。";
+    }
+
+    tapModeBtn.addEventListener("click", () => setMode("tap"));
+    boxModeBtn.addEventListener("click", () => setMode("box"));
+
+    zoomRange.addEventListener("input", () => {
+      const z = parseFloat(zoomRange.value);
+      zoomLabel.textContent = `${z.toFixed(1)}x`;
+      canvasWrap.style.transform = `scale(${z})`;
+      canvasWrap.style.marginBottom = `${Math.max(0, (canvas.getBoundingClientRect().height - canvas.clientHeight))}px`;
+    });
+
+    photoInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        img = new Image();
+        img.onload = () => {
+          // 限制最大邊長以保持手機瀏覽器流暢
+          const maxDim = 1600;
+          let w = img.naturalWidth;
+          let h = img.naturalHeight;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          hasImage = true;
+          marks = [];
+          zoomRange.value = "1";
+          zoomLabel.textContent = "1.0x";
+          canvasWrap.style.transform = "scale(1)";
+          emptyState.style.display = "none";
+          canvasWrap.style.display = "block";
+          updateCount();
+          render();
+          showToast("相片已載入，可以開始標記");
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function getCanvasPoint(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: Math.max(0, Math.min(canvas.width, (clientX - rect.left) * scaleX)),
+        y: Math.max(0, Math.min(canvas.height, (clientY - rect.top) * scaleY))
+      };
+    }
+
+    function render() {
+      if (!hasImage) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      const baseScale = Math.max(1, canvas.width / 800);
+
+      marks.forEach((m, idx) => {
+        const num = idx + 1;
+        if (m.type === "tap") {
+          const r = 16 * baseScale;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(34, 197, 94, 0.88)";
+          ctx.fill();
+          ctx.lineWidth = 2.5 * baseScale;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+
+          ctx.fillStyle = "#08150c";
+          ctx.font = `bold ${Math.round(14 * baseScale)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(num), m.x, m.y + 0.5 * baseScale);
+        } else if (m.type === "box") {
+          const x = Math.min(m.x1, m.x2);
+          const y = Math.min(m.y1, m.y2);
+          const w = Math.abs(m.x2 - m.x1);
+          const h = Math.abs(m.y2 - m.y1);
+
+          ctx.fillStyle = "rgba(59, 130, 246, 0.20)";
+          ctx.fillRect(x, y, w, h);
+          ctx.lineWidth = 3 * baseScale;
+          ctx.strokeStyle = "#60a5fa";
+          ctx.strokeRect(x, y, w, h);
+
+          const tagW = Math.max(26 * baseScale, String(num).length * 10 * baseScale + 10 * baseScale);
+          const tagH = 22 * baseScale;
+          const tagY = y >= tagH ? y - tagH : y;
+
+          ctx.fillStyle = "#2563eb";
+          ctx.fillRect(x, tagY, tagW, tagH);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `bold ${Math.round(13 * baseScale)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(num), x + tagW / 2, tagY + tagH / 2 + 0.5 * baseScale);
+        }
+      });
+
+      if (isDragging && dragStart && dragCurrent && mode === "box") {
+        const x = Math.min(dragStart.x, dragCurrent.x);
+        const y = Math.min(dragStart.y, dragCurrent.y);
+        const w = Math.abs(dragCurrent.x - dragStart.x);
+        const h = Math.abs(dragCurrent.y - dragStart.y);
+
+        ctx.save();
+        ctx.setLineDash([8 * baseScale, 6 * baseScale]);
+        ctx.lineWidth = 2.5 * baseScale;
+        ctx.strokeStyle = "#facc15";
+        ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x, y, w, h);
+        ctx.restore();
+      }
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!hasImage) return;
+      canvas.setPointerCapture(e.pointerId);
+      const pt = getCanvasPoint(e.clientX, e.clientY);
+
+      if (mode === "tap") {
+        marks.push({ type: "tap", x: pt.x, y: pt.y });
+        updateCount();
+        render();
+      } else if (mode === "box") {
+        isDragging = true;
+        dragStart = pt;
+        dragCurrent = pt;
+        render();
+      }
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isDragging || mode !== "box") return;
+      dragCurrent = getCanvasPoint(e.clientX, e.clientY);
+      render();
+    });
+
+    canvas.addEventListener("pointerup", (e) => {
+      if (!isDragging || mode !== "box") return;
+      isDragging = false;
+      const endPt = getCanvasPoint(e.clientX, e.clientY);
+      const dx = Math.abs(endPt.x - dragStart.x);
+      const dy = Math.abs(endPt.y - dragStart.y);
+
+      // 避免誤觸極細框；若幾乎冇拖曳則當作點選計 1 張
+      if (dx < 8 && dy < 8) {
+        marks.push({ type: "tap", x: endPt.x, y: endPt.y });
+      } else {
+        marks.push({
+          type: "box",
+          x1: dragStart.x,
+          y1: dragStart.y,
+          x2: endPt.x,
+          y2: endPt.y
+        });
+      }
+
+      dragStart = null;
+      dragCurrent = null;
+      updateCount();
+      render();
+    });
+
+    undoBtn.addEventListener("click", () => {
+      if (!marks.length) return;
+      marks.pop();
+      updateCount();
+      render();
+      showToast("已撤銷最後一筆");
+    });
+
+    clearBtn.addEventListener("click", () => {
+      if (!marks.length) return;
+      marks = [];
+      updateCount();
+      render();
+      showToast("已清除所有標記");
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      const now = new Date().toLocaleString("zh-HK");
+      const summary = `麻將點算結果：共 ${marks.length} 張（${now}）`;
+      try {
+        await navigator.clipboard.writeText(summary);
+        showToast(`已複製：${summary}`);
+      } catch {
+        showToast(summary);
+      }
+    });
+  </script>
+</body>
+</html>
