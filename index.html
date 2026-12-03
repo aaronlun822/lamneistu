@@ -2951,7 +2951,7 @@ function setupTableScrollArrows() {
     right.classList.toggle('can-move', scrollable && container.scrollLeft < maxScroll - 2);
   };
   const move = direction => {
-    const amount = Math.max(240, Math.floor(container.clientWidth * 0.7));
+    const amount = 350;
     container.scrollBy({ left: direction * amount, behavior: 'smooth' });
   };
   left.addEventListener('click', () => move(-1));
