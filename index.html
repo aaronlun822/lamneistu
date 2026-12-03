@@ -2194,7 +2194,6 @@ let activeSheetName = '';
 let currentSortCol = 'total';
 let sortAscending = false;
 let focusedDateCol = null;
-let profileRequestToken = 0;
 let rawPlayers = [];
 let rawGames = [];
 let rawResults = [];
@@ -2719,8 +2718,7 @@ function renderControls() {
     return;
   }
 
-  // 【正常模式控制列】
-  const monthNames = allSheetNames.filter(name => name !== '年度排名');
+  const monthNames = allSheetNames.filter(name => name !== '年度排名').reverse();
   const hasMonths = monthNames.length > 0;
   const yearMenuHtml = availableYears.map(year => {
     const selected = Number(year) === Number(activeYear);
@@ -3058,13 +3056,13 @@ function addOutcome(record, score) {
 }
 
 function collectPlayerStats(playerName) {
-  const stats = {
-    name: playerName,
-    month: { games: 0, wins: 0, losses: 0, draws: 0, total: 0, scores: [], sheetName: '' },
-    year: { games: 0, wins: 0, losses: 0, draws: 0, total: 0, scores: [] },
-    recent: [],
-    opponents: {}
-  };
+const stats = {
+  name: playerName,
+  month: { games: 0, wins: 0, losses: 0, draws: 0, total: 0, scores: [] },
+  year: { games: 0, wins: 0, losses: 0, draws: 0, total: 0, scores: [] },
+  recent: [],
+  opponents: {}
+};
   let profileMonthName = activeSheetName;
   if (profileMonthName === '年度排名') {
     const selectedMonthName = activeMonthNo !== null ? monthName(activeMonthNo) : '';
@@ -3073,7 +3071,6 @@ function collectPlayerStats(playerName) {
       : allSheetNames.filter(n => n !== '年度排名').slice(-1)[0] || '';
   }
   stats.profileMonthName = profileMonthName;
-  stats.month.sheetName = profileMonthName;
   const targetMonthNo = profileMonthName ? Number(globalData[profileMonthName]?.[0]?.[0]) || 0 : 0;
 
   [...rawGames]
@@ -3096,13 +3093,15 @@ function collectPlayerStats(playerName) {
       game.results.forEach(op => {
         if (op.playerName === playerName) return;
         if (!stats.opponents[op.playerName]) {
-          stats.opponents[op.playerName] = { name: op.playerName, games: 0, wins: 0, losses: 0, draws: 0 };
+          stats.opponents[op.playerName] = {
+            name: op.playerName,
+            games: 0,
+            netScore: 0
+          };
         }
         const duel = stats.opponents[op.playerName];
         duel.games++;
-        if (mine.score > 0 && op.score < 0) duel.wins++;
-        else if (mine.score < 0 && op.score > 0) duel.losses++;
-        else duel.draws++;
+        duel.netScore += mine.score;
       });
     });
 
@@ -3162,14 +3161,15 @@ function renderProfileStats(stats) {
     return `<button type="button" class="recent-game ${cls}" data-game-id="${escapeHtml(String(g.gameId))}" title="${escapeHtml(g.sheet)} ${escapeHtml(g.date)}" aria-label="${escapeHtml(gameLabel)}">${scoreText}</button>`;
   }).join('') : `<div class="profile-empty">暫無參加紀錄</div>`;
 
-  const opponents = Object.values(stats.opponents)
-    .filter(o => o.games >= 3)
-    .map(o => ({ ...o, rate: o.games ? o.wins / o.games : 0 }))
-    .sort((a, b) => a.rate - b.rate || b.games - a.games || a.name.localeCompare(b.name));
-  const potentialNemesis = opponents[0] || null;
-  const nemesis = (potentialNemesis && potentialNemesis.rate < .5) ? potentialNemesis : null;
-  const potentialBenefactor = opponents.length ? opponents[opponents.length - 1] : null;
-  const benefactor = (potentialBenefactor && potentialBenefactor.rate > .5) ? potentialBenefactor : null;
+  const opponentList = Object.values(stats.opponents);
+
+  const nemesis = opponentList
+    .filter(o => o.netScore < 0)
+    .sort((a, b) => a.netScore - b.netScore || b.games - a.games || a.name.localeCompare(b.name))[0] || null;
+
+  const benefactor = opponentList
+    .filter(o => o.netScore > 0)
+    .sort((a, b) => b.netScore - a.netScore || b.games - a.games || a.name.localeCompare(b.name))[0] || null;
 
   let best = null, worst = null;
   if (y.scores.length) {
@@ -3195,12 +3195,12 @@ function renderProfileStats(stats) {
       <div class="profile-stat"><div class="profile-stat-label">總分</div><div class="profile-stat-value ${signedClass(y.total)}">${signedNumber(y.total)}</div></div>
     </div></section>
     <section class="profile-section"><div class="profile-section-title">本年近期 10 場</div><div class="recent-grid">${recentHtml}</div><div class="recent-meta"><span>最新 → 最舊</span><span>近 ${stats.recent.length} 場勝率 ${pct(stats.recent.filter(g => g.score > 0).length, stats.recent.length)}</span></div></section>
-    <section class="profile-section"><div class="profile-section-title">魔鬼 / 天使</div><div class="duel-grid">
+<section class="profile-section"><div class="profile-section-title">魔鬼 / 天使</div><div class="duel-grid">
       ${nemesis
-        ? `<button type="button" class="duel-card clickable" data-player="${escapeHtml(stats.name)}" data-opponent="${escapeHtml(nemesis.name)}"><div class="duel-label">😈 魔鬼</div><div class="duel-opponent">${escapeHtml(nemesis.name)}</div><div class="duel-rate">勝率 ${pct(nemesis.wins, nemesis.games)}</div><div class="duel-note">共 ${nemesis.games} 場</div></button>`
+        ? `<button type="button" class="duel-card clickable" data-player="${escapeHtml(stats.name)}" data-opponent="${escapeHtml(nemesis.name)}"><div class="duel-label">😈 魔鬼</div><div class="duel-opponent">${escapeHtml(nemesis.name)}</div><div class="duel-rate lose">同場總計 ${signedNumber(nemesis.netScore)}</div><div class="duel-note">共 ${nemesis.games} 場</div></button>`
         : `<div class="duel-card"><div class="duel-label">😈 魔鬼</div><div class="duel-opponent" style="text-align:center;margin-top:12px;color:var(--text-tertiary);font-weight:normal;font-size:24px;line-height:1.5;">-</div></div>`}
       ${benefactor
-        ? `<button type="button" class="duel-card clickable" data-player="${escapeHtml(stats.name)}" data-opponent="${escapeHtml(benefactor.name)}"><div class="duel-label">😇 天使</div><div class="duel-opponent">${escapeHtml(benefactor.name)}</div><div class="duel-rate">勝率 ${pct(benefactor.wins, benefactor.games)}</div><div class="duel-note">共 ${benefactor.games} 場</div></button>`
+        ? `<button type="button" class="duel-card clickable" data-player="${escapeHtml(stats.name)}" data-opponent="${escapeHtml(benefactor.name)}"><div class="duel-label">😇 天使</div><div class="duel-opponent">${escapeHtml(benefactor.name)}</div><div class="duel-rate win">同場總計 ${signedNumber(benefactor.netScore)}</div><div class="duel-note">共 ${benefactor.games} 場</div></button>`
         : `<div class="duel-card"><div class="duel-label">😇 天使</div><div class="duel-opponent" style="text-align:center;margin-top:12px;color:var(--text-tertiary);font-weight:normal;font-size:24px;line-height:1.5;">-</div></div>`}
     </div></section>
     <section class="profile-section"><div class="profile-section-title">最佳 / 最差單局</div><div class="record-row"><div class="record-label">最佳單局</div><div class="record-value ${signedClass(best)}">${best === null ? '-' : signedNumber(best)}</div></div><div class="record-row"><div class="record-label">最差單局</div><div class="record-value ${signedClass(worst)}">${worst === null ? '-' : signedNumber(worst)}</div></div></section>`;
@@ -3231,16 +3231,12 @@ function renderProfileStats(stats) {
 }
 
 function openPlayerProfile(playerName) {
-  const token = ++profileRequestToken;
   document.getElementById('profileName').textContent = playerName;
-  document.getElementById('profileSubtitle').textContent = `整理 ${activeYear} 戰績…`;
-  document.getElementById('profileBody').innerHTML = `<section class="profile-section"><div class="sk-box" style="height:18px;width:35%;margin-bottom:12px;"></div><div class="profile-grid">${Array(4).fill('<div class="profile-stat"><div class="sk-box" style="height:12px;width:55%;margin-bottom:7px;"></div><div class="sk-box" style="height:20px;width:70%;"></div></div>').join('')}</div></section>`;
   document.body.classList.add('profile-open');
   document.getElementById('profileBackdrop').classList.add('show');
   document.getElementById('profileSheet').classList.add('show');
   document.getElementById('profileBackdrop').setAttribute('aria-hidden', 'false');
   document.getElementById('profileSheet').setAttribute('aria-hidden', 'false');
-  if (token !== profileRequestToken) return;
   const stats = collectPlayerStats(playerName);
   const currentRank = getOverallRank(playerName);
   document.getElementById('profileSubtitle').textContent = `${stats.profileMonthName || activeYear + ' 年'} · ${currentRank ? `歷年總排名 ${currentRank}` : '玩家資料'}`;
@@ -3248,7 +3244,6 @@ function openPlayerProfile(playerName) {
 }
 
 function closePlayerProfile() {
-  profileRequestToken++;
   const backdrop = document.getElementById('profileBackdrop');
   const sheet = document.getElementById('profileSheet');
   backdrop.classList.remove('show');
