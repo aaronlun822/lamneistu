@@ -1,508 +1,515 @@
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>麻將影相標記計數器（單檔 HTML）</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" id="metaThemeColor" content="#F2F2F7">
+  <title>麻將辨識 · Lam Nei Studio</title>
+  <script>
+    (function () {
+      const THEME_STORAGE_KEY = 'lam-nei-theme';
+      const VALID_THEMES = ['light', 'dark'];
+      const THEME_COLORS = { light: '#F2F2F7', dark: '#11151B' };
+      let savedTheme = 'light';
+      try {
+        const storedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+        if (VALID_THEMES.includes(storedTheme)) savedTheme = storedTheme;
+      } catch (error) {}
+      document.documentElement.setAttribute('data-theme', savedTheme);
+      document.documentElement.style.colorScheme = savedTheme;
+      const metaTheme = document.getElementById('metaThemeColor');
+      if (metaTheme) metaTheme.setAttribute('content', THEME_COLORS[savedTheme]);
+    })();
+  </script>
   <style>
     :root {
-      --bg: #111318;
-      --panel: #1b1f27;
-      --text: #f3f5f8;
-      --muted: #9aa3b2;
-      --accent: #22c55e;
-      --accent-2: #3b82f6;
-      --danger: #ef4444;
-      --border: #2c3240;
+      color-scheme: light;
+      --bg-main: #F2F2F7;
+      --bg-muted: #F2F2F7;
+      --bg-hover: #EAEAEE;
+      --surface: #FFFFFF;
+      --text-primary: #1C1C1E;
+      --text-secondary: #55565C;
+      --text-tertiary: #686A73;
+      --text-on-solid: #FFFFFF;
+      --border: #E5E5EA;
+      --border-strong: #D1D1D6;
+      --accent: #0068D7;
+      --accent-strong: #0056B3;
+      --accent-soft: #F0F7FF;
+      --positive: #218A45;
+      --positive-bg: #EAF8EE;
+      --negative: #D92D20;
+      --negative-bg: #FFF0EF;
+      --skeleton: #E5E5EA;
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg-main: #11151B;
+      --bg-muted: #242B35;
+      --bg-hover: #303946;
+      --surface: #1B2029;
+      --text-primary: #F0F2F5;
+      --text-secondary: #C1C8D2;
+      --text-tertiary: #A4ADBA;
+      --text-on-solid: #FFFFFF;
+      --border: #343D49;
+      --border-strong: #4A5564;
+      --accent: #83B2FF;
+      --accent-strong: #A6C8FF;
+      --accent-soft: #24364F;
+      --positive: #5BD98D;
+      --positive-bg: #1B3B2A;
+      --negative: #FF827A;
+      --negative-bg: #442727;
+      --skeleton: #343D49;
     }
+
+    * { box-sizing: border-box; }
 
     body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang HK", "Noto Sans CJK TC", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
+      padding: calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+      transition: background-color .18s ease, color .18s ease;
     }
 
-    header {
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .header-wrapper {
+      position: relative;
       display: flex;
+      justify-content: center;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      position: sticky;
-      top: 0;
-      z-index: 20;
+      margin-bottom: 20px;
     }
 
-    .title-group h1 {
-      margin: 0;
-      font-size: 16px;
+    .back-link {
+      position: absolute;
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .back-link:hover { background: var(--bg-hover); }
+
+    h1 {
+      font-size: 22px;
       font-weight: 700;
+      margin: 0;
     }
 
-    .title-group p {
-      margin: 2px 0 0;
-      font-size: 12px;
-      color: var(--muted);
+    .card {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+      border: 1px solid var(--border);
     }
 
-    .count-badge {
-      background: rgba(34, 197, 94, 0.16);
-      border: 1px solid rgba(34, 197, 94, 0.45);
-      color: #86efac;
-      padding: 6px 14px;
-      border-radius: 999px;
+    .section-title {
       font-size: 15px;
       font-weight: 700;
-      white-space: nowrap;
+      margin: 0 0 12px;
     }
 
-    .toolbar {
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 14px;
+    .upload-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 48px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-muted);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background-color .16s ease, border-color .16s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .action-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+    .action-btn:active { transform: scale(.985); }
+
+    .primary-btn {
+      width: 100%;
+      height: 46px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 13px;
+      background-color: #0068D7;
+      color: #FFFFFF;
+      font: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 104, 215, .18);
+    }
+    .primary-btn:hover:not(:disabled) { background-color: #0056B3; }
+    .primary-btn:disabled { opacity: .55; cursor: default; }
+
+    .preview-box {
+      margin-top: 14px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg-muted);
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .preview-box.show { display: block; }
+    .preview-box img {
+      display: block;
+      width: 100%;
+      max-height: 360px;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .status-text {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--text-tertiary);
+      text-align: center;
+      min-height: 18px;
+    }
+    .status-text.error { color: var(--negative); }
+
+    .result-card { display: none; }
+    .result-card.show { display: block; }
+
+    .result-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: var(--text-tertiary);
+    }
+
+    .tile-chips {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
+      gap: 7px;
+      margin-bottom: 14px;
     }
 
-    button, .file-label {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: #242a36;
-      color: var(--text);
-      padding: 8px 12px;
+    .tile-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      padding: 7px 10px;
       border-radius: 10px;
+      background: var(--bg-muted);
+      border: 1px solid var(--border);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .result-text-box {
+      width: 100%;
+      min-height: 84px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-muted);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 15px;
+      line-height: 1.55;
+      resize: vertical;
+    }
+
+    .copy-btn {
+      margin-top: 10px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-muted);
+      color: var(--text-primary);
+      font: inherit;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      user-select: none;
     }
+    .copy-btn:hover { background: var(--bg-hover); }
 
-    button:active, .file-label:active {
-      transform: scale(0.98);
+    .sk-box {
+      background: var(--skeleton);
+      border-radius: 8px;
+      animation: sk-pulse 1.5s infinite ease-in-out;
     }
-
-    button.active {
-      background: var(--accent-2);
-      border-color: var(--accent-2);
-      color: #fff;
-    }
-
-    button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #08150c;
-    }
-
-    button.danger {
-      background: rgba(239, 68, 68, 0.14);
-      border-color: rgba(239, 68, 68, 0.4);
-      color: #fca5a5;
-    }
-
-    .zoom-box {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-left: auto;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .zoom-box input[type="range"] {
-      width: 90px;
-    }
-
-    input[type="file"] {
-      display: none;
-    }
-
-    .workspace {
-      flex: 1;
-      overflow: auto;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-    }
-
-    .empty-state {
-      max-width: 420px;
-      text-align: center;
-      background: var(--panel);
-      border: 1px dashed #3a4254;
-      border-radius: 16px;
-      padding: 28px 20px;
-      color: var(--muted);
-    }
-
-    .empty-state strong {
-      display: block;
-      color: var(--text);
-      font-size: 16px;
-      margin-bottom: 8px;
-    }
-
-    .canvas-wrap {
-      display: none;
-      transform-origin: top center;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      background: #000;
-      touch-action: none;
-    }
-
-    canvas {
-      display: block;
-      max-width: 100%;
-      height: auto;
-    }
-
-    .hint-bar {
-      padding: 8px 16px;
-      font-size: 12px;
-      color: var(--muted);
-      background: #151820;
-      border-top: 1px solid var(--border);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 54px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(20, 24, 32, 0.95);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 12px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-      z-index: 50;
-    }
-
-    .toast.show {
-      opacity: 1;
+    @keyframes sk-pulse {
+      0%, 100% { opacity: .45; }
+      50% { opacity: 1; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="title-group">
-      <h1>麻將影相標記計數</h1>
-      <p>手機影相或揀相後，點選或框選每隻牌自動計數</p>
+  <div class="container">
+    <div class="header-wrapper">
+      <a href="index.html" class="back-link">‹ 返回</a>
+      <h1>麻將辨識</h1>
     </div>
-    <div class="count-badge" id="countBadge">已計：0 張</div>
-  </header>
 
-  <div class="toolbar">
-    <label class="file-label" for="photoInput">
-      📷 影相／揀相
-    </label>
-    <input id="photoInput" type="file" accept="image/*" capture="environment" />
+    <section class="card">
+      <h2 class="section-title">拍照或上傳已吃糊相片</h2>
 
-    <button id="tapModeBtn" class="active" type="button">● 點選計數</button>
-    <button id="boxModeBtn" type="button">▭ 框選計數</button>
-    <button id="undoBtn" type="button">↩ 撤銷</button>
-    <button id="clearBtn" class="danger" type="button">🗑 清除全部</button>
-    <button id="copyBtn" class="primary" type="button">📋 複製結果</button>
+      <!-- 隱藏的檔案輸入框：一個開相機、一個開相簿 -->
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+      <input type="file" id="galleryInput" accept="image/*" hidden>
 
-    <div class="zoom-box">
-      <span>縮放</span>
-      <input id="zoomRange" type="range" min="1" max="3" step="0.1" value="1" />
-      <span id="zoomLabel">1.0x</span>
-    </div>
+      <div class="upload-actions">
+        <button type="button" class="action-btn" id="cameraBtn">📷 拍照</button>
+        <button type="button" class="action-btn" id="galleryBtn">🖼️ 上傳相片</button>
+      </div>
+
+      <div id="previewBox" class="preview-box">
+        <img id="previewImg" alt="麻將相片預覽">
+      </div>
+
+      <button type="button" id="recognizeBtn" class="primary-btn" disabled>辨識麻將</button>
+      <div id="statusText" class="status-text">請先拍照或選擇一張清晰的麻將相片</div>
+    </section>
+
+    <section id="resultCard" class="card result-card">
+      <h2 class="section-title">辨識結果</h2>
+      <div class="result-meta">
+        <span id="tileCountText">共 0 張</span>
+        <span id="flowerCountText">花牌 0 張</span>
+      </div>
+      <div id="tileChips" class="tile-chips"></div>
+      <textarea id="resultTextBox" class="result-text-box" readonly></textarea>
+      <button type="button" id="copyResultBtn" class="copy-btn">複製牌面文字</button>
+    </section>
   </div>
-
-  <main class="workspace" id="workspace">
-    <div class="empty-state" id="emptyState">
-      <strong>未載入麻將相片</strong>
-      撳上方「📷 影相／揀相」，影低排好嘅麻將牌。載入後可直接<strong>點一下</strong>每隻牌，或切換成<strong>框選計數</strong>拖曳框住每隻牌。
-    </div>
-
-    <div class="canvas-wrap" id="canvasWrap">
-      <canvas id="photoCanvas"></canvas>
-    </div>
-  </main>
-
-  <div class="hint-bar">
-    <span id="modeHint">目前模式：點選計數 — 喺每隻麻將牌上點一下即加 1 張。</span>
-    <span>提示：放大相片後再點選或框選，細牌更準確。</span>
-  </div>
-
-  <div class="toast" id="toast"></div>
 
   <script>
-    const photoInput = document.getElementById("photoInput");
-    const tapModeBtn = document.getElementById("tapModeBtn");
-    const boxModeBtn = document.getElementById("boxModeBtn");
-    const undoBtn = document.getElementById("undoBtn");
-    const clearBtn = document.getElementById("clearBtn");
-    const copyBtn = document.getElementById("copyBtn");
-    const zoomRange = document.getElementById("zoomRange");
-    const zoomLabel = document.getElementById("zoomLabel");
-    const countBadge = document.getElementById("countBadge");
-    const emptyState = document.getElementById("emptyState");
-    const canvasWrap = document.getElementById("canvasWrap");
-    const canvas = document.getElementById("photoCanvas");
-    const ctx = canvas.getContext("2d");
-    const modeHint = document.getElementById("modeHint");
-    const toast = document.getElementById("toast");
+    // =========================================================
+    // 1. 設定區（測試用：填入你的 Gemini API Key）
+    //    正式上線建議改為呼叫 Supabase Edge Function 以保護 Key
+    // =========================================================
+    const GEMINI_API_KEY = 'YOUR_GEMINI_API_KEY';
+    const GEMINI_MODEL = 'gemini-2.5-flash';
 
-    let mode = "tap"; // "tap" | "box"
-    let img = new Image();
-    let hasImage = false;
-    let marks = []; // { type: "tap", x, y } | { type: "box", x1, y1, x2, y2 }
-    let isDragging = false;
-    let dragStart = null;
-    let dragCurrent = null;
+    let selectedImageBase64 = '';
+    let selectedImageMime = 'image/jpeg';
 
-    function showToast(msg) {
-      toast.textContent = msg;
-      toast.classList.add("show");
-      clearTimeout(showToast._timer);
-      showToast._timer = setTimeout(() => toast.classList.remove("show"), 1800);
+    const cameraInput = document.getElementById('cameraInput');
+    const galleryInput = document.getElementById('galleryInput');
+    const cameraBtn = document.getElementById('cameraBtn');
+    const galleryBtn = document.getElementById('galleryBtn');
+    const previewBox = document.getElementById('previewBox');
+    const previewImg = document.getElementById('previewImg');
+    const recognizeBtn = document.getElementById('recognizeBtn');
+    const statusText = document.getElementById('statusText');
+    const resultCard = document.getElementById('resultCard');
+    const tileCountText = document.getElementById('tileCountText');
+    const flowerCountText = document.getElementById('flowerCountText');
+    const tileChips = document.getElementById('tileChips');
+    const resultTextBox = document.getElementById('resultTextBox');
+    const copyResultBtn = document.getElementById('copyResultBtn');
+
+    function setStatus(message, isError = false) {
+      statusText.textContent = message;
+      statusText.classList.toggle('error', isError);
     }
 
-    function updateCount() {
-      countBadge.textContent = `已計：${marks.length} 張`;
-    }
-
-    function setMode(newMode) {
-      mode = newMode;
-      tapModeBtn.classList.toggle("active", mode === "tap");
-      boxModeBtn.classList.toggle("active", mode === "box");
-      modeHint.textContent =
-        mode === "tap"
-          ? "目前模式：點選計數 — 喺每隻麻將牌上點一下即加 1 張。"
-          : "目前模式：框選計數 — 喺麻將牌上拖曳拉出矩形框即加 1 張。";
-    }
-
-    tapModeBtn.addEventListener("click", () => setMode("tap"));
-    boxModeBtn.addEventListener("click", () => setMode("box"));
-
-    zoomRange.addEventListener("input", () => {
-      const z = parseFloat(zoomRange.value);
-      zoomLabel.textContent = `${z.toFixed(1)}x`;
-      canvasWrap.style.transform = `scale(${z})`;
-      canvasWrap.style.marginBottom = `${Math.max(0, (canvas.getBoundingClientRect().height - canvas.clientHeight))}px`;
-    });
-
-    photoInput.addEventListener("change", (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        img = new Image();
-        img.onload = () => {
-          // 限制最大邊長以保持手機瀏覽器流暢
-          const maxDim = 1600;
-          let w = img.naturalWidth;
-          let h = img.naturalHeight;
-          if (w > maxDim || h > maxDim) {
-            if (w >= h) {
-              h = Math.round((h * maxDim) / w);
-              w = maxDim;
-            } else {
-              w = Math.round((w * maxDim) / h);
-              h = maxDim;
+    // =========================================================
+    // 2. 圖片壓縮工具（縮小至最長邊 1280px，節省流量與加速辨識）
+    // =========================================================
+    function compressImageToBase64(file, maxSize = 1280, quality = 0.85) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('讀取相片失敗'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('無法解析相片格式'));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxSize || height > maxSize) {
+              if (width > height) {
+                height = Math.round((height * maxSize) / width);
+                width = maxSize;
+              } else {
+                width = Math.round((width * maxSize) / height);
+                height = maxSize;
+              }
             }
-          }
-          canvas.width = w;
-          canvas.height = h;
-          hasImage = true;
-          marks = [];
-          zoomRange.value = "1";
-          zoomLabel.textContent = "1.0x";
-          canvasWrap.style.transform = "scale(1)";
-          emptyState.style.display = "none";
-          canvasWrap.style.display = "block";
-          updateCount();
-          render();
-          showToast("相片已載入，可以開始標記");
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const base64 = dataUrl.split(',')[1];
+            resolve({ dataUrl, base64, mimeType: 'image/jpeg' });
+          };
+          img.src = reader.result;
         };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
-
-    function getCanvasPoint(clientX, clientY) {
-      const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
-      return {
-        x: Math.max(0, Math.min(canvas.width, (clientX - rect.left) * scaleX)),
-        y: Math.max(0, Math.min(canvas.height, (clientY - rect.top) * scaleY))
-      };
+        reader.readAsDataURL(file);
+      });
     }
 
-    function render() {
-      if (!hasImage) return;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    // =========================================================
+    // 3. 核心辨識 Function（獨立封裝，方便日後替換成 Supabase Function）
+    // =========================================================
+    async function recognizeMahjongTiles(base64Image, mimeType = 'image/jpeg') {
+      if (!GEMINI_API_KEY || GEMINI_API_KEY === 'YOUR_GEMINI_API_KEY') {
+        throw new Error('請先在程式碼中填入 GEMINI_API_KEY。');
+      }
 
-      const baseScale = Math.max(1, canvas.width / 800);
+      const prompt = `
+你是一個專業的香港麻將牌面辨識助手。
+請仔細辨識這張相片中所有亮出的麻將牌（由左至右順序），並嚴格只回傳以下 JSON 格式（不要加上 Markdown 程式碼區塊標記）：
+{
+  "tiles": ["一萬", "二萬", "三萬"],
+  "flowers": ["春", "梅"],
+  "notes": "如有反光或模糊不確定的牌，簡短備註；若清楚則留空字串"
+}
 
-      marks.forEach((m, idx) => {
-        const num = idx + 1;
-        if (m.type === "tap") {
-          const r = 16 * baseScale;
-          ctx.beginPath();
-          ctx.arc(m.x, m.y, r, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(34, 197, 94, 0.88)";
-          ctx.fill();
-          ctx.lineWidth = 2.5 * baseScale;
-          ctx.strokeStyle = "#ffffff";
-          ctx.stroke();
+命名規範：
+- 萬子：一萬、二萬、三萬、四萬、五萬、六萬、七萬、八萬、九萬
+- 筒子：一筒、二筒、三筒、四筒、五筒、六筒、七筒、八筒、九筒
+- 索子：一索、二索、三索、四索、五索、六索、七索、八索、九索
+- 番子：東、南、西、北、中、發、白
+- 花牌（放入 flowers 陣列）：春、夏、秋、冬、梅、蘭、菊、竹
+`;
 
-          ctx.fillStyle = "#08150c";
-          ctx.font = `bold ${Math.round(14 * baseScale)}px sans-serif`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(String(num), m.x, m.y + 0.5 * baseScale);
-        } else if (m.type === "box") {
-          const x = Math.min(m.x1, m.x2);
-          const y = Math.min(m.y1, m.y2);
-          const w = Math.abs(m.x2 - m.x1);
-          const h = Math.abs(m.y2 - m.y1);
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
 
-          ctx.fillStyle = "rgba(59, 130, 246, 0.20)";
-          ctx.fillRect(x, y, w, h);
-          ctx.lineWidth = 3 * baseScale;
-          ctx.strokeStyle = "#60a5fa";
-          ctx.strokeRect(x, y, w, h);
-
-          const tagW = Math.max(26 * baseScale, String(num).length * 10 * baseScale + 10 * baseScale);
-          const tagH = 22 * baseScale;
-          const tagY = y >= tagH ? y - tagH : y;
-
-          ctx.fillStyle = "#2563eb";
-          ctx.fillRect(x, tagY, tagW, tagH);
-
-          ctx.fillStyle = "#ffffff";
-          ctx.font = `bold ${Math.round(13 * baseScale)}px sans-serif`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(String(num), x + tagW / 2, tagY + tagH / 2 + 0.5 * baseScale);
-        }
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mimeType, data: base64Image } }
+            ]
+          }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json'
+          }
+        })
       });
 
-      if (isDragging && dragStart && dragCurrent && mode === "box") {
-        const x = Math.min(dragStart.x, dragCurrent.x);
-        const y = Math.min(dragStart.y, dragCurrent.y);
-        const w = Math.abs(dragCurrent.x - dragStart.x);
-        const h = Math.abs(dragCurrent.y - dragStart.y);
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `API 請求失敗 (${response.status})`);
+      }
 
-        ctx.save();
-        ctx.setLineDash([8 * baseScale, 6 * baseScale]);
-        ctx.lineWidth = 2.5 * baseScale;
-        ctx.strokeStyle = "#facc15";
-        ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeRect(x, y, w, h);
-        ctx.restore();
+      const data = await response.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!rawText) throw new Error('模型沒有回傳辨識結果。');
+
+      const parsed = JSON.parse(rawText);
+      return {
+        tiles: Array.isArray(parsed.tiles) ? parsed.tiles : [],
+        flowers: Array.isArray(parsed.flowers) ? parsed.flowers : [],
+        notes: parsed.notes || ''
+      };
+    }
+
+    // =========================================================
+    // 4. 畫面互動與結果呈現
+    // =========================================================
+    async function handleFileSelected(file) {
+      if (!file) return;
+      resultCard.classList.remove('show');
+      setStatus('正在處理相片…');
+      try {
+        const compressed = await compressImageToBase64(file);
+        selectedImageBase64 = compressed.base64;
+        selectedImageMime = compressed.mimeType;
+        previewImg.src = compressed.dataUrl;
+        previewBox.classList.add('show');
+        recognizeBtn.disabled = false;
+        setStatus('相片已就緒，請按「辨識麻將」');
+      } catch (err) {
+        selectedImageBase64 = '';
+        recognizeBtn.disabled = true;
+        setStatus(err.message || '相片處理失敗', true);
       }
     }
 
-    canvas.addEventListener("pointerdown", (e) => {
-      if (!hasImage) return;
-      canvas.setPointerCapture(e.pointerId);
-      const pt = getCanvasPoint(e.clientX, e.clientY);
+    function renderRecognitionResult({ tiles, flowers, notes }) {
+      tileCountText.textContent = `手牌共 ${tiles.length} 張`;
+      flowerCountText.textContent = `花牌 ${flowers.length} 張`;
 
-      if (mode === "tap") {
-        marks.push({ type: "tap", x: pt.x, y: pt.y });
-        updateCount();
-        render();
-      } else if (mode === "box") {
-        isDragging = true;
-        dragStart = pt;
-        dragCurrent = pt;
-        render();
-      }
-    });
+      const allDisplay = [...tiles, ...flowers.map(f => `🌸${f}`)];
+      tileChips.innerHTML = allDisplay.length
+        ? allDisplay.map(t => `<span class="tile-chip">${t}</span>`).join('')
+        : '<span style="color:var(--text-tertiary);font-size:14px;">未能辨識出任何麻將牌</span>';
 
-    canvas.addEventListener("pointermove", (e) => {
-      if (!isDragging || mode !== "box") return;
-      dragCurrent = getCanvasPoint(e.clientX, e.clientY);
-      render();
-    });
+      const lines = [];
+      if (tiles.length) lines.push(`手牌（${tiles.length}張）：${tiles.join(' ')}`);
+      if (flowers.length) lines.push(`花牌（${flowers.length}張）：${flowers.join(' ')}`);
+      if (notes) lines.push(`備註：${notes}`);
+      resultTextBox.value = lines.join('\n') || '未辨識到麻將牌';
 
-    canvas.addEventListener("pointerup", (e) => {
-      if (!isDragging || mode !== "box") return;
-      isDragging = false;
-      const endPt = getCanvasPoint(e.clientX, e.clientY);
-      const dx = Math.abs(endPt.x - dragStart.x);
-      const dy = Math.abs(endPt.y - dragStart.y);
+      resultCard.classList.add('show');
+    }
 
-      // 避免誤觸極細框；若幾乎冇拖曳則當作點選計 1 張
-      if (dx < 8 && dy < 8) {
-        marks.push({ type: "tap", x: endPt.x, y: endPt.y });
-      } else {
-        marks.push({
-          type: "box",
-          x1: dragStart.x,
-          y1: dragStart.y,
-          x2: endPt.x,
-          y2: endPt.y
-        });
-      }
+    cameraBtn.addEventListener('click', () => cameraInput.click());
+    galleryBtn.addEventListener('click', () => galleryInput.click());
 
-      dragStart = null;
-      dragCurrent = null;
-      updateCount();
-      render();
-    });
+    cameraInput.addEventListener('change', e => handleFileSelected(e.target.files?.[0]));
+    galleryInput.addEventListener('change', e => handleFileSelected(e.target.files?.[0]));
 
-    undoBtn.addEventListener("click", () => {
-      if (!marks.length) return;
-      marks.pop();
-      updateCount();
-      render();
-      showToast("已撤銷最後一筆");
-    });
-
-    clearBtn.addEventListener("click", () => {
-      if (!marks.length) return;
-      marks = [];
-      updateCount();
-      render();
-      showToast("已清除所有標記");
-    });
-
-    copyBtn.addEventListener("click", async () => {
-      const now = new Date().toLocaleString("zh-HK");
-      const summary = `麻將點算結果：共 ${marks.length} 張（${now}）`;
+    recognizeBtn.addEventListener('click', async () => {
+      if (!selectedImageBase64) return;
+      recognizeBtn.disabled = true;
+      recognizeBtn.textContent = '辨識中…';
+      setStatus('正在辨識牌面，請稍候…');
       try {
-        await navigator.clipboard.writeText(summary);
-        showToast(`已複製：${summary}`);
-      } catch {
-        showToast(summary);
+        const result = await recognizeMahjongTiles(selectedImageBase64, selectedImageMime);
+        renderRecognitionResult(result);
+        setStatus('辨識完成');
+      } catch (err) {
+        setStatus(`辨識失敗：${err.message || String(err)}`, true);
+      } finally {
+        recognizeBtn.disabled = false;
+        recognizeBtn.textContent = '辨識麻將';
+      }
+    });
+
+    copyResultBtn.addEventListener('click', async () => {
+      if (!resultTextBox.value) return;
+      try {
+        await navigator.clipboard.writeText(resultTextBox.value);
+        copyResultBtn.textContent = '已複製 ✓';
+        setTimeout(() => { copyResultBtn.textContent = '複製牌面文字'; }, 1500);
+      } catch (err) {
+        resultTextBox.select();
+        document.execCommand('copy');
       }
     });
   </script>
