@@ -1,0 +1,3013 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>港式台牌麻雀</title>
+<style>
+/* ===== Premium Mahjong Table UI — Design System =====
+   深翡翠綠牌桌 + 金色強調 + 象牙白牌面; 淺/深模式共用同一套 token,
+   牌桌內文字永遠係淺色配深綠, 唔受系統模式影響。 */
+:root{
+  color-scheme:light dark;
+  /* 牌桌 (兩種模式一致) */
+  --felt:#1C5A45; --felt-hi:#226B53; --felt2:#123D32; --felt-edge:#0C2B22;
+  --panel:rgba(0,0,0,.25); --panel-deep:rgba(0,0,0,.34);
+  --panel-line:rgba(244,241,232,.13);
+  --table-ink:#F4F1E8; --table-dim:#B8C6BE;
+  --gold:#D8B66A; --gold-hi:#E6C87E; --gold-ink:#342B19;
+  --gold-line:rgba(216,182,106,.45); --gold-soft:rgba(216,182,106,.16);
+  --tile-bg:#FFFDF5; --tile-edge:#DDD5C4; --tile-edge-dark:#C2B696;
+  --tile-shadow:0 1px 2px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.9);
+  /* 頁面 (深色模式) */
+  --page:#101A18; --page-hi:#182620;
+  --card:#182420; --card2:#1F2F29;
+  --ink:#F4F1E8; --ink-dim:#B8C6BE; --line:rgba(244,241,232,.14);
+  --gold-text:#D8B66A;
+  --btn-bg:#1F2F29; --btn-bg-hover:#283C34; --btn-border:rgba(244,241,232,.20);
+  --shadow:0 14px 34px rgba(0,0,0,.38);
+  --meld-w:22px; --meld-h:calc(var(--meld-w)*1.4 + 1.2px);
+  --pool-w:24px; --pool-h:calc(var(--pool-w)*1.4 + 1.2px);
+}
+@media (prefers-color-scheme:light){
+  :root{
+    --felt:#1F6650; --felt-hi:#28755C; --felt2:#164A3B; --felt-edge:#0F382C;
+    --page:#E3EAE3; --page-hi:#EEF3EE;
+    --card:#F5F8F4; --card2:#EAF0EA;
+    --ink:#1C2B23; --ink-dim:#51665A; --line:#C0CFC0;
+    --gold-text:#86682A;
+    --btn-bg:#F5F8F4; --btn-bg-hover:#E7EEE7; --btn-border:#B7C7B7;
+    --shadow:0 14px 34px rgba(18,45,36,.20);
+  }
+}
+*{box-sizing:border-box}
+::selection{background:var(--gold);color:var(--gold-ink)}
+body{margin:0;line-height:1.5;color:var(--ink);
+  font-family:system-ui,"PingFang TC","PingFang HK","Microsoft JhengHei","Noto Sans TC",sans-serif;
+  background:radial-gradient(120% 80% at 50% 0%,var(--page-hi),var(--page) 62%) fixed,var(--page)}
+.wrap{max-width:1180px;margin:0 auto;padding:10px 10px 44px}
+/* ===== 橫向牌桌舞台 (尺寸/Container Query 機制不變) ===== */
+.stage{container-type:size;height:min(88dvh,760px);min-height:560px;
+  display:flex;flex-direction:column;gap:8px;
+  --pool-w:clamp(14px,min(3.3cqw,4.2cqh),30px);--pool-h:calc(var(--pool-w)*1.4 + 1.2px);
+  --meld-w:clamp(13px,min(2.55cqw,4.4cqh),24px);--meld-h:calc(var(--meld-w)*1.4 + 1.2px);
+  --hand-w:clamp(23px,4.45cqw,46px)}
+/* ===== 頂部控制列 ===== */
+.topbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+#status{font-weight:800;font-size:1rem;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+#status::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;
+  background:var(--gold);margin-right:9px;vertical-align:2px;
+  box-shadow:0 0 0 3px var(--gold-soft)}
+.top-btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer}
+.action-btn{min-height:42px;padding:7px 17px;border-radius:999px;font-weight:700;
+  border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--ink);
+  box-shadow:0 1px 3px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.07);
+  transition:background .14s ease,border-color .14s ease,transform .14s ease}
+.action-btn:hover{background:var(--btn-bg-hover);border-color:var(--gold);transform:translateY(-1px)}
+.action-btn:active{transform:translateY(0) scale(.98)}
+.action-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.action-btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.action-btn[aria-pressed="false"]{color:var(--ink-dim)}
+/* 主要操作: 開新局 + 遊戲內 primary 動作 */
+.action-btn.primary,#btn-new{background:linear-gradient(180deg,var(--gold-hi),var(--gold));
+  color:var(--gold-ink);border-color:rgba(52,43,25,.35);font-weight:800;
+  box-shadow:0 2px 8px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.45)}
+.action-btn.primary:hover,#btn-new:hover{background:linear-gradient(180deg,#EFD08D,var(--gold-hi));
+  border-color:rgba(52,43,25,.5)}
+/* ===== 牌桌 (Grid Layout / template-areas 不變) ===== */
+.table{flex:1;min-height:0;display:grid;gap:3px 5px;padding:10px;color:var(--table-ink);
+  background:
+    repeating-linear-gradient(45deg,rgba(255,255,255,.014) 0 2px,transparent 2px 5px),
+    radial-gradient(115% 115% at 50% 36%,var(--felt-hi),var(--felt) 55%,var(--felt2));
+  border:1px solid var(--gold-line);border-radius:20px;
+  box-shadow:var(--shadow),inset 0 0 0 5px rgba(0,0,0,.16),
+    inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 70px rgba(0,0,0,.34);
+  grid-template-columns:16cqw 1fr auto 1fr 16cqw;
+  /* 上下留白行食晒剩餘高度, 令對家/自己牌河貼住中間正方形上下邊 */
+  grid-template-rows:auto minmax(0,1fr) auto auto auto minmax(0,1fr) auto;
+  grid-template-areas:
+    "seatL seatT seatT seatT seatR"
+    "seatL . . . seatR"
+    "seatL . poolT . seatR"
+    "seatL poolL center poolR seatR"
+    "seatL . poolB . seatR"
+    "seatL . . . seatR"
+    "self self self self self"}
+.table{--opp-w:clamp(14px,calc((100cqh - 300px)/11),30px);
+  --meld-w-side:var(--meld-w)}
+/* 牌桌內次要按鈕 (動作掣): 深色面板配金邊 */
+.table .action-btn{background:var(--panel-deep);color:var(--table-ink);
+  border-color:rgba(216,182,106,.38)}
+.table .action-btn:hover{background:rgba(0,0,0,.46);border-color:var(--gold)}
+.table .action-btn.primary{background:linear-gradient(180deg,var(--gold-hi),var(--gold));
+  color:var(--gold-ink);border-color:rgba(52,43,25,.35)}
+.table .action-btn.primary:hover{background:linear-gradient(180deg,#EFD08D,var(--gold-hi))}
+/* ===== 四家座位 ===== */
+.seat{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;
+  padding:6px 8px;min-width:0;min-height:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+/* 摸打中嗰家: 金邊 + 較深底 */
+.seat:has(.badge-turn){background:var(--panel-deep);border-color:var(--gold);
+  box-shadow:inset 0 0 0 1px var(--gold-soft),0 0 0 1px rgba(216,182,106,.25)}
+.seat-top{grid-area:seatT;display:flex;align-items:center;gap:10px;--opp-w:var(--meld-w)}
+.seat-left{grid-area:seatL}.seat-right{grid-area:seatR}
+.seat-left,.seat-right{display:flex;flex-direction:column}
+.seat-headwrap{flex:none}
+.seat-top .seat-headwrap{margin-left:auto;text-align:right}
+.seat-top .seat-head{justify-content:flex-end}
+.seat-head{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.p-name{font-weight:800;white-space:nowrap;letter-spacing:.02em}
+.p-score{font-weight:800;color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums}
+.p-debt{font-size:.78rem;color:#E3B86B;font-variant-numeric:tabular-nums}
+.badge{font-size:.7rem;font-weight:800;letter-spacing:.05em;border-radius:999px;
+  padding:1px 8px;border:1px solid transparent;background:rgba(0,0,0,.35);
+  color:var(--table-ink);white-space:nowrap;line-height:1.5}
+.badge-dealer{background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:var(--gold-ink)}
+.badge-ding{background:#A93226;color:#FFF3F0;border-color:rgba(255,255,255,.22)}
+.badge-pass{background:#5D4E8C;color:#F0EBFF;border-color:rgba(255,255,255,.20)}
+.badge-turn{background:var(--gold-soft);color:#EFD9A0;border-color:var(--gold)}
+/* 其他玩家手牌: 方向正向該玩家 (上家左邊直排/下家右邊直排/對家上面橫排),
+   副露放手牌前方置中 (上家手牌右邊/下家手牌左邊/對家手牌下面), 花放首位 */
+.opp-main{min-width:0;min-height:0}
+.seat-top .opp-main{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.seat-left .opp-main,.seat-right .opp-main{flex:1;display:flex;gap:6px}
+.seat-right .opp-main{justify-content:flex-end}
+.opp-hand{display:flex;flex:none;min-height:0;min-width:0}
+.seat-left .opp-hand,.seat-right .opp-hand{flex-direction:column}
+.seat-left .opp-hand{align-items:flex-start}
+.seat-right .opp-hand{align-items:flex-end}
+.seat-top .opp-hand{flex-direction:row;align-items:center;max-width:100%}
+.opp-hand>*{flex:none;margin-bottom:var(--opp-gap,2px)}
+.seat-top .opp-hand>*{margin-bottom:0;margin-right:var(--opp-gap,2px)}
+/* 牌背: 玉綠底 + 金色內框 (傳統綠背) */
+.opp-back{display:block;border-radius:4px;border:1px solid rgba(0,0,0,.42);
+  background:linear-gradient(160deg,#36876C,#226B53 55%,#18503E);
+  box-shadow:inset 0 0 0 2px rgba(216,182,106,.50),inset 0 -3px 0 rgba(0,0,0,.26),
+    0 1px 2px rgba(0,0,0,.32)}
+.seat-left .opp-back,.seat-right .opp-back{width:calc(var(--opp-w)*1.4 + 1.2px);height:var(--opp-w)}
+.seat-top .opp-back{width:var(--opp-w);height:calc(var(--opp-w)*1.4 + 1.2px)}
+.opp-hand.revealed .tile{outline:1px solid rgba(216,182,106,.60)}
+.seat-melds{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.seat-top .seat-melds{justify-content:center;max-width:100%;min-height:calc(var(--meld-h) + 4px)}
+/* 上下家副露跟佢哋視角: 一組副露入面啲牌左右並排 = 屏幕直排
+   (上家由上至下, 下家由下至上), 唔係打直一條; 組與組同花都跟同一方向排,
+   唔夠高就向枱心方向開新一列 */
+.seat-left .seat-melds,.seat-right .seat-melds{flex-direction:column;flex-wrap:wrap;gap:5px;
+  flex:none;align-self:stretch;justify-content:center;max-height:100%}
+.seat-left .seat-melds{align-items:flex-start}
+.seat-right .seat-melds{flex-direction:column-reverse;flex-wrap:wrap-reverse;align-items:flex-end}
+.seat-left .meld{flex-direction:column}
+.seat-right .meld{flex-direction:column-reverse}
+.seat-flowers{display:flex;flex-wrap:wrap;gap:2px}
+.seat-left .seat-flowers{flex-direction:column;flex-wrap:nowrap}
+.seat-right .seat-flowers{flex-direction:column-reverse;flex-wrap:nowrap;align-items:flex-end}
+.seat-top .seat-flowers{display:contents}
+/* 牌河: 中央四邊, 由該玩家視角左上角開始排 (自己/對家6隻一行, 上家/下家6隻一列),
+   牌面正向該玩家; 闊度預留一隻叮牌橫放。
+   自己/對家牌河貼住中間正方形, 第一隻放喺自己視角嘅左邊角
+   (自己: 正方形左下角向右排; 對家: 正方形右上角向左排) */
+.pool{display:flex;flex-wrap:wrap;gap:2px;align-content:flex-start;justify-content:flex-start;min-height:calc(var(--pool-h) + 2px)}
+.pool-top{grid-area:poolT;flex-direction:row-reverse;flex-wrap:wrap-reverse;
+  width:calc(var(--pool-w)*5 + var(--pool-h) + 10px);justify-self:end}
+.pool-bottom{grid-area:poolB;width:calc(var(--pool-w)*5 + var(--pool-h) + 10px);justify-self:start}
+.pool-left{grid-area:poolL;flex-direction:column;flex-wrap:wrap-reverse;
+  width:calc(var(--pool-h)*3 + 4px);height:calc(var(--pool-w)*5 + var(--pool-h) + 10px);
+  justify-self:end;align-self:center}
+.pool-right{grid-area:poolR;flex-direction:column-reverse;flex-wrap:wrap;
+  width:calc(var(--pool-h)*3 + 4px);height:calc(var(--pool-w)*5 + var(--pool-h) + 10px);
+  justify-self:start;align-self:center}
+/* ===== 中央資訊面板 ===== */
+.center-board{grid-area:center;align-self:stretch;justify-self:stretch;text-align:center;
+  display:flex;flex-direction:column;justify-content:center;
+  background:linear-gradient(180deg,rgba(10,28,21,.90),rgba(7,19,15,.94));
+  border:1px solid var(--gold-line);border-radius:16px;
+  box-shadow:0 10px 24px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);
+  padding:8px 14px;min-width:19cqw}
+.center-round{font-size:clamp(1.05rem,2.6cqw,1.6rem);font-weight:900;
+  color:var(--gold-hi);letter-spacing:.07em;line-height:1.2}
+.center-sub{font-size:.82rem;color:var(--table-dim);font-variant-numeric:tabular-nums}
+.center-scores{display:grid;gap:2px 10px;margin-top:7px;padding-top:7px;
+  border-top:1px solid rgba(216,182,106,.28);
+  font-size:.82rem;font-weight:700;color:#DCE6DE;font-variant-numeric:tabular-nums;
+  grid-template-areas:". top ." "left . right" ". bottom ."}
+.center-scores .cs-top{grid-area:top}.center-scores .cs-left{grid-area:left}
+.center-scores .cs-right{grid-area:right}.center-scores .cs-bottom{grid-area:bottom}
+.center-scores b{color:var(--gold)}
+#last-discard{margin-top:9px;font-size:.82rem;font-weight:700;color:var(--table-dim);
+  display:flex;align-items:center;justify-content:center;gap:6px;min-height:calc(var(--meld-h) + 4px)}
+/* ===== 自己區 ===== */
+.self-zone{grid-area:self;min-width:0;position:relative}
+/* 自己資訊列: 資訊/叫糊/提示靠左, 副露置中 (手牌上方、牌河下方) */
+.self-top{position:relative;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;
+  min-height:calc(var(--meld-h) + 12px)}
+#self-info{display:flex;flex-wrap:wrap;gap:5px;align-items:center;
+  background:var(--panel);border:1px solid transparent;border-radius:999px;padding:3px 13px}
+#self-info:has(.badge-turn){border-color:var(--gold);background:var(--panel-deep)}
+#waits{font-weight:700;display:flex;flex-wrap:wrap;gap:3px;align-items:center;color:var(--table-ink);
+  max-width:36cqw}
+#hint{font-weight:800;color:var(--gold);letter-spacing:.02em;max-width:30cqw}
+/* 副露置中: 花永遠喺副露左手邊 (render 先出花、後出副露) */
+#self-melds{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
+  display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center;max-width:96%}
+#self-melds:not(:empty){background:var(--panel);border:1px solid var(--panel-line);
+  border-radius:12px;padding:3px 7px}
+.self-flowers{display:flex;gap:2px;align-items:center}
+/* 動作掣 (上/碰/槓/食糊/過等) 固定喺右下角: 手牌右上方, 唔遮手牌 */
+#actions{position:absolute;right:0;z-index:6;
+  bottom:calc(var(--hand-w,40px)*1.4 + 18px);
+  display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end;align-items:flex-end;
+  max-width:min(58cqw,540px)}
+#actions:empty{display:none}
+#actions .action-btn{min-height:40px}
+.hand-row{display:flex;gap:10px;align-items:flex-end;margin-top:4px}
+#hand{display:flex;flex-wrap:nowrap;gap:3px;flex:1;min-width:0;padding-top:9px}
+.hand-tile{position:relative;background:none;border:none;padding:1px;border-radius:9px;flex:none}
+.hand-tile .tile{transition:transform .13s ease,box-shadow .13s ease}
+.hand-tile:hover .tile,.hand-tile:focus-visible .tile{outline:2px solid var(--gold);
+  transform:translateY(-4px);box-shadow:0 7px 14px rgba(0,0,0,.36)}
+.hand-tile:focus-visible{outline:none}
+.hand-tile:active .tile{transform:translateY(-1px)}
+.hand-tile.drawn{margin-left:14px}
+.hand-tile.drawn .tile{outline:3px solid var(--gold);background:#FBF2D8;
+  transform:translateY(-4px);box-shadow:0 7px 16px rgba(0,0,0,.38)}
+/* ===== 麻雀牌 (SVG 牌面不變; 只改善牌身) =====
+   長邊 = 短邊*1.4 + 1.2px, 令邊框入面嘅內容格比例啱啱係 40:56,
+   同牌面 viewBox 一致, 任何方向都唔會有 letterbox 邊距推偏牌面 */
+.tile{display:inline-block;background:var(--tile-bg);border:1px solid var(--tile-edge);
+  border-bottom:3px solid var(--tile-edge-dark);border-radius:6px;
+  box-shadow:var(--tile-shadow);
+  width:30px;height:43.2px;vertical-align:middle;overflow:hidden;flex:none;
+  min-width:0;min-height:0}
+.tile svg{display:block;width:100%;height:100%}
+.tile.small{width:var(--meld-w);height:var(--meld-h)}
+.tile.pool{width:var(--pool-w);height:var(--pool-h)}
+/* 最後打出嗰隻: 金框 + 浮起陰影, 一眼認到 */
+.tile.pool-last{outline:2px solid var(--gold);outline-offset:0;
+  box-shadow:0 4px 10px rgba(0,0,0,.42),0 0 0 4px var(--gold-soft)}
+.tile.big{width:var(--hand-w,40px);height:calc(var(--hand-w,40px)*1.4 + 1.2px)}
+.tile.flower{background:#FFF6E8;color:#C2410C}
+/* 橫放/轉向 (牌河方向、叮牌橫放、副露方向): 牌面喺 SVG 入面轉 (見 tileSVG),
+   svg 本身永遠啱啱填滿內容格, 唔用 CSS transform 轉成隻 svg ——
+   之前咁轉要靠 flex 置中一隻溢出嘅 svg, 細尺寸下文字/圖案會偏埋一邊對唔齊牌。
+   呢度只負責換長短邊同厚邊方向 (牌底向嗰家): rot90 厚邊左、rot270 右、rot180 上 */
+.tile.rot90{border-left:3px solid var(--tile-edge-dark);border-bottom:1px solid var(--tile-edge)}
+.tile.rot270{border-right:3px solid var(--tile-edge-dark);border-bottom:1px solid var(--tile-edge)}
+.tile.rot180{border-top:3px solid var(--tile-edge-dark);border-bottom:1px solid var(--tile-edge)}
+.tile.pool.rot90,.tile.pool.rot270{width:var(--pool-h);height:var(--pool-w)}
+.tile.small.rot90,.tile.small.rot270{width:var(--meld-h);height:var(--meld-w)}
+/* 其他玩家手牌牌面 (叮牌後可見) */
+.tile.opp{width:var(--opp-w);height:calc(var(--opp-w)*1.4 + 1.2px)}
+.tile.opp.rot90,.tile.opp.rot270{width:calc(var(--opp-w)*1.4 + 1.2px);height:var(--opp-w)}
+/* 左右兩家副露/花同其他家一樣大細 (直排一組, 闊度只係一隻牌長邊) */
+.seat-left .tile.small,.seat-right .tile.small{width:var(--meld-w-side);height:calc(var(--meld-w-side)*1.4 + 1.2px)}
+.seat-left .tile.small.rot90,.seat-left .tile.small.rot270,
+.seat-right .tile.small.rot90,.seat-right .tile.small.rot270{width:calc(var(--meld-w-side)*1.4 + 1.2px);height:var(--meld-w-side)}
+.meld{display:inline-flex;gap:1.5px;background:rgba(0,0,0,.28);
+  border:1px solid rgba(244,241,232,.09);padding:2px;border-radius:8px;align-items:center}
+.meld-dark{opacity:.80}
+/* ===== 牌局記錄抽屜 (下面事件欄: 㩒開向上展開, 唔推郁牌桌) ===== */
+#log-wrap{position:relative;flex:none;height:86px;z-index:30}
+#log-panel{position:absolute;left:0;right:0;bottom:0;height:100%;
+  display:flex;flex-direction:column;overflow:hidden;cursor:pointer;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  font-size:.85rem;color:var(--ink-dim);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+  transition:height .28s ease,border-color .28s ease,box-shadow .28s ease}
+#log-wrap.open #log-panel{height:min(340px,60cqh);cursor:default;
+  border-color:var(--gold-line);
+  box-shadow:0 -12px 34px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.04)}
+#log-toggle{display:flex;align-items:flex-start;gap:8px;width:100%;flex:none;
+  text-align:left;background:none;border:none;padding:9px 14px 3px;
+  color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+#log-toggle:focus-visible{outline:2px solid var(--gold);outline-offset:-2px;border-radius:14px}
+.log-chevron{flex:none;color:var(--gold-text);font-size:.78rem;line-height:1.9;
+  transition:transform .28s ease}
+#log-wrap.open .log-chevron{transform:rotate(180deg)}
+#log-latest{flex:1;min-width:0}
+#log{flex:1;min-height:0;overflow:hidden;padding:0 14px 9px 34px}
+#log-wrap.open #log{overflow-y:auto;overscroll-behavior:contain}
+#log div{padding:1px 0}
+/* 上一局 (及更早) 事件: 新一局開始時摺疊, 㩒掣先展開 */
+.log-group{margin-top:7px}
+.log-group-toggle{display:flex;align-items:center;gap:7px;width:100%;min-height:36px;
+  padding:5px 11px;text-align:left;font:inherit;font-weight:700;color:var(--ink-dim);
+  background:var(--card2);border:1px solid var(--line);border-radius:9px;cursor:pointer}
+.log-group-toggle:hover{border-color:var(--gold);color:var(--ink)}
+.log-group-toggle:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.log-group-chevron{flex:none;color:var(--gold-text);font-size:.72rem;
+  transition:transform .22s ease}
+.log-group.open .log-group-chevron{transform:rotate(90deg)}
+.log-group-body{padding:3px 0 2px 12px}
+.log-group-body[hidden]{display:none}
+.note{font-size:.9rem;color:var(--ink-dim);line-height:1.7}
+/* ===== 番表抽屜 (放喺舞台入面: 直向強制橫向時跟舞台一齊轉, 橫向跟舞台縮放) ===== */
+#fan-drawer{position:fixed;inset:0;z-index:80;visibility:hidden;transition:visibility .3s}
+#fan-drawer.open{visibility:visible}
+.fan-overlay{position:absolute;inset:0;background:rgba(6,13,10,.62);opacity:0;transition:opacity .3s}
+#fan-drawer.open .fan-overlay{opacity:1}
+.fan-panel{position:absolute;top:0;right:0;height:100%;width:min(620px,96%);
+  background:var(--card);color:var(--ink);border-left:1px solid var(--gold-line);
+  box-shadow:-16px 0 40px rgba(0,0,0,.40);overflow-y:auto;overscroll-behavior:contain;
+  transform:translateX(102%);transition:transform .3s ease;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+#fan-drawer.open .fan-panel{transform:translateX(0)}
+.fan-head{position:sticky;top:0;z-index:2;background:var(--card);
+  border-bottom:1px solid var(--line);padding:14px 18px 10px}
+.fan-head-row{display:flex;align-items:center;gap:10px}
+.fan-head h2{margin:0;font-size:1.3rem;letter-spacing:.04em}
+.fan-head h2::after{content:"";display:block;width:38px;height:3px;border-radius:2px;
+  background:var(--gold);margin-top:6px}
+.fan-close{margin-left:auto;min-height:40px;padding:6px 16px;border-radius:999px;font-weight:700;
+  border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--ink)}
+.fan-close:hover{border-color:var(--gold)}
+.fan-close:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.fan-search{width:100%;margin-top:10px;min-height:42px;padding:8px 14px;border-radius:999px;
+  border:1px solid var(--btn-border);background:var(--card2);color:var(--ink);font:inherit}
+.fan-search:focus{outline:2px solid var(--gold);outline-offset:1px}
+.fan-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.fan-chip{min-height:34px;padding:4px 12px;border-radius:999px;font-size:.85rem;font-weight:700;
+  border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--ink-dim)}
+.fan-chip:hover{border-color:var(--gold);color:var(--ink)}
+.fan-body{padding:6px 18px 26px}
+.fan-legend{font-size:.88rem;color:var(--ink-dim);line-height:1.7;margin:10px 0 2px}
+.fan-cat{margin-top:22px}
+.fan-cat>h3{margin:0 0 4px;font-size:1.05rem;letter-spacing:.04em;color:var(--gold-text)}
+.fan-cat-note{margin:0 0 6px;font-size:.85rem;color:var(--ink-dim);line-height:1.6}
+.fan-item{padding:11px 2px 12px;border-bottom:1px solid var(--line)}
+.fan-item-head{display:flex;align-items:baseline;gap:10px}
+.fan-name{font-weight:800;font-size:1rem;letter-spacing:.02em}
+.fan-val{margin-left:auto;font-weight:800;color:var(--gold-text);white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+.fan-def{margin:3px 0 0;font-size:.9rem;color:var(--ink-dim);line-height:1.65}
+.fan-ex{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;margin-top:8px}
+.fan-group{display:inline-flex;gap:2px;align-items:center}
+.fan-or{font-size:.85rem;color:var(--ink-dim);font-weight:700}
+.fan-ex .tile{width:27px;height:38.8px;border-radius:5px}
+.fan-ex .tile.rot90{width:38.8px;height:27px}
+.fan-ex .tile.fan-hl{outline:2px solid var(--gold);outline-offset:0;
+  box-shadow:0 3px 8px rgba(0,0,0,.30),0 0 0 3px var(--gold-soft)}
+.fan-empty{padding:26px 0;color:var(--ink-dim);text-align:center}
+.fan-flow{margin-top:26px;background:var(--card2);border:1px solid var(--line);
+  border-radius:14px;padding:14px 16px;font-size:.9rem;color:var(--ink-dim);line-height:1.75}
+.fan-flow b{color:var(--gold-text)}
+.fan-flow p{margin:0 0 8px}.fan-flow p:last-child{margin-bottom:0}
+/* ===== 彈出視窗 / 結算 / 拉劈累積 ===== */
+#modal{position:fixed;inset:0;background:rgba(6,13,10,.68);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  display:flex;align-items:center;justify-content:center;padding:14px;z-index:60}
+#modal[hidden]{display:none}
+.modal-card{background:var(--card);color:var(--ink);
+  border:1px solid var(--gold-line);border-radius:18px;max-width:560px;width:100%;
+  max-height:88dvh;overflow:auto;padding:22px;box-shadow:var(--shadow)}
+.modal-card h2{margin:0 0 12px;font-size:1.25rem;letter-spacing:.02em}
+.modal-card h2::after{content:"";display:block;width:38px;height:3px;border-radius:2px;
+  background:var(--gold);margin-top:7px}
+#modal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+.fan-table{width:100%;border-collapse:collapse;margin:10px 0;font-variant-numeric:tabular-nums}
+.fan-table td{padding:5px 8px;border-bottom:1px solid var(--line)}
+.fan-num{text-align:right;font-weight:800;color:var(--gold-text)}
+.fan-total td{font-size:1.12rem;font-weight:800;color:var(--ink);
+  border-top:2px solid var(--gold);border-bottom:none;padding-top:8px}
+.fan-total .fan-num{color:var(--gold-text)}
+.settle-tiles{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0;align-items:center}
+.settle-tiles .meld{background:var(--card2);border-color:var(--line);margin-left:7px}
+/* 結算時被糊嗰隻 (自摸就係摸到嗰隻): 同摸牌一樣金框高亮 + 浮起 */
+.settle-tiles .tile.win-tile{outline:3px solid var(--gold);background:#FBF2D8;
+  transform:translateY(-3px);box-shadow:0 6px 14px rgba(0,0,0,.35),0 0 0 4px var(--gold-soft);
+  position:relative;z-index:1}
+.settle-winner{font-weight:800;margin-top:10px;color:var(--gold-text);letter-spacing:.03em}
+.settle-lines{font-size:.92rem;margin:10px 0;color:var(--ink-dim);line-height:1.65}
+.settle-scores{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;
+  font-variant-numeric:tabular-nums}
+.settle-scores span{background:var(--card2);border:1px solid var(--line);
+  border-radius:999px;padding:3px 13px}
+.settle-scores b{color:var(--gold-text)}
+/* 矮舞台 (手機橫向): 收緊 */
+@container (max-height:540px){
+  /* 短舞台: 牌尺寸同時受高度約束, 避免座位+牌河+中央+手牌疊高超出舞台裁切手牌 */
+  .table{--pool-w:clamp(12px,3.3cqh,30px);--meld-w:clamp(12px,3.5cqh,24px);
+    --hand-w:clamp(22px,min(4.45cqw,7.4cqh),46px);
+    --opp-w:clamp(9px,calc((100cqh - 250px)/11),30px)}
+  #log-wrap{height:52px}
+  #log-panel{font-size:.78rem;border-radius:11px}
+  #log-wrap.open #log-panel{height:min(300px,62cqh)}
+  #log-toggle{padding:5px 12px 1px;gap:7px}
+  #log{padding:0 12px 6px 31px}
+  .action-btn{min-height:36px;padding:5px 14px}
+  #actions .action-btn{min-height:36px}
+  .self-top{min-height:calc(var(--meld-h) + 8px)}
+  #hand{padding-top:7px}
+  .center-round{font-size:clamp(1rem,2.4cqw,1.3rem)}
+  .center-sub{font-size:.76rem}
+  .center-scores{margin-top:5px;padding-top:5px;gap:1px 8px;font-size:.76rem}
+  #last-discard{margin-top:5px;min-height:calc(var(--meld-h) + 2px)}
+  .seat-top .seat-melds{min-height:calc(var(--meld-h) + 2px)}
+  .seat{padding:5px 7px}
+  .p-name,.p-score{font-size:.88rem}
+  .badge{font-size:.64rem;padding:0 6px}
+  .seat-head{gap:3px}
+  .table{padding:7px;gap:2px 6px;border-radius:16px}
+  .center-board{padding:5px 10px}
+  #status{font-size:.88rem}
+}
+@container (max-width:760px){
+  .table{grid-template-columns:18cqw 1fr auto 1fr 18cqw}
+  .p-name{font-size:.85rem}
+  .center-board{min-width:23cqw}
+  .center-scores{font-size:.74rem}
+}
+/* 手機橫向: 舞台全屏高 */
+@media (orientation:landscape) and (max-height:560px){
+  .wrap{max-width:none;padding:0 0 30px}
+  /* 舞台按比例放大再 scale 縮回畫面, 令成張牌桌 (連手牌) 完整 fit 入矮屏幕 */
+  .stage{--fit:.8;width:calc(100dvw/var(--fit));height:calc(100dvh/var(--fit));
+    min-height:0;padding:4px 8px;gap:6px;
+    transform:scale(var(--fit));transform-origin:top left;
+    margin-bottom:calc(100dvh - 100dvh/var(--fit))}
+}
+@media (orientation:landscape) and (max-height:400px){.stage{--fit:.74}}
+@media (orientation:landscape) and (max-height:340px){.stage{--fit:.66}}
+/* 手機直向: 強制橫向顯示 (舞台旋轉90度) */
+@media (orientation:portrait) and (max-width:1024px){
+  body{overflow:hidden}
+  .stage{position:fixed;top:0;left:0;z-index:40;background:var(--page);
+    --fit:.8;width:calc(100dvh/var(--fit));height:calc(100dvw/var(--fit));
+    min-height:0;padding:4px 8px;gap:6px;
+    transform:rotate(90deg) translateY(calc(-100% * var(--fit))) scale(var(--fit));
+    transform-origin:top left}
+}
+@media (orientation:portrait) and (max-width:400px){.stage{--fit:.74}}
+@media (orientation:portrait) and (max-width:340px){.stage{--fit:.66}}
+@media (prefers-reduced-motion:reduce){
+  .action-btn,.hand-tile .tile,#log-panel,.log-chevron,.log-group-chevron{transition:none}
+  .action-btn:hover{transform:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage" id="stage">
+    <div class="topbar">
+      <div id="status">載入中…</div>
+      <div class="top-btns">
+        <button type="button" class="action-btn" id="btn-sound" aria-pressed="true">音效：開</button>
+        <button type="button" class="action-btn" id="btn-fan" aria-haspopup="dialog" aria-expanded="false">番表</button>
+        <button type="button" class="action-btn" id="btn-lapi">拉劈累積</button>
+        <button type="button" class="action-btn" id="btn-new">開新局</button>
+      </div>
+    </div>
+    <div class="table">
+      <div id="seat-left" class="seat seat-left"></div>
+      <div id="seat-top" class="seat seat-top"></div>
+      <div id="seat-right" class="seat seat-right"></div>
+      <div id="pool-top" class="pool pool-top" aria-label="對家牌河"></div>
+      <div id="pool-left" class="pool pool-left" aria-label="上家牌河"></div>
+      <div class="center-board" id="center-board"></div>
+      <div id="pool-right" class="pool pool-right" aria-label="下家牌河"></div>
+      <div id="pool-bottom" class="pool pool-bottom" aria-label="你嘅牌河"></div>
+      <div class="self-zone">
+        <div class="self-top">
+          <div id="self-info"></div>
+          <div id="waits"></div>
+          <div id="hint"></div>
+          <div id="self-melds" aria-label="你嘅花同副露"></div>
+        </div>
+        <div class="hand-row">
+          <div id="hand"></div>
+        </div>
+        <div id="actions" aria-label="動作"></div>
+      </div>
+    </div>
+    <div id="log-wrap">
+      <div id="log-panel">
+        <button type="button" id="log-toggle" aria-expanded="false" aria-controls="log" aria-label="打開牌局記錄">
+          <span class="log-chevron" aria-hidden="true">▲</span>
+          <span id="log-latest"></span>
+        </button>
+        <div id="log" aria-label="牌局記錄"></div>
+      </div>
+    </div>
+    <div id="fan-drawer" aria-hidden="true">
+      <div class="fan-overlay" id="fan-overlay"></div>
+      <aside class="fan-panel" role="dialog" aria-modal="true" aria-label="番表">
+        <div class="fan-head">
+          <div class="fan-head-row">
+            <h2>番表</h2>
+            <button type="button" class="fan-close" id="fan-close">關閉</button>
+          </div>
+          <input type="search" class="fan-search" id="fan-search" placeholder="搜尋番型，例如：相逢、暗刻、十三么" aria-label="搜尋番型">
+          <div class="fan-chips" id="fan-chips"></div>
+        </div>
+        <div class="fan-body" id="fan-body"></div>
+      </aside>
+    </div>
+  </div>
+
+</div>
+<div id="modal" hidden>
+  <div class="modal-card">
+    <div id="modal-body"></div>
+    <div id="modal-actions"></div>
+  </div>
+</div>
+<script>
+// ===== 港式台牌規則引擎 (pure, no DOM) =====
+// Tile ids: 0-8 萬1-9, 9-17 筒1-9, 18-26 索1-9, 27東28南29西30北31中32發33白
+// Flowers: 'f1'..'f4' 春夏秋冬, 'h1'..'h4' 梅蘭菊竹
+function T(suit, rank){ // suit m/t/s, rank1-9
+  var base = suit==='m'?0:(suit==='t'?9:18); return base+rank-1;
+}
+var HONOR = {east:27,south:28,west:29,north:30,red:31,green:32,white:33};
+function tileSuit(id){ return id<9?'m':(id<18?'t':(id<27?'s':'z')); }
+function tileRank(id){ return id<27 ? (id%9)+1 : 0; }
+function isHonor(id){ return id>=27; }
+function isWind(id){ return id>=27&&id<=30; }
+function isDragon(id){ return id>=31; }
+function isTerminal(id){ return id<27 && (tileRank(id)===1||tileRank(id)===9); }
+function countsOf(tiles){ var c=new Array(34).fill(0); tiles.forEach(function(t){c[t]++;}); return c; }
+
+// Decompose concealed counts into sets+pair. melds: [{kind:'seq'|'trip'|'kong', tile, open, kongType}]
+// Returns list of {sets:[{kind,tile,open,dark}], eye}
+function decompose(counts, meldCount){
+  var needSets = 5 - meldCount;
+  var results=[];
+  function rec(c, sets, eye){
+    if(results.length>400) return;
+    if(eye!==null && sets.length===needSets){
+      if(c.every(function(x){return x===0;})) results.push({sets:sets.slice(), eye:eye});
+      return;
+    }
+    var i=0; while(i<34 && c[i]===0) i++;
+    if(i>=34) return;
+    // eye
+    if(eye===null && c[i]>=2){
+      c[i]-=2; rec(c, sets, i); c[i]+=2;
+    }
+    if(sets.length<needSets){
+      if(c[i]>=3){ c[i]-=3; sets.push({kind:'trip',tile:i,open:false}); rec(c,sets,eye); sets.pop(); c[i]+=3; }
+      if(i<27 && tileRank(i)<=7 && c[i+1]>0 && c[i+2]>0){
+        c[i]--;c[i+1]--;c[i+2]--; sets.push({kind:'seq',tile:i,open:false}); rec(c,sets,eye); sets.pop(); c[i]++;c[i+1]++;c[i+2]++;
+      }
+    }
+  }
+  rec(counts.slice(), [], null);
+  // dedupe
+  var seen={}, out=[];
+  results.forEach(function(r){
+    var k=r.eye+'|'+r.sets.map(function(s){return s.kind[0]+s.tile;}).sort().join(',');
+    if(!seen[k]){seen[k]=1;out.push(r);}
+  });
+  return out;
+}
+
+function isLikKu(counts){ // 7 pairs + 1 trip, no melds
+  var pairs=0,trips=0;
+  for(var i=0;i<34;i++){ if(counts[i]===2)pairs++; else if(counts[i]===3)trips++; else if(counts[i]!==0)return false; }
+  return pairs===7&&trips===1;
+}
+var YAO=[0,8,9,17,18,26,27,28,29,30,31,32,33];
+function isSapSaamYiu(counts){
+  for(var k=0;k<YAO.length;k++) if(counts[YAO[k]]<1) return false;
+  var rest=counts.slice(); YAO.forEach(function(i){rest[i]--;});
+  var total=rest.reduce(function(a,b){return a+b;},0);
+  if(total!==4) return false;
+  // rest = one set (seq/trip) + one duplicate of a yao tile (eye extra) OR set includes...
+  // try removing a set, remaining 1 tile must be a yao type
+  for(var i=0;i<34;i++){
+    if(rest[i]>=3){ var r=rest.slice(); r[i]-=3; var idx=r.findIndex(function(x){return x>0;});
+      if(r.reduce(function(a,b){return a+b;},0)===1 && YAO.indexOf(idx)>=0) return true; }
+    if(i<27&&tileRank(i)<=7&&rest[i]>0&&rest[i+1]>0&&rest[i+2]>0){
+      var r2=rest.slice(); r2[i]--;r2[i+1]--;r2[i+2]--;
+      var idx2=r2.findIndex(function(x){return x>0;});
+      if(r2.reduce(function(a,b){return a+b;},0)===1 && YAO.indexOf(idx2)>=0) return true; }
+  }
+  return false;
+}
+function sapLukBatDaapInfo(counts){
+  // 7 honors x1, each suit 3 ranks diff>=3, one duplicate
+  var types=0,dup=-1;
+  for(var i=0;i<34;i++){ if(counts[i]>0)types++; if(counts[i]===2)dup=i; else if(counts[i]>2)return null; }
+  if(types!==16) return null;
+  for(var h=27;h<34;h++) if(counts[h]<1) return null;
+  var suitRanks={m:[],t:[],s:[]};
+  for(var j=0;j<27;j++) if(counts[j]>0) suitRanks[tileSuit(j)].push(tileRank(j));
+  var suits=['m','t','s'];
+  for(var s=0;s<3;s++){
+    var r=suitRanks[suits[s]];
+    if(r.length!==3) return null;
+    if(r[1]-r[0]<3||r[2]-r[1]<3) return null;
+  }
+  var pureSets=['147','258','369'];
+  var keys=suits.map(function(x){return suitRanks[x].join('');});
+  var isPure = keys.every(function(k){return pureSets.indexOf(k)>=0;}) &&
+               new Set(keys).size===3;
+  var isSamSeung = keys[0]===keys[1]&&keys[1]===keys[2];
+  return {pure:isPure, samSeung:isSamSeung};
+}
+
+// Is this a winning hand? tiles = concealed incl winning tile; melds array
+function isWinning(tiles, melds){
+  var c=countsOf(tiles);
+  if(melds.length===0){
+    if(isLikKu(c)) return true;
+    if(isSapSaamYiu(c)) return true;
+    if(sapLukBatDaapInfo(c)) return true;
+  }
+  return decompose(c, melds.length).length>0;
+}
+// Waits for a pre-win concealed hand (16 tiles in game; shorter 3n+1
+// partial hands, e.g. 7888萬, are judged as the remaining sets+eye)
+function waitingTiles(tiles, melds){
+  var c=countsOf(tiles), out=[];
+  // 完整手牌暗牌數 = 16-3×副露數 (門清16、一副露13、兩副露10…);
+  // 短過完整嘅係牌例片段 (如7888萬), 按剩低組數判。
+  // (舊寫法用16-暗牌數推片段組數再加副露數, 有副露就重複計, 永遠判唔到叫糊)
+  var full = tiles.length===16-3*melds.length;
+  if(!full && (tiles.length%3!==1 || tiles.length>16)) return out;
+  for(var i=0;i<34;i++){
+    if(c[i]>=4) continue;
+    // 34種牌逐隻試, 唔可以用「已有/相鄰」篩走候選牌:
+    // 十六不搭叫嘅中間數字同手牌相距最少3 (如1索7索叫4索),
+    // 唔係已有牌、唔係么九番子、亦唔相鄰, 用相鄰判斷會漏叫。
+    // canDing/叫糊顯示/過水解除/獨獨假獨全部共用呢度嘅結果。
+    // count in melds
+    var inMeld=0; melds.forEach(function(m){ if(m.kind==='seq'){ if(i>=m.tile&&i<=m.tile+2)inMeld++; } else if(m.tile===i) inMeld+= (m.kind==='kong'?4:3); });
+    if(c[i]+inMeld>=4) continue;
+    var wins = full
+      ? isWinning(tiles.concat([i]), melds)
+      : decompose(countsOf(tiles.concat([i])), 5-(tiles.length-1)/3).length>0;
+    if(wins) out.push(i);
+  }
+  return out;
+}
+
+// Shanten (standard + likku approx) for AI
+function shanten(tiles, melds){
+  var c=countsOf(tiles);
+  var best=8;
+  // likku shanten
+  if(melds.length===0){
+    var pairs=0,types=0;
+    for(var i=0;i<34;i++){ if(c[i]>=2)pairs++; if(c[i]>0)types++; }
+    var lk = 7-pairs + Math.max(0, 8-types);
+    // likku needs 7 pairs+trip: approx
+    best=Math.min(best, lk);
+  }
+  var needSets=5-melds.length;
+  function rec(cnt, sets, taatsu, pair, start){
+    if(sets>needSets) return;
+    var sh = (needSets-sets)*2 - taatsu - (pair?1:0);
+    if(sets+taatsu>needSets) sh += (sets+taatsu-needSets);
+    if(sh<best) best=sh;
+    var i=start; while(i<34&&cnt[i]===0)i++;
+    if(i>=34) return;
+    // skip one
+    cnt[i]--; rec(cnt,sets,taatsu,pair,i); cnt[i]++;
+    if(cnt[i]>=3){cnt[i]-=3;rec(cnt,sets+1,taatsu,pair,i);cnt[i]+=3;}
+    if(i<27&&tileRank(i)<=7&&cnt[i+1]>0&&cnt[i+2]>0){cnt[i]--;cnt[i+1]--;cnt[i+2]--;rec(cnt,sets+1,taatsu,pair,i);cnt[i]++;cnt[i+1]++;cnt[i+2]++;}
+    if(!pair&&cnt[i]>=2){cnt[i]-=2;rec(cnt,sets,taatsu,true,i);cnt[i]+=2;}
+    if(cnt[i]>=2){cnt[i]-=2;rec(cnt,sets,taatsu+1,pair,i);cnt[i]+=2;}
+    if(i<27&&tileRank(i)<=8&&cnt[i+1]>0){cnt[i]--;cnt[i+1]--;rec(cnt,sets,taatsu+1,pair,i);cnt[i]++;cnt[i+1]++;}
+    if(i<27&&tileRank(i)<=7&&cnt[i+2]>0){cnt[i]--;cnt[i+2]--;rec(cnt,sets,taatsu+1,pair,i);cnt[i]++;cnt[i+2]++;}
+  }
+  rec(c.slice(),0,0,false,0);
+  return best;
+}
+
+
+// ===== 計番 =====
+// ctx: {flowers:[], selfDraw, winTile, dealerFan(0 if not dealer), menqing,
+//       ding:'none'|'ding'|'dingJi'|'tianDing'|'diDing', dingChong:bool,
+//       winKind:'normal'|'huaShang'|'gangShang'|'haiDi'|'heDi'|'qiangGang',
+//       poolCount:number|null, tianHu,diHu, multiWin:0|5|15, waitOverride:null|'none'}
+// Returns {total, items:[[name,fan],...]} or null if not winning.
+function flowerFan(flowers){ return flowers.length>0 ? flowers.length*2 : 2; } // 無花2
+
+function scoreHand(tiles, melds, ctx){
+  var c=countsOf(tiles);
+  var allTiles=tiles.slice();
+  melds.forEach(function(m){
+    if(m.kind==='seq') allTiles.push(m.tile,m.tile+1,m.tile+2);
+    else if(m.kind==='trip') allTiles.push(m.tile,m.tile,m.tile);
+    else allTiles.push(m.tile,m.tile,m.tile,m.tile);
+  });
+  var allCounts=countsOf(allTiles);
+  var sides=[]; // candidate scorings; likku+normal = sum handled specially
+
+  var likku = melds.length===0 && isLikKu(c);
+  var normal = decompose(c, melds.length);
+  var sapSaam = melds.length===0 && isSapSaamYiu(c);
+  var sapLuk = melds.length===0 ? sapLukBatDaapInfo(c) : null;
+
+  if(likku){
+    if(normal.length>0){
+      // 嚦咕雙食: 暗雙般高 + 對碰 + 門清 先計兩邊; 否則只計一般牌型 (46番例)
+      var bestN=bestNormal(normal,tiles,melds,ctx,allCounts);
+      var isDouble = ctx.menqing && bestN.items.some(function(x){return x[0]==='暗雙般高';})
+                     && bestN.items.some(function(x){return x[0]==='對碰';});
+      if(isDouble){
+        // 233番例: 一般邊有老少 (123+789) 時, 嚦咕邊唔再計字/將眼
+        // (189番例一般邊無老少, 嚦咕邊照計字2+將眼4)
+        // 一般邊136已含門清5, 唔另計; 嚦咕邊97, 總數233
+        var hasLouSiuItem=bestN.items.some(function(x){return x[0].indexOf('老少')===0;});
+        var lkSide=scoreLikKu(tiles,c,allCounts,ctx,true,hasLouSiuItem);
+        var items=lkSide.items.map(function(x){return ['嚦咕邊·'+x[0],x[1]];})
+          .concat(bestN.items.map(function(x){return ['一般邊·'+x[0],x[1]];}));
+        return {total:lkSide.total+bestN.total, items:items, double:true};
+      }
+      return bestN;
+    }
+    return scoreLikKu(tiles,c,allCounts,ctx,false);
+  }
+  if(sapSaam) return scoreSapSaam(tiles,c,ctx);
+  if(sapLuk) return scoreSapLuk(tiles,c,ctx,sapLuk);
+  if(normal.length===0) return null;
+  return bestNormal(normal,tiles,melds,ctx,allCounts);
+}
+
+function commonBase(ctx, opts){
+  // opts: {menqingLimited:bool, suppressMenqing:bool}
+  var items=[];
+  items.push(['底',5]);
+  if(ctx.dealerFan>0) items.push([ctx.dealerFan===1?'莊家':'連莊',ctx.dealerFan]);
+  // 門清/自摸/花上/槓上
+  var wk=ctx.winKind||'normal';
+  if(opts.menqingLimited){
+    if(ctx.selfDraw) items.push(['自摸（門清限定 7−5）',2]);
+  } else if(opts.suppressMenqing){
+    if(ctx.selfDraw) items.push(['自摸',1]);
+  } else if(wk==='huaShang'||wk==='gangShang'){
+    var baseFan = wk==='huaShang'?3:5;
+    if(ctx.menqing) items.push([(wk==='huaShang'?'門清花上自摸':'門清槓上自摸'), baseFan+6]);
+    else items.push([(wk==='huaShang'?'花上自摸':'槓上自摸'), baseFan]);
+  } else if(ctx.menqing&&ctx.selfDraw) items.push(['門清自摸',7]);
+  else if(ctx.menqing) items.push(['門清',5]);
+  else if(ctx.selfDraw) items.push(['自摸',1]);
+  // 叮
+  if(ctx.ding==='ding') items.push(['叮',10]);
+  else if(ctx.ding==='dingJi') items.push(['叮即',20]);
+  else if(ctx.ding==='tianDing') items.push(['天叮',60]);
+  else if(ctx.ding==='diDing') items.push(['地叮',40]);
+  if(ctx.dingChong) items.push(['叮銃',5]);
+  if(wk==='haiDi') items.push(['海底撈月',30]);
+  if(wk==='heDi') items.push(['河底撈魚',20]);
+  if(wk==='qiangGang') items.push(['搶槓',5]);
+  // 天糊/地糊/人糊/七隻內/十隻內 (only highest)
+  if(ctx.tianHu) items.push(['天糊',160]);
+  else if(ctx.diHu) items.push(['地糊',120]);
+  else if(ctx.poolCount!==null&&ctx.poolCount!==undefined){
+    if(ctx.poolCount<=4) items.push(['人糊／四隻內',80]);
+    else if(ctx.poolCount<=7) items.push(['七隻內',20]);
+    else if(ctx.poolCount<=10) items.push(['十隻內',10]);
+  }
+  if(ctx.multiWin) items.push([ctx.multiWin===15?'一炮三響':'一炮雙響',ctx.multiWin]);
+  return items;
+}
+function sumItems(items){ return items.reduce(function(a,x){return a+x[1];},0); }
+
+// suit-based patterns shared: 一色/缺一門/缺五/斷么/大於五/小於五/五門七門
+function suitPatterns(allCounts, ctx, noMen){
+  var items=[];
+  var suitCount={m:0,t:0,s:0,wind:0,dragon:0};
+  var hasHonor=false, hasFive=false, hasYao=false, allGt5=true, allLt5=true, suitedPresent=[];
+  for(var i=0;i<34;i++){
+    if(!allCounts[i]) continue;
+    if(isWind(i)){suitCount.wind+=allCounts[i];hasHonor=true;}
+    else if(isDragon(i)){suitCount.dragon+=allCounts[i];hasHonor=true;}
+    else{
+      suitCount[tileSuit(i)]+=allCounts[i];
+      if(tileRank(i)===5)hasFive=true;
+      if(isTerminal(i))hasYao=true;
+      if(tileRank(i)<=5)allGt5=false;
+      if(tileRank(i)>=5)allLt5=false;
+    }
+  }
+  ['m','t','s'].forEach(function(s){ if(suitCount[s]>0)suitedPresent.push(s); });
+  var yiSe=null;
+  if(suitedPresent.length===0) yiSe=['字一色',140];
+  else if(suitedPresent.length===1&&hasHonor) yiSe=['混一色',40];
+  else if(suitedPresent.length===1&&!hasHonor) yiSe=['清一色',100];
+  if(yiSe) items.push(yiSe);
+  // 五門齊/七門齊
+  var groups=[suitCount.m,suitCount.t,suitCount.s,suitCount.wind,suitCount.dragon];
+  if(!noMen&&groups.every(function(x){return x>0;})){
+    var small=groups.some(function(x){return x===2;});
+    var hasF=ctx.flowers.some(function(f){return f[0]==='f';});
+    var hasH=ctx.flowers.some(function(f){return f[0]==='h';});
+    if(hasF&&hasH) items.push([small?'小七門齊':'大七門齊', small?20:25]);
+    else items.push([small?'小五門齊':'大五門齊', small?10:15]);
+  }
+  if(!hasHonor){
+    // 缺一門/缺五/斷么可以疊加; 大於五/小於五唔再額外計缺五
+    var bigSmall=null;
+    if(allGt5&&suitedPresent.length>0) bigSmall=['大於五',50];
+    else if(allLt5&&suitedPresent.length>0) bigSmall=['小於五',50];
+    if(suitedPresent.length===2) items.push(['缺一門',10]);
+    if(bigSmall) items.push(bigSmall);
+    else if(!hasFive) items.push(['缺五',10]);
+    if(!hasYao) items.push(['斷么',10]);
+  }
+  return {items:items, yiSe:yiSe, hasHonor:hasHonor};
+}
+
+function scoreLikKu(tiles,c,allCounts,ctx,forceNotPure,suppressZiJiang){
+  var tripTile=-1; for(var i=0;i<34;i++) if(c[i]===3)tripTile=i;
+  var pure = !forceNotPure && ctx.winTile===tripTile; // 叫八飛
+  var items=commonBase(ctx,{menqingLimited:true});
+  items.push([pure?'純正嚦咕（叫八飛）':'嚦咕嚦咕', pure?70:50]);
+  items.push([ctx.flowers.length?('花（'+ctx.flowers.length+'隻）'):'無花', flowerFan(ctx.flowers)]);
+  var sp=suitPatterns(allCounts,ctx,true);
+  // 嚦咕邊: 一色照計; 缺一門等照計 (五門/七門亦照)
+  sp.items.forEach(function(x){items.push(x);});
+  if(!suppressZiJiang){
+    if(isHonor(tripTile)) items.push(['字',2]);
+    var jy=0;
+    for(var j=0;j<27;j++) if(c[j]===2&&(tileRank(j)===2||tileRank(j)===5||tileRank(j)===8)){
+      if(!pure&&j===ctx.winTile) continue; // 食糊牌組成嘅對唔計將眼
+      jy+=2;
+    }
+    if(jy) items.push(['將眼',jy]);
+  }
+  return {total:sumItems(items), items:items};
+}
+
+function scoreSapSaam(tiles,c,ctx){
+  var pre=c.slice(); pre[ctx.winTile]--;
+  // 純正 = 叫十三飛: 食糊前13隻么九番子全部叫得 (另外仲可叫6萬等重拆牌,
+  // 例 789萬在手叫14隻, 食9萬197番/食6萬157番都係純正150)
+  var preTiles=[]; pre.forEach(function(n,i){for(var k=0;k<n;k++)preTiles.push(i);});
+  var preWaits=waitingTiles(preTiles,[]);
+  var pure=YAO.every(function(i){return preWaits.indexOf(i)>=0;});
+  var items=commonBase(ctx,{menqingLimited:true});
+  items.push([pure?'純正十三么':'十三么', pure?150:130]);
+  items.push([ctx.flowers.length?('花（'+ctx.flowers.length+'隻）'):'無花', flowerFan(ctx.flowers)]);
+  // 混全帶么: extra set contains terminal/honor
+  var rest=c.slice(); YAO.forEach(function(i){rest[i]--;});
+  var extraHasYao=false;
+  for(var i=0;i<34;i++) if(rest[i]>0&&(isTerminal(i)||isHonor(i))) extraHasYao=true;
+  // duplicate eye tile is yao by construction; require set part carries yao:
+  // rest has 4 tiles: set+dup. If any rest tile beyond dup... approx: count yao in rest>=2
+  var yaoInRest=0; for(var j=0;j<34;j++) if(isTerminal(j)||isHonor(j)) yaoInRest+=rest[j];
+  if(yaoInRest>=2) items.push(['混全帶么',40]);
+  return {total:sumItems(items), items:items};
+}
+function scoreSapLuk(tiles,c,ctx,info){
+  var items=commonBase(ctx,{menqingLimited:true});
+  if(info.pure) items.push(['純正十六不搭',70]);
+  else if(info.samSeung) items.push(['十六不搭三相逢',65]);
+  else items.push(['十六不搭',50]);
+  items.push([ctx.flowers.length?('花（'+ctx.flowers.length+'隻）'):'無花', flowerFan(ctx.flowers)]);
+  return {total:sumItems(items), items:items};
+}
+
+
+function bestNormal(decomps, tiles, melds, ctx, allCounts){
+  var preTiles=tiles.slice();
+  var wi=preTiles.indexOf(ctx.winTile); if(wi>=0)preTiles.splice(wi,1);
+  var waits = ctx.waitOverride==='none' ? null : waitingTiles(preTiles, melds);
+  var best=null;
+  decomps.forEach(function(d){
+    // placement options: -1 = eye, else index into concealed sets
+    var placements=[];
+    if(d.eye===ctx.winTile) placements.push(-1);
+    d.sets.forEach(function(s,idx){
+      if(s.kind==='trip'&&s.tile===ctx.winTile) placements.push(idx);
+      if(s.kind==='seq'&&ctx.winTile>=s.tile&&ctx.winTile<=s.tile+2) placements.push(idx);
+    });
+    if(placements.length===0) placements.push(-2);
+    placements.forEach(function(pl){
+      var r=scoreNormalOne(d,pl,tiles,melds,ctx,allCounts,waits,preTiles);
+      if(!best||r.total>best.total) best=r;
+    });
+  });
+  return best;
+}
+
+function scoreNormalOne(d, placement, tiles, melds, ctx, allCounts, waits, preTiles){
+  var sets=[];
+  melds.forEach(function(m){
+    sets.push({kind:m.kind,tile:m.tile,open:m.kind!=='kong',kongType:m.kongType||null,
+               dark:m.kind==='kong', fromMeld:true});
+  });
+  d.sets.forEach(function(s,idx){
+    var isWinSet = placement===idx;
+    sets.push({kind:s.kind,tile:s.tile,open:false,
+      dark: s.kind==='trip' && !(isWinSet&&!ctx.selfDraw),
+      winSet:isWinSet});
+  });
+  var eye=d.eye;
+  var seqs=sets.filter(function(s){return s.kind==='seq';});
+  var trips=sets.filter(function(s){return s.kind!=='seq';}); // trip or kong
+  var hasKong=sets.some(function(s){return s.kind==='kong';});
+  var darkCount=trips.filter(function(s){return s.dark;}).length;
+  var allSeq=seqs.length===5, allTrip=trips.length===5;
+  var hasHonorTiles=allCounts.some(function(n,i){return n>0&&isHonor(i);});
+  var daiYiu=daiYiuPattern(sets,eye,hasHonorTiles);
+  var daiX=daiXPattern(sets,eye,hasHonorTiles);
+  // 233番例: 清么九+全帶9 同時成立時, 大於五/小三兄弟/對碰唔另計
+  var qingYaoDaiX = !!(daiYiu&&daiYiu[0]==='清么九'&&daiX&&daiX[0].indexOf('全帶')===0);
+
+  // wait bonus: 獨獨/假獨睇成副牌叫幾多飛, 唔係睇食嗰隻嘅形狀
+  // 例 3334萬叫2/4/5三飛, 食4萬係假獨; 3339萬只叫9萬, 食9萬係獨獨
+  var waitItem=null, waitKind=null;
+  if(waits!==null){
+    if(placement>=0&&d.sets[placement]&&d.sets[placement].kind==='trip'&&eye!==ctx.winTile){
+      waitKind='duiPeng'; waitItem=['對碰',2];
+    } else if(placement===-1){
+      if(waits.length<=1){waitKind='dukDuk';waitItem=['獨獨',2];}
+      else {waitKind='gaDuk';waitItem=['假獨',1];}
+    } else if(placement>=0&&d.sets[placement]&&d.sets[placement].kind==='seq'){
+      var r=tileRank(d.sets[placement].tile), w=tileRank(ctx.winTile);
+      var form = (w===r+1)||(w===r&&r===7)||(w===r+2&&r===1);
+      if(form){
+        if(waits.length<=1){waitKind='dukDuk';waitItem=['獨獨',2];}
+        else {waitKind='gaDuk';waitItem=['假獨',1];}
+      }
+    }
+  }
+
+  if(qingYaoDaiX&&waitKind==='duiPeng') waitItem=null;
+
+  // 坎坎糊
+  var kamKam = allTrip&&darkCount===5&&!hasKong&&ctx.menqing&&
+               !(waitKind==='duiPeng'&&!ctx.selfDraw);
+  var tianDiDing = ctx.ding==='tianDing'||ctx.ding==='diDing';
+  var items=commonBase(ctx,{menqingLimited:kamKam, suppressMenqing:tianDiDing&&!kamKam});
+  if(kamKam){
+    // remove 門清 if present (commonBase menqingLimited already excludes)
+    items.push(['坎坎糊',160]);
+  }
+  // flower / 無字花 / 無字花大平 (清么九下無字花照計, 233番例)
+  var wuZiHua = ctx.flowers.length===0&&!hasHonorTiles;
+  var pingHu=allSeq;
+  if(wuZiHua&&pingHu) items.push(['無字花大平',15]);
+  else if(wuZiHua) items.push(['無字花',8]);
+  else items.push([ctx.flowers.length?('花（'+ctx.flowers.length+'隻）'):'無花', flowerFan(ctx.flowers)]);
+
+  var sp=suitPatterns(allCounts,ctx);
+  var suppressYiSe=false;
+
+  // --- 姊妹/兄弟 ---
+  var sisBro=sisterBrother(sets,eye);
+  sisBro.items.forEach(function(x){
+    if(qingYaoDaiX&&x[0]==='小三兄弟')return;
+    items.push(x);
+  });
+  if(sisBro.suppressDuiDui) var suppressDuiDui=true;
+  if(sisBro.suppressYiSe) suppressYiSe=true;
+
+  // --- 三元/三風/四喜 ---
+  var dragonTrips=trips.filter(function(s){return isDragon(s.tile);}).length;
+  var windTrips=trips.filter(function(s){return isWind(s.tile);}).length;
+  var samYun=null,samFung=null,seiHei=null;
+  if(dragonTrips===3) samYun=['大三元',80];
+  else if(dragonTrips===2&&isDragon(eye)) samYun=['小三元',40];
+  if(windTrips===4) seiHei=['大四喜',160];
+  else if(windTrips===3&&isWind(eye)) seiHei=['小四喜',80];
+  else if(windTrips===3) samFung=['大三風',40];
+  else if(windTrips===2&&isWind(eye)) samFung=['小三風',20];
+  if(samYun)items.push(samYun);
+  if(seiHei)items.push(seiHei);
+  if(samFung)items.push(samFung);
+
+  // --- 字 ---
+  if(!kamKam){
+    var zi=0;
+    trips.forEach(function(s){
+      if(!isHonor(s.tile))return;
+      if(sp.yiSe&&sp.yiSe[0]==='字一色')return;
+      if(isDragon(s.tile)&&samYun)return;
+      if(isWind(s.tile)&&(samFung||seiHei))return;
+      zi+=2;
+    });
+    if(zi)items.push(['字',zi]);
+  }
+
+  // --- 將眼 ---
+  if(eye<27&&(tileRank(eye)===2||tileRank(eye)===5||tileRank(eye)===8)&&placement!==-1)
+    items.push(['將眼',2]);
+
+  if(waitItem)items.push(waitItem);
+
+  // --- 槓 ---
+  sets.forEach(function(s){
+    if(s.kind==='kong') items.push([s.kongType==='dark'?'暗槓':'槓', s.kongType==='dark'?2:1]);
+  });
+
+  // --- 暗刻/對對糊/平糊 ---
+  var seqFamily=seqPatterns(seqs,ctx); // 相逢/般高/四同順/五同順/全姊妹/步高/龍
+  if(!kamKam){
+    if(darkCount>=2) items.push([['',' ','兩暗刻','三暗刻','四暗刻','五暗刻'][darkCount],
+                                 [0,0,5,15,40,120][darkCount]]);
+    if(allTrip&&!suppressDuiDui) items.push(['對對糊',40]);
+  }
+  if(pingHu&&!wuZiHua&&!seqFamily.suppressPingHu) items.push(['平糊',5]);
+  // 四同順/五同順+混帶/全帶X 照定義疊明/暗三相逢
+  // (345索x2+345筒+345萬+東刻+西西, 門清自摸東+2花=130番確認例)
+  seqFamily.items.forEach(function(x){items.push(x);});
+
+  // --- 老少 (可計多次: 123x2+789x2 同門 = 老少x2 共10番, 233番雙食例) ---
+  var louSiu=louSiuCount(sets);
+  if(louSiu>0) items.push([louSiu>1?('老少×'+louSiu):'老少',louSiu*5]);
+
+  // --- 帶么/么九 ---
+  if(daiYiu)items.push(daiYiu);
+
+  // --- 混帶X/全帶X ---
+  if(daiX)items.push(daiX);
+
+  // --- 四歸 ---
+  siGwai(sets,eye,allCounts,ctx).forEach(function(x){items.push(x);});
+
+  // --- 一色/五門/缺門等 ---
+  sp.items.forEach(function(x){
+    if(suppressYiSe&&sp.yiSe&&x[0]===sp.yiSe[0])return;
+    if(qingYaoDaiX&&(x[0]==='大於五'||x[0]==='小於五'))return;
+    items.push(x);
+  });
+
+  // --- 半求人/全求人 ---
+  var allOpenMeld = melds.length===5&&melds.every(function(m){return m.kind!=='kong'||m.kongType!=='dark';});
+  if(allOpenMeld) items.push(ctx.selfDraw?['半求人',20]:['全求人',40]);
+
+  var total=sumItems(items);
+
+  // --- 細雞糊/大雞糊: 唔計底5番及莊家番, 其餘冇番 ---
+  // 冇花細雞糊+30, 一隻花大雞糊+50, 多過一隻花唔算雞糊
+  var otherFan=items.filter(function(x){
+    return ['底','莊家','連莊','無花'].indexOf(x[0])<0&&x[0].indexOf('花（')!==0;
+  }).reduce(function(a,x){return a+x[1];},0);
+  if(otherFan===0&&ctx.flowers.length<=1&&(!ctx.ding||ctx.ding==='none')){
+    var chicken=ctx.flowers.length===0?['細雞糊',30]:['大雞糊',50];
+    var cItems=[['底',5]];
+    if(ctx.dealerFan>0)cItems.push([ctx.dealerFan===1?'莊家':'連莊',ctx.dealerFan]);
+    cItems.push(chicken);
+    if(ctx.multiWin)cItems.push([ctx.multiWin===15?'一炮三響':'一炮雙響',ctx.multiWin]);
+    return {total:sumItems(cItems),items:cItems};
+  }
+  return {total:total,items:items};
+}
+
+function sisterBrother(sets,eye){
+  var items=[],suppressDuiDui=false,suppressYiSe=false;
+  var trips=sets.filter(function(s){return s.kind!=='seq'&&s.tile<27;});
+  // 姊妹 per suit: DP over ranks 1..9, segments of consecutive trip ranks, eye may extend one segment
+  ['m','t','s'].forEach(function(suit){
+    var has=new Array(10).fill(false);
+    trips.forEach(function(s){if(tileSuit(s.tile)===suit)has[tileRank(s.tile)]=true;});
+    var eyeHere = eye<27&&tileSuit(eye)===suit ? tileRank(eye) : -1;
+    var best={fan:0,items:[]};
+    // try all segmentations via recursion
+    function award(len,withEye){
+      if(withEye){
+        if(len===3)return['小三姊妹',15];
+        if(len===4)return['小四姊妹',35];
+        if(len===5)return['小五姊妹',70];
+        if(len===6)return['六姊妹',280];
+        return null;
+      }
+      if(len===2)return['兩姊妹',5];
+      if(len===3)return['大三姊妹',25];
+      if(len===4)return['大四姊妹',50];
+      if(len===5)return['大五姊妹',140];
+      return null;
+    }
+    function rec(r,eyeUsed,acc){
+      if(r>9){
+        var fan=acc.reduce(function(a,x){return a+x[1];},0);
+        if(fan>best.fan)best={fan:fan,items:acc.slice()};
+        return;
+      }
+      rec(r+1,eyeUsed,acc);
+      // segment of trips starting r
+      var len=0;
+      while(r+len<=9&&has[r+len]){
+        len++;
+        var a=award(len,false);
+        if(a)rec(r+len,eyeUsed,acc.concat([a]));
+        // extend with eye at either end
+        if(!eyeUsed&&eyeHere>0){
+          if(eyeHere===r+len||eyeHere===r-1){
+            var a2=award(len+1,true);
+            if(a2)rec(r+len,true,acc.concat([a2]));
+          }
+        }
+      }
+    }
+    rec(1,false,[]);
+    best.items.forEach(function(x){
+      items.push(x);
+      if(x[0]==='大五姊妹'||x[0]==='六姊妹')suppressDuiDui=true;
+      if(x[0]==='六姊妹')suppressYiSe=true;
+    });
+  });
+  // 兄弟 per rank
+  for(var rank=1;rank<=9;rank++){
+    var suitsWithTrip=new Set();
+    trips.forEach(function(s){if(tileRank(s.tile)===rank)suitsWithTrip.add(tileSuit(s.tile));});
+    var eyeHere=eye<27&&tileRank(eye)===rank;
+    if(suitsWithTrip.size===3)items.push(['大三兄弟',25]);
+    else if(suitsWithTrip.size===2&&eyeHere&&!suitsWithTrip.has(tileSuit(eye)))items.push(['小三兄弟',15]);
+    else if(suitsWithTrip.size===2)items.push(['兩兄弟',5]);
+  }
+  return {items:items,suppressDuiDui:suppressDuiDui,suppressYiSe:suppressYiSe};
+}
+
+// 明/暗: 食出嗰組順子/刻子計明 (自摸計暗), 步高/相逢/般高/全姊妹/龍同一原則:
+// 組成牌型嘅任何一組係副露或者食出嗰組, 成個牌型計明
+function seqIsDark(s,ctx){ return !s.open&&!(s.winSet&&!ctx.selfDraw); }
+function seqPatterns(seqs,ctx){
+  var items=[],suppressPingHu=false;
+  if(seqs.length===0)return{items:items,suppressPingHu:false};
+  var byRank={};
+  seqs.forEach(function(s){var r=tileRank(s.tile);(byRank[r]=byRank[r]||[]).push(s);});
+  var ranks=Object.keys(byRank).map(Number);
+  var maxSameRank=Math.max.apply(null,ranks.map(function(r){return byRank[r].length;}));
+  var tongSeun=null;
+  if(maxSameRank===5)tongSeun=['五同順',50];
+  else if(maxSameRank===4)tongSeun=['四同順',30];
+
+  // 般高 groups (identical suit+rank)
+  var byKey={};
+  seqs.forEach(function(s){var k=s.tile;(byKey[k]=byKey[k]||[]).push(s);});
+  var groups=Object.keys(byKey).map(function(k){return byKey[k];}).filter(function(g){return g.length>=2;});
+  function darkOf(list){return list.every(function(s){return seqIsDark(s,ctx);});}
+  var bunItems=[];
+  if(groups.length===2&&groups.every(function(g){return g.length===2;})){
+    var all=groups[0].concat(groups[1]);
+    bunItems.push([darkOf(all)?'暗雙般高':'明雙般高',darkOf(all)?30:15]);
+  }else{
+    groups.forEach(function(g){
+      var dk=darkOf(g);
+      if(g.length===2)bunItems.push([dk?'暗般高':'明般高',dk?10:5]);
+      else if(g.length===3)bunItems.push([dk?'暗三般高':'明三般高',dk?30:15]);
+      else if(g.length===4)bunItems.push([dk?'暗四般高':'明四般高',dk?60:40]);
+    });
+  }
+  // 相逢: per rank, distinct suits
+  var seungItems=[],seungRanks=[];
+  ranks.forEach(function(r){
+    var suits=new Set(byRank[r].map(function(s){return tileSuit(s.tile);}));
+    if(suits.size>=2)seungRanks.push({rank:r,suits:suits.size,seqs:byRank[r]});
+  });
+  var twoSuit=seungRanks.filter(function(x){return x.suits===2;});
+  var threeSuit=seungRanks.filter(function(x){return x.suits===3;});
+  threeSuit.forEach(function(x){
+    // one seq per suit
+    var pick=[],seen={};
+    x.seqs.forEach(function(s){var su=tileSuit(s.tile);if(!seen[su]){seen[su]=1;pick.push(s);}});
+    var dk=darkOf(pick);
+    seungItems.push([dk?'暗三相逢':'明三相逢',dk?20:10]);
+  });
+  if(twoSuit.length===2&&threeSuit.length===0){
+    var all2=[];
+    twoSuit.forEach(function(x){
+      var pick=[],seen={};
+      x.seqs.forEach(function(s){var su=tileSuit(s.tile);if(!seen[su]){seen[su]=1;pick.push(s);}});
+      all2=all2.concat(pick);
+    });
+    var dk2=darkOf(all2);
+    seungItems.push([dk2?'暗雙相逢':'明雙相逢',dk2?20:10]);
+  }else{
+    twoSuit.forEach(function(x){
+      var pick=[],seen={};
+      x.seqs.forEach(function(s){var su=tileSuit(s.tile);if(!seen[su]){seen[su]=1;pick.push(s);}});
+      var dk=darkOf(pick);
+      seungItems.push([dk?'暗相逢':'明相逢',dk?6:3]);
+    });
+  }
+
+  // 全姊妹: 5 seqs, every seq in a 相逢/般高 relation, no 同順
+  var isChuenJiMui=false;
+  if(seqs.length===5&&!tongSeun){
+    var covered=seqs.every(function(s){
+      var sameKey=byKey[s.tile].length>=2;
+      var suits=new Set(byRank[tileRank(s.tile)].map(function(x){return tileSuit(x.tile);}));
+      return sameKey||suits.size>=2;
+    });
+    var hasTriple=groups.some(function(g){return g.length>=3;})||threeSuit.length>0;
+    if(covered&&(hasTriple||groups.length+seungRanks.length>=2))isChuenJiMui=true;
+  }
+  // 四般高 (四組同花色相同順子) 覆蓋四同順: 出四般高, 唔出四同順
+  var hasSeiBun=groups.some(function(g){return g.length===4;});
+  if(tongSeun&&tongSeun[0]==='四同順'&&hasSeiBun)tongSeun=null;
+  if(tongSeun){
+    items.push(tongSeun);
+    // 四同順/五同順照定義疊計: 三相逢、雙般高、三般高 (五同順另可計平糊, 見 scoreNormalOne)
+    // 唔另計普通相逢/般高: 例四同順 567萬x2+567索+567筒 只疊三相逢
+    var tongRank=ranks.filter(function(r){return byRank[r].length>=4;})[0];
+    var tongSeqs=byRank[tongRank];
+    var tongSuits=new Set(tongSeqs.map(function(s){return tileSuit(s.tile);}));
+    if(tongSuits.size===3){
+      var pick3=[],seen3={};
+      tongSeqs.forEach(function(s){var su=tileSuit(s.tile);if(!seen3[su]){seen3[su]=1;pick3.push(s);}});
+      var dk3=darkOf(pick3);
+      items.push([dk3?'暗三相逢':'明三相逢',dk3?20:10]);
+    }
+    var tongGroups=groups.filter(function(g){return tileRank(g[0].tile)===tongRank;});
+    if(tongGroups.some(function(g){return g.length===3;})){
+      var g3=tongGroups.filter(function(g){return g.length===3;})[0];
+      var dkB=darkOf(g3);
+      items.push([dkB?'暗三般高':'明三般高',dkB?30:15]);
+    }else if(tongGroups.filter(function(g){return g.length===2;}).length===2){
+      var pairGroups=tongGroups.filter(function(g){return g.length===2;});
+      var dkD=darkOf(pairGroups[0].concat(pairGroups[1]));
+      items.push([dkD?'暗雙般高':'明雙般高',dkD?30:15]);
+    }
+  }else if(isChuenJiMui){
+    var dkAll=darkOf(seqs);
+    items.push([dkAll?'暗全姊妹':'明全姊妹',dkAll?100:60]);
+    suppressPingHu=true;
+  }else{
+    bunItems.forEach(function(x){items.push(x);});
+    seungItems.forEach(function(x){items.push(x);});
+  }
+
+  // 步高 (best single)
+  var bou=bouGou(seqs,ctx);
+  if(bou){items.push(bou.item);if(bou.suppressPingHu)suppressPingHu=true;}
+  // 龍
+  var lung=lungPattern(seqs,ctx);
+  if(lung)items.push(lung);
+  return {items:items,suppressPingHu:suppressPingHu};
+}
+
+function bouGou(seqs,ctx){
+  var best=null;
+  function consider(item,suppress){
+    if(!best||item[1]>best.item[1])best={item:item,suppressPingHu:!!suppress};
+  }
+  function darkOf(list){return list.every(function(s){return seqIsDark(s,ctx);});}
+  // 一色步高
+  ['m','t','s'].forEach(function(suit){
+    var ss=seqs.filter(function(s){return tileSuit(s.tile)===suit;});
+    for(var len=3;len<=5;len++){
+      for(var start=1;start+len-1<=7;start++){
+        var pick=[];
+        for(var k=0;k<len;k++){
+          var f=ss.find(function(s){return tileRank(s.tile)===start+k&&pick.indexOf(s)<0;});
+          if(!f){pick=null;break;}
+          pick.push(f);
+        }
+        if(pick){
+          var dk=darkOf(pick);
+          var table={3:[15,30],4:[40,80],5:[80,160]};
+          consider([(dk?'暗':'明')+'一色'+['','','','三','四','五'][len]+'步高',table[len][dk?1:0]],len===5);
+        }
+      }
+    }
+  });
+  // 三色步高
+  for(var len2=3;len2<=5;len2++){
+    for(var start2=1;start2+len2-1<=7;start2++){
+      // choose one seq per rank, suits cycle with period3, all distinct in first3
+      var perRank=[];
+      var ok=true;
+      for(var k2=0;k2<len2;k2++){
+        var cand=seqs.filter(function(s){return tileRank(s.tile)===start2+k2;});
+        if(!cand.length){ok=false;break;}
+        perRank.push(cand);
+      }
+      if(!ok)continue;
+      // try suit assignments
+      var assigns=[[]];
+      perRank.forEach(function(cand){
+        var next=[];
+        assigns.forEach(function(a){
+          cand.forEach(function(s){ if(a.indexOf(s)<0)next.push(a.concat([s])); });
+        });
+        assigns=next.slice(0,200);
+      });
+      assigns.forEach(function(pick){
+        var suits=pick.map(function(s){return tileSuit(s.tile);});
+        if(new Set(suits.slice(0,3)).size!==3)return;
+        for(var i=3;i<suits.length;i++)if(suits[i]!==suits[i-3])return;
+        var dk=darkOf(pick);
+        var table={3:[8,16],4:[20,40],5:[60,120]};
+        consider([(dk?'暗':'明')+'三色'+['','','','三','四','五'][len2]+'步高',table[len2][dk?1:0]],len2===5);
+      });
+    }
+  }
+  return best;
+}
+function lungPattern(seqs,ctx){
+  function darkOf(list){return list.every(function(s){return seqIsDark(s,ctx);});}
+  var best=null;
+  ['m','t','s'].forEach(function(suit){
+    var pick=[1,4,7].map(function(r){
+      return seqs.find(function(s){return tileSuit(s.tile)===suit&&tileRank(s.tile)===r;});
+    });
+    if(pick.every(Boolean)){
+      var dk=darkOf(pick);
+      var item=[dk?'暗清龍':'明清龍',dk?25:15];
+      if(!best||item[1]>best[1])best=item;
+    }
+  });
+  if(best)return best;
+  var pick2=[1,4,7].map(function(r){
+    return seqs.filter(function(s){return tileRank(s.tile)===r;});
+  });
+  if(pick2.every(function(x){return x.length>0;})){
+    // need >=2 suits across
+    var combos=[[]];
+    pick2.forEach(function(cand){
+      var next=[];
+      combos.forEach(function(a){cand.forEach(function(s){if(a.indexOf(s)<0)next.push(a.concat([s]));});});
+      combos=next;
+    });
+    combos.forEach(function(pick){
+      var suits=new Set(pick.map(function(s){return tileSuit(s.tile);}));
+      if(suits.size<2)return;
+      var dk=darkOf(pick);
+      var item=[dk?'暗雜龍':'明雜龍',dk?10:5];
+      if(!best||item[1]>best[1])best=item;
+    });
+  }
+  return best;
+}
+function louSiuCount(sets){
+  // 每門一組123配一組789 (或111配999) 計一次老少5番, 可重複計
+  var count=0, suits=['m','t','s'];
+  for(var i=0;i<3;i++){
+    var suit=suits[i];
+    function n(kind,rank){return sets.filter(function(s){
+      return (kind==='seq'?s.kind==='seq':s.kind!=='seq')&&
+             tileSuit(s.tile)===suit&&tileRank(s.tile)===rank;
+    }).length;}
+    count+=Math.min(n('seq',1),n('seq',7))+Math.min(n('trip',1),n('trip',9));
+  }
+  return count;
+}
+function setTiles(s){
+  if(s.kind==='seq')return[s.tile,s.tile+1,s.tile+2];
+  if(s.kind==='trip')return[s.tile,s.tile,s.tile];
+  return[s.tile,s.tile,s.tile,s.tile];
+}
+function daiYiuPattern(sets,eye,hasHonorTiles){
+  var everyYao=sets.every(function(s){
+    return setTiles(s).some(function(t){return isTerminal(t)||isHonor(t);});
+  })&&(isTerminal(eye)||isHonor(eye));
+  var allTripYao=sets.every(function(s){
+    return s.kind!=='seq'&&(isTerminal(s.tile)||isHonor(s.tile));
+  })&&(isTerminal(eye)||isHonor(eye));
+  // 清么九包有順子 (233番例): 無番子, 每組同眼都帶同一個么九數字
+  // (全帶1/全帶9), 例 789x3+999x2+99眼; 全帶么唔另計
+  var commonTerminal=[1,9].some(function(d){
+    return eye<27&&tileRank(eye)===d&&sets.every(function(s){
+      return setTiles(s).some(function(t){return t<27&&tileRank(t)===d;});
+    });
+  });
+  if(!hasHonorTiles&&(allTripYao||commonTerminal))return['清么九',120];
+  if(allTripYao&&hasHonorTiles)return['混么九',40];
+  if(everyYao&&!hasHonorTiles)return['全帶么',80];
+  if(everyYao&&hasHonorTiles)return['混全帶么',40];
+  return null;
+}
+function daiXPattern(sets,eye,hasHonorTiles){
+  var suitedSets=sets.filter(function(s){return s.tile<27;});
+  if(suitedSets.length===0)return null;
+  var digits=[];
+  for(var d=1;d<=9;d++){
+    var ok=suitedSets.every(function(s){
+      return setTiles(s).some(function(t){return tileRank(t)===d;});
+    });
+    if(ok&&eye<27&&tileRank(eye)!==d)ok=false;
+    if(ok)digits.push(d);
+  }
+  if(digits.length===0)return null;
+  if(hasHonorTiles)return['混帶'+digits.join(''),Math.min(digits.length,3)*20];
+  return['全帶'+digits.join(''),80];
+}
+function siGwai(sets,eye,allCounts,ctx){
+  var items=[];
+  for(var t=0;t<34;t++){
+    if(allCounts[t]!==4)continue;
+    if(sets.some(function(s){return s.kind==='kong'&&s.tile===t;}))continue;
+    var inSeq=0,inTrip=0,inEye=eye===t?2:0,involved=[];
+    sets.forEach(function(s){
+      var n=setTiles(s).filter(function(x){return x===t;}).length;
+      if(n>0)involved.push(s);
+      if(s.kind==='seq')inSeq+=n; else inTrip+=n;
+    });
+    var dk=involved.every(function(s){
+      return !s.open&&!(s.winSet&&!ctx.selfDraw);
+    })&&!(inEye&&ctx.winTile===t&&!ctx.selfDraw);
+    if(inSeq===1&&inTrip===3)items.push([dk?'暗四歸一':'明四歸一',dk?10:5]);
+    else if(inSeq===2&&inEye===2)items.push([dk?'暗四歸二':'明四歸二',dk?20:10]);
+    else if(inSeq===4)items.push([dk?'暗四歸四':'明四歸四',dk?40:20]);
+  }
+  return items;
+}
+
+
+// ===== 遊戲流程 (單機版: 你 + 三家自動) =====
+var NAMES=['你','下家','對家','上家'];
+var WINDCH=['東','南','西','北'];
+var NUMCH=['一','二','三','四','五','六','七','八','九'];
+var SUITCH={m:'萬',t:'筒',s:'索'};
+var HONORCH=['東','南','西','北','中','發','白'];
+var FLOWERCH={f1:'春',f2:'夏',f3:'秋',f4:'冬',h1:'梅',h2:'蘭',h3:'菊',h4:'竹'};
+
+function tileName(id){
+  if(id>=27)return HONORCH[id-27];
+  return NUMCH[tileRank(id)-1]+SUITCH[tileSuit(id)];
+}
+// ===== 自家設計 SVG 牌面 (viewBox 40x56) =====
+var C_BLUE='#1d4ed8',C_GREEN='#15803d',C_RED='#c0261b',C_DARK='#1c1917',C_IVORY='#fffef8';
+var SERIF='Noto Serif TC,Songti TC,PMingLiU,serif';
+function svgText(x,y,size,fill,str){
+  // dominant-baseline central: y 係字格中心, 唔係 baseline, 咁每隻字轉向後都同中心對齊
+  return '<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-family="'+SERIF+
+    '" font-size="'+size+'" font-weight="900" fill="'+fill+'">'+str+'</text>';
+}
+function dotSVG(x,y,r,c){
+  return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>'+
+    '<circle cx="'+x+'" cy="'+y+'" r="'+(r*0.62).toFixed(1)+'" fill="'+C_IVORY+'"/>'+
+    '<circle cx="'+x+'" cy="'+y+'" r="'+(r*0.34).toFixed(1)+'" fill="'+c+'"/>';
+}
+var DOT_LAYOUTS={
+  2:[[20,16,8],[20,40,8]],
+  3:[[11,13,6.5],[20,28,6.5],[29,43,6.5]],
+  4:[[12.5,17,6.5],[27.5,17,6.5],[12.5,39,6.5],[27.5,39,6.5]],
+  5:[[11.5,15,6],[28.5,15,6],[20,28,6],[11.5,41,6],[28.5,41,6]],
+  6:[[13,13,5.6],[27,13,5.6],[13,28,5.6],[27,28,5.6],[13,43,5.6],[27,43,5.6]],
+  7:[[29,9.5,4.8],[20,15.5,4.8],[11,21.5,4.8],[13,36,5.3],[27,36,5.3],[13,48,5.3],[27,48,5.3]],
+  8:[[13,10.5,4.9],[27,10.5,4.9],[13,21.5,4.9],[27,21.5,4.9],[13,32.5,4.9],[27,32.5,4.9],[13,43.5,4.9],[27,43.5,4.9]],
+  9:[[10,13,5.2],[20,13,5.2],[30,13,5.2],[10,28,5.2],[20,28,5.2],[30,28,5.2],[10,43,5.2],[20,43,5.2],[30,43,5.2]]
+};
+var DOT_COLORS={
+  2:[C_BLUE,C_GREEN],3:[C_BLUE,C_RED,C_GREEN],
+  4:[C_GREEN,C_BLUE,C_BLUE,C_GREEN],
+  5:[C_BLUE,C_GREEN,C_RED,C_GREEN,C_BLUE],
+  6:[C_GREEN,C_GREEN,C_RED,C_RED,C_RED,C_RED],
+  7:[C_GREEN,C_GREEN,C_GREEN,C_RED,C_RED,C_RED,C_RED],
+  8:[C_BLUE,C_BLUE,C_BLUE,C_BLUE,C_BLUE,C_BLUE,C_BLUE,C_BLUE],
+  9:[C_GREEN,C_GREEN,C_GREEN,C_RED,C_RED,C_RED,C_BLUE,C_BLUE,C_BLUE]
+};
+function dotsFace(rank){
+  if(rank===1){
+    return '<circle cx="20" cy="28" r="13" fill="'+C_BLUE+'"/>'+
+      '<circle cx="20" cy="28" r="10.2" fill="'+C_IVORY+'"/>'+
+      '<circle cx="20" cy="28" r="8.2" fill="'+C_GREEN+'"/>'+
+      '<circle cx="20" cy="28" r="5.4" fill="'+C_IVORY+'"/>'+
+      '<circle cx="20" cy="28" r="3.1" fill="'+C_RED+'"/>';
+  }
+  return DOT_LAYOUTS[rank].map(function(d,i){return dotSVG(d[0],d[1],d[2],DOT_COLORS[rank][i]);}).join('');
+}
+function bambooSVG(x,y,h,c,angle,width){ // 竹節: 修長竹身, 中間竹節環, 兩端微尖
+  function f(v){return Math.round(v*10)/10;}
+  var w=width||Math.max(3.9,Math.min(6.9,h*0.34)),hw=w/2,top=y-h/2,bot=y+h/2;
+  var d='M'+f(x-hw)+' '+f(top+1.15)+
+    ' Q'+f(x)+' '+f(top-0.75)+' '+f(x+hw)+' '+f(top+1.15)+
+    ' Q'+f(x+hw*0.5)+' '+f(y-h*0.25)+' '+f(x+hw*0.76)+' '+f(y-1.15)+
+    ' L'+f(x+hw*0.76)+' '+f(y+1.15)+
+    ' Q'+f(x+hw*0.5)+' '+f(y+h*0.25)+' '+f(x+hw)+' '+f(bot-1.15)+
+    ' Q'+f(x)+' '+f(bot+0.75)+' '+f(x-hw)+' '+f(bot-1.15)+
+    ' Q'+f(x-hw*0.5)+' '+f(y+h*0.25)+' '+f(x-hw*0.76)+' '+f(y+1.15)+
+    ' L'+f(x-hw*0.76)+' '+f(y-1.15)+
+    ' Q'+f(x-hw*0.5)+' '+f(y-h*0.25)+' '+f(x-hw)+' '+f(top+1.15)+' Z';
+  var stick='<path d="'+d+'" fill="'+c+'"/>'+
+    '<rect x="'+f(x-hw*0.82)+'" y="'+f(y-0.85)+'" width="'+f(w*0.82)+'" height="1.7" rx="0.85" fill="'+C_IVORY+'" opacity="0.92"/>'+
+    '<path d="M'+f(x-hw*0.36)+' '+f(top+2.4)+' Q'+f(x-hw*0.18)+' '+f(y)+' '+f(x-hw*0.36)+' '+f(bot-2.4)+
+      '" stroke="#ffffff" stroke-width="1" fill="none" opacity="0.38" stroke-linecap="round"/>';
+  // 八索斜竹: 成支連竹節環一齊轉, 造型同直竹完全一樣
+  return angle?'<g transform="rotate('+angle+' '+x+' '+y+')">'+stick+'</g>':stick;
+}
+// 索子傳統排法 (唔跟筒子波點排): 六索兩行各三支; 七索頂一支紅竹,
+// 下面兩行各三支; 八索兩行各四支斜竹排上 W 下 M 形; 九索三行各三支,
+// 中間一列紅色。竹長隨支數縮短, 同二至五索同一竹節造型同粗幼比例。
+// 每項 [x,y,竹長,斜角度,竹闊(可選)]
+var BAM_LAYOUTS={
+  2:[[20,15,21],[20,41,21]],
+  3:[[20,13.5,18],[12,40,19],[28,40,19]],
+  4:[[12.5,16.5,20],[27.5,16.5,20],[12.5,39.5,20],[27.5,39.5,20]],
+  5:[[11.5,15,17],[28.5,15,17],[20,28,17],[11.5,41,17],[28.5,41,17]],
+  6:[[10,16.5,19],[20,16.5,19],[30,16.5,19],
+     [10,39.5,19],[20,39.5,19],[30,39.5,19]],
+  7:[[20,11,13.5],
+     [10,28.5,13.5],[20,28.5,13.5],[30,28.5,13.5],
+     [10,45.5,13.5],[20,45.5,13.5],[30,45.5,13.5]],
+  // 八索上 W 下 M: W 形中間兩支斜竹喺上方相交做 W 峰,
+  // M 形係佢嘅鏡像, 中間兩支斜竹喺下方相交做 M 谷; 兩邊直竹做腳
+  8:[[8.8,16.5,19,0,4.6],[16.1,16.5,20,22,4.6],[23.9,16.5,20,-22,4.6],[31.2,16.5,19,0,4.6],
+     [8.8,39.5,19,0,4.6],[16.1,39.5,20,-22,4.6],[23.9,39.5,20,22,4.6],[31.2,39.5,19,0,4.6]],
+  9:[[10,12,13],[20,12,13],[30,12,13],
+     [10,28,13],[20,28,13],[30,28,13],
+     [10,44,13],[20,44,13],[30,44,13]]
+};
+var BAM_COLORS={
+  2:[C_BLUE,C_GREEN],3:[C_BLUE,C_GREEN,C_GREEN],
+  4:[C_GREEN,C_BLUE,C_BLUE,C_GREEN],
+  5:[C_GREEN,C_BLUE,C_RED,C_BLUE,C_GREEN],
+  6:[C_GREEN,C_GREEN,C_GREEN,C_GREEN,C_GREEN,C_GREEN],
+  7:[C_RED,C_GREEN,C_GREEN,C_GREEN,C_GREEN,C_GREEN,C_GREEN],
+  8:[C_GREEN,C_GREEN,C_GREEN,C_GREEN,C_GREEN,C_GREEN,C_GREEN,C_GREEN],
+  9:[C_GREEN,C_RED,C_GREEN,C_GREEN,C_RED,C_GREEN,C_GREEN,C_RED,C_GREEN]
+};
+function birdFace(){ // 一索雀鳥
+  return '<path d="M17 34 Q8 42 7 51" stroke="'+C_BLUE+'" stroke-width="3.4" fill="none" stroke-linecap="round"/>'+
+    '<path d="M19 36 Q14 45 15 52" stroke="'+C_GREEN+'" stroke-width="3.4" fill="none" stroke-linecap="round"/>'+
+    '<path d="M22 36 Q23 45 27 51" stroke="'+C_RED+'" stroke-width="3.4" fill="none" stroke-linecap="round"/>'+
+    '<ellipse cx="21" cy="29" rx="8" ry="10.5" transform="rotate(-18 21 29)" fill="'+C_GREEN+'"/>'+
+    '<ellipse cx="20" cy="30" rx="4.4" ry="7" transform="rotate(-18 20 30)" fill="'+C_BLUE+'"/>'+
+    '<ellipse cx="25.5" cy="26" rx="3.2" ry="5.6" transform="rotate(-18 25.5 26)" fill="'+C_RED+'"/>'+
+    '<path d="M25 11 Q23 6 20 4.5 M27.5 10.5 Q27.5 5.5 26 3.5 M30 11.5 Q32 7 34.5 6" stroke="'+C_RED+
+      '" stroke-width="1.9" fill="none" stroke-linecap="round"/>'+
+    '<circle cx="20" cy="4.5" r="1.9" fill="'+C_RED+'"/><circle cx="26" cy="3.5" r="1.9" fill="'+C_RED+'"/>'+
+    '<circle cx="34.5" cy="6" r="1.9" fill="'+C_RED+'"/>'+
+    '<circle cx="27" cy="16" r="5.6" fill="'+C_BLUE+'"/>'+
+    '<polygon points="32,14.6 37.5,17.2 32,19.8" fill="#ea580c"/>'+
+    '<circle cx="28.4" cy="14.8" r="1.7" fill="#ffffff"/><circle cx="28.8" cy="14.8" r="0.95" fill="'+C_DARK+'"/>';
+}
+function bambooFace(rank){
+  if(rank===1)return birdFace();
+  return BAM_LAYOUTS[rank].map(function(d,i){return bambooSVG(d[0],d[1],d[2],BAM_COLORS[rank][i],d[3],d[4]);}).join('');
+}
+function tileFaceSVG(id){
+  if(id>=27){
+    if(id<=30)return svgText(20,28,28,C_DARK,HONORCH[id-27]);
+    if(id===31)return svgText(20,28,30,C_RED,'中');
+    if(id===32)return svgText(20,28,27,C_GREEN,'發');
+    return '<rect x="9" y="10" width="22" height="36" rx="3" fill="none" stroke="'+C_BLUE+'" stroke-width="3"/>'+
+      '<rect x="14.5" y="15.5" width="11" height="25" rx="2" fill="none" stroke="'+C_BLUE+'" stroke-width="1.8"/>';
+  }
+  var suit=tileSuit(id),rank=tileRank(id);
+  if(suit==='m')return svgText(20,16,18,'#1e3a8a',NUMCH[rank-1])+svgText(20,40,20,C_RED,'萬');
+  if(suit==='t')return dotsFace(rank);
+  return bambooFace(rank);
+}
+function blossomSVG(cx,cy,r,petal,centre){
+  var s='';
+  for(var i=0;i<5;i++){
+    var a=-Math.PI/2+i*2*Math.PI/5;
+    s+='<circle cx="'+(cx+Math.cos(a)*r*0.58).toFixed(1)+'" cy="'+(cy+Math.sin(a)*r*0.58).toFixed(1)+
+      '" r="'+(r*0.54).toFixed(1)+'" fill="'+petal+'"/>';
+  }
+  return s+'<circle cx="'+cx+'" cy="'+cy+'" r="'+(r*0.36).toFixed(1)+'" fill="'+centre+'"/>';
+}
+function flowerMotif(f){
+  if(f==='f1')return '<path d="M14 29 Q12 35 9 38" stroke="#92400e" stroke-width="2.6" fill="none" stroke-linecap="round"/>'+
+    '<ellipse cx="29" cy="31" rx="7" ry="3" transform="rotate(-28 29 31)" fill="#16a34a"/>'+
+    blossomSVG(19,19,11,'#f9a8d4',C_RED);
+  if(f==='f2')return '<path d="M8 12 Q17 14 18.5 27 Q9 26 8 12" fill="#f472b6"/>'+
+    '<path d="M32 12 Q23 14 21.5 27 Q31 26 32 12" fill="#f472b6"/>'+
+    '<path d="M20 5 Q27 16 20 27 Q13 16 20 5" fill="#ec4899"/>'+
+    '<path d="M6 29 Q20 37 34 29 Q31 39 20 39 Q9 39 6 29" fill="#16a34a"/>';
+  if(f==='f3')return '<polygon points="20,5 23,13 30,9 28,17 35,16 30,23 34,28 26,28 24,36 20,30 16,36 14,28 6,28 10,23 5,16 12,17 10,9 17,13" '+
+      'fill="#ea580c" stroke="#c2410c" stroke-width="1.4" stroke-linejoin="round"/>'+
+    '<path d="M20 30 Q20 36 18 40" stroke="#92400e" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+  if(f==='f4'){
+    var s='';
+    for(var k=0;k<6;k++){
+      var a=k*Math.PI/3,x=20+Math.cos(a)*12.5,y=21+Math.sin(a)*12.5;
+      s+='<line x1="20" y1="21" x2="'+x.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="'+C_BLUE+
+        '" stroke-width="3" stroke-linecap="round"/>';
+      s+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="2.1" fill="'+C_BLUE+'"/>';
+      var bx=20+Math.cos(a)*7.5,by=21+Math.sin(a)*7.5;
+      [-0.65,0.65].forEach(function(off){
+        s+='<line x1="'+bx.toFixed(1)+'" y1="'+by.toFixed(1)+'" x2="'+(bx+Math.cos(a+off)*5).toFixed(1)+
+          '" y2="'+(by+Math.sin(a+off)*5).toFixed(1)+'" stroke="'+C_BLUE+'" stroke-width="2.2" stroke-linecap="round"/>';
+      });
+    }
+    return s+'<circle cx="20" cy="21" r="3" fill="#38bdf8"/>';
+  }
+  if(f==='h1')return '<path d="M8 37 Q18 24 32 9" stroke="#92400e" stroke-width="3" fill="none" stroke-linecap="round"/>'+
+    blossomSVG(13,29,6,'#f9a8d4','#facc15')+blossomSVG(22,19,7,'#fbcfe8',C_RED)+
+    blossomSVG(30,11,5.5,'#f9a8d4','#facc15');
+  if(f==='h2')return '<ellipse cx="11" cy="19" rx="4.5" ry="8" transform="rotate(-35 11 19)" fill="#a855f7"/>'+
+    '<ellipse cx="29" cy="19" rx="4.5" ry="8" transform="rotate(35 29 19)" fill="#a855f7"/>'+
+    '<ellipse cx="20" cy="12" rx="5" ry="8.5" fill="#9333ea"/>'+
+    '<ellipse cx="14" cy="28" rx="4" ry="7" transform="rotate(-22 14 28)" fill="#c084fc"/>'+
+    '<ellipse cx="26" cy="28" rx="4" ry="7" transform="rotate(22 26 28)" fill="#c084fc"/>'+
+    '<path d="M7 39 Q13 31 19 35 Q13 41 7 39" fill="#16a34a"/>'+
+    '<path d="M33 39 Q27 31 21 35 Q27 41 33 39" fill="#15803d"/>'+
+    '<circle cx="20" cy="23" r="3.6" fill="#facc15"/>';
+  if(f==='h3'){
+    var p='';
+    for(var j=0;j<12;j++)
+      p+='<ellipse cx="20" cy="12" rx="3.2" ry="8" transform="rotate('+(j*30)+' 20 21)" fill="'+
+        (j%2?'#fbbf24':'#f59e0b')+'"/>';
+    return p+'<circle cx="20" cy="21" r="5" fill="#b45309"/><circle cx="20" cy="21" r="2.4" fill="#fde68a"/>';
+  }
+  return '<ellipse cx="9" cy="9" rx="6.5" ry="2.6" transform="rotate(-30 9 9)" fill="#16a34a"/>'+
+    '<ellipse cx="31" cy="7" rx="6.5" ry="2.6" transform="rotate(24 31 7)" fill="#15803d"/>'+
+    '<rect x="11" y="6" width="6" height="33" rx="3" fill="#16a34a"/>'+
+    '<rect x="23" y="10" width="6" height="29" rx="3" fill="#15803d"/>'+
+    '<rect x="11" y="16" width="6" height="2.2" fill="'+C_IVORY+'"/><rect x="11" y="27" width="6" height="2.2" fill="'+C_IVORY+'"/>'+
+    '<rect x="23" y="20" width="6" height="2.2" fill="'+C_IVORY+'"/><rect x="23" y="30" width="6" height="2.2" fill="'+C_IVORY+'"/>';
+}
+var FLOWER_COLOR={f1:'#db2777',f2:'#15803d',f3:'#c2410c',f4:C_BLUE,h1:'#db2777',h2:'#9333ea',h3:'#b45309',h4:C_GREEN};
+// 牌面轉向喺 SVG 入面做: rot90/270 換 viewBox 做 56x40 再轉入面嘅 <g>,
+// svg 永遠填滿牌嘅內容格, 文字/圖案同牌邊嘅距離四個方向都一樣
+function tileSVG(inner,cls){
+  cls=cls||'';
+  if(/(^| )rot90( |$)/.test(cls))
+    return '<svg viewBox="0 0 56 40" aria-hidden="true" focusable="false"><g transform="translate(56 0) rotate(90)">'+inner+'</g></svg>';
+  if(/(^| )rot270( |$)/.test(cls))
+    return '<svg viewBox="0 0 56 40" aria-hidden="true" focusable="false"><g transform="translate(0 40) rotate(-90)">'+inner+'</g></svg>';
+  if(/(^| )rot180( |$)/.test(cls))
+    return '<svg viewBox="0 0 40 56" aria-hidden="true" focusable="false"><g transform="translate(40 56) rotate(180)">'+inner+'</g></svg>';
+  return '<svg viewBox="0 0 40 56" aria-hidden="true" focusable="false">'+inner+'</svg>';
+}
+function tileHTML(id,cls){
+  return '<span class="tile '+(cls||'')+'" role="img" aria-label="'+tileName(id)+'">'+
+    tileSVG(tileFaceSVG(id),cls)+'</span>';
+}
+function flowerHTML(f,cls){
+  return '<span class="tile flower '+(cls||'')+'" role="img" aria-label="'+FLOWERCH[f]+'花">'+
+    tileSVG(flowerMotif(f)+
+    '<text x="4.5" y="6.5" text-anchor="middle" dominant-baseline="central" font-family="'+SERIF+'" font-size="7.5" font-weight="700" fill="#78716c">'+f[1]+'</text>'+
+    svgText(20,47.2,14.5,FLOWER_COLOR[f],FLOWERCH[f]),cls)+'</span>';
+}
+function sortTiles(a){a.sort(function(x,y){return x-y;});return a;}
+
+// ===== 出牌音效 (WebAudio 合成牌聲, 唔使音檔) =====
+var audioCtx=null,soundOn=true,pendingRoundSoundHand=0;
+function unlockAudio(){
+  try{
+    if(!audioCtx){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return;
+      audioCtx=new AC();
+    }
+    if(audioCtx.state==='suspended'){
+      var p=audioCtx.resume();
+      if(p&&p.then)p.then(playPendingRoundSound);
+    }else playPendingRoundSound();
+  }catch(e){}
+}
+// 第一局載入時未有用戶操作, 瀏覽器禁聲: 記住, 第一次㩒掣/㩒牌解鎖後補播 (只限未打牌)
+function playPendingRoundSound(){
+  if(!pendingRoundSoundHand)return;
+  var handNo=pendingRoundSoundHand;pendingRoundSoundHand=0;
+  if(G&&G.handNo===handNo&&!G.handOver&&G.discardCount===0)playRoundStartSound();
+}
+function playDiscardSound(){
+  if(!soundOn)return;
+  unlockAudio();
+  if(!audioCtx||audioCtx.state!=='running')return;
+  try{
+    var t0=audioCtx.currentTime;
+    // 牌面敲枱嘅脆聲: 短噪聲經帶通濾波
+    var dur=0.07,buf=audioCtx.createBuffer(1,Math.ceil(audioCtx.sampleRate*dur),audioCtx.sampleRate);
+    var data=buf.getChannelData(0);
+    for(var i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,2.2);
+    var src=audioCtx.createBufferSource();src.buffer=buf;
+    var bp=audioCtx.createBiquadFilter();bp.type='bandpass';
+    bp.frequency.value=2100+Math.random()*500;bp.Q.value=1.1;
+    var ng=audioCtx.createGain();
+    ng.gain.setValueAtTime(0.5,t0);
+    ng.gain.exponentialRampToValueAtTime(0.001,t0+dur);
+    src.connect(bp);bp.connect(ng);ng.connect(audioCtx.destination);
+    src.start(t0);
+    // 牌身落枱嘅低沉「篤」聲
+    var osc=audioCtx.createOscillator();osc.type='triangle';
+    osc.frequency.setValueAtTime(340+Math.random()*60,t0);
+    osc.frequency.exponentialRampToValueAtTime(150,t0+0.09);
+    var og=audioCtx.createGain();
+    og.gain.setValueAtTime(0.22,t0);
+    og.gain.exponentialRampToValueAtTime(0.001,t0+0.1);
+    osc.connect(og);og.connect(audioCtx.destination);
+    osc.start(t0);osc.stop(t0+0.11);
+  }catch(e){}
+}
+// ===== 開局 / 食糊 / 出統音效 (同樣 WebAudio 合成) =====
+function soundReady(){
+  if(!soundOn)return false;
+  unlockAudio();
+  return !!audioCtx&&audioCtx.state==='running';
+}
+function toneAt(freq,delay,dur,peak,type,slideTo){
+  var t0=audioCtx.currentTime+delay;
+  var osc=audioCtx.createOscillator();osc.type=type||'triangle';
+  osc.frequency.setValueAtTime(freq,t0);
+  if(slideTo)osc.frequency.exponentialRampToValueAtTime(slideTo,t0+dur);
+  var g=audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(peak,t0+0.012);
+  g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
+  osc.connect(g);g.connect(audioCtx.destination);
+  osc.start(t0);osc.stop(t0+dur+0.02);
+}
+function clackAt(delay,peak,freq){
+  var t0=audioCtx.currentTime+delay,dur=0.06;
+  var buf=audioCtx.createBuffer(1,Math.ceil(audioCtx.sampleRate*dur),audioCtx.sampleRate);
+  var data=buf.getChannelData(0);
+  for(var i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,2.2);
+  var src=audioCtx.createBufferSource();src.buffer=buf;
+  var bp=audioCtx.createBiquadFilter();bp.type='bandpass';
+  bp.frequency.value=freq;bp.Q.value=1.1;
+  var g=audioCtx.createGain();
+  g.gain.setValueAtTime(peak,t0);
+  g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
+  src.connect(bp);bp.connect(g);g.connect(audioCtx.destination);
+  src.start(t0);
+}
+// 每一局開始: 洗牌/擲骰嘅牌聲 + 兩下上揚提示音
+function playRoundStartSound(){
+  if(!soundOn)return;
+  unlockAudio();
+  if(!audioCtx||audioCtx.state!=='running'){
+    if(G&&!G.handOver)pendingRoundSoundHand=G.handNo;
+    return;
+  }
+  pendingRoundSoundHand=0;
+  try{
+    clackAt(0,0.26,1900);clackAt(0.08,0.2,2500);clackAt(0.16,0.28,2100);
+    toneAt(659.25,0.2,0.18,0.1);
+    toneAt(880,0.32,0.3,0.12);
+  }catch(e){}
+}
+// 你食糊/自摸: 牌聲 + 上行琶音, 最後一音拉長
+function playWinSound(){
+  if(!soundReady())return;
+  try{
+    clackAt(0,0.3,2200);
+    [523.25,659.25,783.99,1046.5].forEach(function(f,i){
+      toneAt(f,i*0.11,i===3?0.55:0.22,0.14);
+    });
+    toneAt(1318.5,0.33,0.5,0.06,'sine');
+  }catch(e){}
+}
+// 你出統被食糊 (包括被搶槓): 低沉篤聲 + 下行三音
+function playDealInSound(){
+  if(!soundReady())return;
+  try{
+    clackAt(0,0.2,900);
+    toneAt(196,0,0.25,0.16,'triangle',98);
+    [392,311.13,261.63].forEach(function(f,i){
+      toneAt(f,0.05+i*0.17,i===2?0.45:0.24,0.12,'triangle',f*0.97);
+    });
+  }catch(e){}
+}
+
+var G=null;
+function newGame(){
+  G={
+    players:NAMES.map(function(n,i){return{
+      name:n,hand:[],melds:[],flowers:[],discards:[],discardDing:[],score:0,
+      ding:null,dingAt:-99,passWin:false,passPung:[],qiHu:false,taiHua:false,
+      lossStreak:{},surrenderNext:{}
+    };}),
+    debt:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], // debt[a][b]=a欠b
+    dealer:0,streak:1,roundWind:0,handNo:0,
+    wall:[],turn:0,phase:'idle',discardCount:0,lastDiscard:null,
+    log:[],pendingClaim:null,dingArmed:false,drawKind:'normal',drawnTile:null,
+    firstDrawDone:[false,false,false,false],handOver:false
+  };
+  logExpanded={};
+  log('新局開始，你做莊。');
+  startHand();
+}
+// 已手動展開嘅舊局事件 (key=局數); 新一局開始時清空, 上一局即刻摺返埋
+var logExpanded={};
+function log(msg){
+  // 每則事件記低屬於邊一局, 先可以喺新一局開始時將上一局摺疊
+  G.log.unshift({msg:msg,hand:Math.max(G.handNo,1)});
+  if(G.log.length>300)G.log.length=300;
+  renderLog();
+  var wrap=document.getElementById('log-wrap');
+  if(wrap)setLogDrawer(wrap.classList.contains('open'));
+}
+function renderLog(){
+  var latest=document.getElementById('log-latest');
+  if(latest)latest.textContent=(G.log[0]&&G.log[0].msg)||'';
+  var el=document.getElementById('log');
+  if(!el)return;
+  var current=Math.max(G.handNo,1);
+  // 按局分組 (新至舊): 今局事件直接顯示; 上一局及更早摺疊, 㩒掣先展開
+  var groups=[],byHand={};
+  G.log.forEach(function(entry,i){
+    var g=byHand[entry.hand];
+    if(!g){g=byHand[entry.hand]={hand:entry.hand,items:[]};groups.push(g);}
+    if(i>0)g.items.push(entry.msg); // 最新一則已喺抽屜頂顯示, 唔重複
+    g.total=(g.total||0)+1;
+  });
+  el.innerHTML=groups.map(function(g){
+    var items=g.items.map(function(x){return '<div>'+x+'</div>';}).join('');
+    if(g.hand>=current)return items;
+    var open=!!logExpanded[g.hand];
+    var label=(g.hand===current-1?'上一局（第'+g.hand+'局）事件':'第'+g.hand+'局事件')+
+      ' · '+g.total+'則';
+    return '<div class="log-group'+(open?' open':'')+'">'+
+      '<button type="button" class="log-group-toggle" data-hand="'+g.hand+'" '+
+      'aria-expanded="'+(open?'true':'false')+'" aria-label="'+(open?'摺疊':'展開')+label+'">'+
+      '<span class="log-group-chevron" aria-hidden="true">▶</span><span>'+label+'</span></button>'+
+      '<div class="log-group-body"'+(open?'':' hidden')+'>'+items+'</div></div>';
+  }).join('');
+}
+function setLogDrawer(open){
+  var wrap=document.getElementById('log-wrap');
+  var toggle=document.getElementById('log-toggle');
+  if(!wrap||!toggle)return;
+  var wasOpen=wrap.classList.contains('open');
+  wrap.classList.toggle('open',open);
+  toggle.setAttribute('aria-expanded',open?'true':'false');
+  toggle.setAttribute('aria-label',(open?'收起':'打開')+'牌局記錄'+
+    (G&&G.log[0]?'，最新事件：'+G.log[0].msg:''));
+  // 只喺啱啱打開嗰陣捲返頂; 之後有新事件唔好打斷緊睇緊上一局嘅人
+  if(open&&!wasOpen){var el=document.getElementById('log'); if(el)el.scrollTop=0;}
+}
+function dealerFan(){ return 2*G.streak-1; } // 1,3,5,7
+function menqingOf(p){ return p.melds.every(function(m){return m.kind==='kong';}); }
+
+function startHand(){
+  G.handNo++;
+  logExpanded={}; // 新一局開始: 上一局事件摺疊, 要手動㩒開先睇到
+  G.phase='idle';
+  G.handOver=false; G.discardCount=0; G.lastDiscard=null; G.pendingClaim=null; G.dingArmed=false; G.drawnTile=null;
+  G.firstDrawDone=[false,false,false,false];
+  var wall=[];
+  for(var i=0;i<34;i++)for(var k=0;k<4;k++)wall.push(i);
+  ['f1','f2','f3','f4','h1','h2','h3','h4'].forEach(function(f){wall.push(f);});
+  for(var j=wall.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1));var tmp=wall[j];wall[j]=wall[r];wall[r]=tmp;}
+  G.wall=wall;
+  G.players.forEach(function(p){
+    p.hand=[];p.melds=[];p.flowers=[];p.discards=[];p.discardDing=[];p.ding=null;p.passWin=false;p.passPung=[];p.qiHu=false;p.taiHua=false;
+  });
+  // 擲骰: 連骰/圍骰
+  var dice=[1,2,3].map(function(){return 1+Math.floor(Math.random()*6);});
+  var ds=dice.slice().sort(function(a,b){return a-b;});
+  log('第'+G.handNo+'局 '+WINDCH[G.roundWind]+'圈，莊家：'+NAMES[G.dealer]+'（連莊'+G.streak+'）。莊家擲骰 '+dice.join('、'));
+  if(ds[0]===ds[1]&&ds[1]===ds[2]){
+    transferAll(G.dealer,5); log('圍骰！其餘三家各俾莊家 5 番。');
+  }else if(ds[1]===ds[0]+1&&ds[2]===ds[1]+1){
+    transferAllFrom(G.dealer,5); log('連骰！莊家俾其餘三家各 5 番。');
+  }
+  // 發牌 16隻, 花即補
+  for(var pIdx=0;pIdx<4;pIdx++){
+    var p=G.players[pIdx];
+    while(p.hand.length<16){
+      var t=G.wall.pop();
+      if(typeof t==='string'){p.flowers.push(t);}
+      else p.hand.push(t);
+    }
+    sortTiles(p.hand);
+    checkTaiHua(pIdx,true);
+  }
+  checkFlowerSpecialsAfterDeal();
+  G.turn=G.dealer;
+  render();
+  playRoundStartSound();
+  setTimeout(function(){beginTurn(G.dealer,true);},450);
+}
+function transferAll(to,amt){ // 其餘三家各俾 to
+  G.players.forEach(function(p,i){ if(i!==to){p.score-=amt;G.players[to].score+=amt;} });
+}
+function transferAllFrom(from,amt){
+  G.players.forEach(function(p,i){ if(i!==from){p.score+=amt;G.players[from].score-=amt;} });
+}
+function checkTaiHua(pIdx,silent){
+  var p=G.players[pIdx];
+  var hasF=['f1','f2','f3','f4'].every(function(f){return p.flowers.indexOf(f)>=0;});
+  var hasH=['h1','h2','h3','h4'].every(function(f){return p.flowers.indexOf(f)>=0;});
+  if((hasF||hasH)&&!p.taiHua){
+    p.taiHua=true; transferAll(pIdx,5);
+    log(NAMES[pIdx]+' 一台花！其餘三家各俾 5 番，之後每摸一隻花再收每家 2 番。');
+    return true;
+  }
+  return false;
+}
+function checkFlowerSpecialsAfterDeal(){
+  G.players.forEach(function(p,i){
+    if(p.flowers.length===8){transferAll(i,40);log(NAMES[i]+' 八隻花！收每家 40 番。');}
+  });
+  for(var a=0;a<4;a++)for(var b=0;b<4;b++){
+    if(a!==b&&G.players[a].flowers.length===7&&G.players[b].flowers.length===1){
+      G.players[b].score-=30;G.players[a].score+=30;
+      log('七搶一：'+NAMES[b]+' 賠 '+NAMES[a]+' 30 番。');
+    }
+  }
+}
+function onFlowerDrawn(pIdx){
+  var p=G.players[pIdx];
+  var hadTai=p.taiHua;
+  if(hadTai){transferAll(pIdx,2);log(NAMES[pIdx]+' 摸花，一台花再收每家 2 番。');}
+  checkTaiHua(pIdx);
+  if(p.flowers.length===8){transferAll(pIdx,40);log(NAMES[pIdx]+' 八隻花！收每家 40 番，牌局繼續。');}
+  else if(p.flowers.length===7){
+    G.players.forEach(function(q,i){
+      if(i!==pIdx&&q.flowers.length===1){q.score-=30;p.score+=30;log('七搶一：'+NAMES[i]+' 賠 '+NAMES[pIdx]+' 30 番，牌局繼續。');}
+    });
+  }else if(p.flowers.length===1){
+    G.players.forEach(function(q,i){
+      if(i!==pIdx&&q.flowers.length===7){q.score-=30;p.score+=30;log('一搶七：'+NAMES[i]+' 賠 '+NAMES[pIdx]+' 30 番，牌局繼續。');}
+    });
+  }
+}
+
+// 摸一隻 (花自動補), 回傳摸到嘅牌或 null(流局)
+function drawFor(pIdx,kind){
+  var p=G.players[pIdx];
+  // 碰過水: 同一巡內唔碰嗰隻牌, 要等自己摸牌後先解除 (淨係嗰隻牌)
+  if(p.passPung&&p.passPung.length){
+    if(pIdx===0)log('你摸牌，碰過水解除。');
+    p.passPung=[];
+  }
+  if(pIdx===0)G.drawnTile=null;
+  G.drawKind=kind||'normal';
+  while(true){
+    if(G.wall.length===0)return null;
+    var t=G.wall.pop();
+    if(typeof t==='string'){
+      p.flowers.push(t); onFlowerDrawn(pIdx);
+      G.drawKind='flower';
+      continue;
+    }
+    p.hand.push(t); sortTiles(p.hand);
+    p.lastDrawn=t;
+    if(pIdx===0)G.drawnTile=t;
+    return t;
+  }
+}
+function canWinNow(pIdx,extraTile){
+  var p=G.players[pIdx];
+  if(p.qiHu)return false; // 企糊: 整局不能食糊
+  var tiles=extraTile===undefined?p.hand:p.hand.concat([extraTile]);
+  return isWinning(tiles,p.melds);
+}
+// 係咪叫十三么 (有一隻牌嚟到會砌成十三么)
+function isSapSaamWaiting(pIdx){
+  var p=G.players[pIdx];
+  if(p.melds.length!==0||p.qiHu)return false;
+  return waitingTiles(p.hand,p.melds).some(function(t){
+    return isSapSaamYiu(countsOf(p.hand.concat([t])));
+  });
+}
+// 暗槓嗰隻牌係咪啱啱砌成十三么 (搶暗槓成功)
+function robsDarkKongAsSapSaam(pIdx,tile){
+  var p=G.players[pIdx];
+  return !p.qiHu&&!p.passWin&&p.melds.length===0&&
+    isSapSaamYiu(countsOf(p.hand.concat([tile])));
+}
+function beginTurn(pIdx,isFirst){
+  if(G.handOver)return;
+  G.turn=pIdx;
+  var p=G.players[pIdx];
+  var wasWaitingBeforeDraw = p.hand.length%3===1 && waitingTiles(p.hand,p.melds).length>0;
+  var t=drawFor(pIdx,'normal');
+  if(t===null){endDrawGame();return;}
+  if(!G.firstDrawDone[pIdx]){p.waitingAtStart=wasWaitingBeforeDraw;G.firstDrawDone[pIdx]=true;}
+  render();
+  if(pIdx===0)humanTurn();
+  else setTimeout(function(){aiTurn(pIdx);},650);
+}
+// 自己回合嘅動作掣: 自摸/槓/叮。手牌有四隻一樣 (暗槓)、或者碰咗之後
+// 手牌仲有嗰隻 (補槓), 每個自己回合都一定有槓掣 (金色主掣, 右下角),
+// 唔㩒住打其他牌, 下個回合照樣再出現, 直到槓咗或者打走嗰隻為止。
+function humanActs(){
+  var p=G.players[0],acts=[];
+  if(p.ding||p.qiHu||G.handOver)return acts;
+  if(canWinNow(0)&&!p.passWin)acts.push({label:'自摸！',fn:function(){declareSelfWin(0);},primary:true});
+  kongOptions(0).forEach(function(opt){
+    acts.push({label:opt.label,primary:true,fn:function(){doKong(0,opt);}});
+  });
+  if(canDing(0))acts.push({label:G.dingArmed?'叮：揀一隻打（再㩒取消）':'叮',fn:function(){
+    G.dingArmed=!G.dingArmed;humanTurn();
+  },primary:G.dingArmed});
+  return acts;
+}
+function humanTurn(){
+  G.phase='humanDiscard';
+  var p=G.players[0];
+  if(p.qiHu){
+    // 企糊: 整局摸打, 不能換手牌, 不能食糊, 自動打摸到嗰隻
+    var qiHandNo=G.handNo;
+    showActions([]);
+    setHint('企糊中，自動摸打…');
+    setTimeout(function(){if(G.handNo===qiHandNo&&!G.handOver)doDiscard(0,p.lastDrawn);},500);
+    render();return;
+  }
+  if(p.ding){
+    // 叮後鎖牌: 摸到食糊牌自動自摸, 無得揀唔食; 否則自動打摸到嗰隻
+    var handNo=G.handNo;
+    showActions([]);
+    if(canWinNow(0)&&!p.passWin){
+      setHint('叮牌後自動自摸！');
+      setTimeout(function(){if(G.handNo===handNo&&!G.handOver)declareSelfWin(0);},700);
+    }else{
+      setHint('叮牌中，自動打牌…');
+      setTimeout(function(){if(G.handNo===handNo&&!G.handOver)doDiscard(0,p.lastDrawn);},500);
+    }
+    render();return;
+  }
+  showActions(humanActs());
+  setHint(canWinNow(0)?'你可以自摸，或者揀一隻牌打。':'揀一隻牌打。');
+  render();
+}
+function canDing(pIdx){
+  var p=G.players[pIdx];
+  if(p.qiHu)return false;
+  var uniq=[...new Set(p.hand)];
+  // 只睇打完係咪叫糊; 唔加向聽=0門檻: 十三么/十六不搭向聽唔係0,
+  // 加咗會明明叫糊都冇叮揀 (同AI叮、㩒叮後揀牌嘅判斷一致)
+  return uniq.some(function(t){
+    var h=p.hand.slice();h.splice(h.indexOf(t),1);
+    return waitingTiles(h,p.melds).length>0;
+  });
+}
+function kongOptions(pIdx){
+  var p=G.players[pIdx],opts=[];
+  if(p.ding||p.qiHu)return opts; // 企糊不能換手牌, 唔可以槓
+  var c=countsOf(p.hand);
+  for(var i=0;i<34;i++)if(c[i]===4)opts.push({type:'dark',tile:i,label:'暗槓 '+tileName(i)});
+  p.melds.forEach(function(m){
+    if(m.kind==='trip'&&c[m.tile]>=1)opts.push({type:'add',tile:m.tile,label:'補槓 '+tileName(m.tile)});
+  });
+  return opts;
+}
+function doKong(pIdx,opt){
+  var p=G.players[pIdx];
+  if(opt.type==='add'){
+    // 搶槓檢查
+    var robbers=[];
+    for(var i=0;i<4;i++){
+      if(i===pIdx)continue;
+      var q=G.players[i];
+      if(!q.passWin&&canWinNow(i,opt.tile))robbers.push(i);
+    }
+    if(robbers.length&&robbers.indexOf(0)>=0&&pIdx!==0&&G.players[0].ding){
+      // 叮後自動搶槓食糊, 無得揀唔食
+      var robHandNo=G.handNo;
+      showActions([]);setHint('叮牌後自動搶槓食糊！');render();
+      setTimeout(function(){
+        if(G.handNo===robHandNo&&!G.handOver)resolveWins(robbers,opt.tile,pIdx,'qiangGang');
+      },650);
+      return;
+    }
+    if(robbers.length&&robbers.indexOf(0)>=0&&pIdx!==0){
+      G.pendingClaim={kind:'robKong',tile:opt.tile,from:pIdx,robbers:robbers,opt:opt};
+      showActions([
+        {label:'搶槓食糊！',fn:function(){resolveWins(robbers,opt.tile,pIdx,'qiangGang');},primary:true},
+        {label:'過',fn:function(){
+          G.players[0].passWin=true;log('你放棄搶槓食糊，食糊過水：今巡唔可以再食，直到自己打出一隻非食糊牌先解除。');
+          var others=robbers.filter(function(i){return i!==0;});
+          if(others.length)resolveWins(others,opt.tile,pIdx,'qiangGang');
+          else finishKong(pIdx,opt);
+        }}
+      ]);
+      setHint(NAMES[pIdx]+' 補槓 '+tileName(opt.tile)+'，你可以搶槓。');
+      render();return;
+    }
+    if(robbers.length){resolveWins(robbers,opt.tile,pIdx,'qiangGang');return;}
+  }
+  if(opt.type==='dark'){
+    // 十三么可搶暗槓: 暗槓牌面唔公開, 叫十三么嗰家可以試搶;
+    // 搶唔到 (暗槓牌砌唔成十三么) 就企糊: 整局摸打、不能換手牌、不能食糊
+    var darkRobbers=[];
+    for(var j=0;j<4;j++){
+      if(j!==pIdx&&robsDarkKongAsSapSaam(j,opt.tile))darkRobbers.push(j);
+    }
+    var human=G.players[0];
+    if(pIdx!==0&&human.ding&&darkRobbers.indexOf(0)>=0){
+      var darkRobHandNo=G.handNo;
+      showActions([]);setHint('叮牌後自動搶暗槓食糊！');render();
+      setTimeout(function(){
+        if(G.handNo===darkRobHandNo&&!G.handOver)resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');
+      },650);
+      return;
+    }
+    if(pIdx!==0&&!human.ding&&!human.passWin&&isSapSaamWaiting(0)){
+      G.pendingClaim={kind:'robDarkKong',from:pIdx,robbers:darkRobbers,opt:opt};
+      showActions([
+        {label:'搶暗槓（十三么）',primary:true,fn:function(){
+          G.pendingClaim=null;
+          if(darkRobbers.indexOf(0)>=0){
+            log('你搶暗槓成功，十三么食糊！');
+            resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');
+          }else{
+            human.qiHu=true;
+            log('你搶暗槓失敗，企糊：整局摸打、不能換手牌、不能食糊。');
+            if(darkRobbers.length)resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');
+            else finishKong(pIdx,opt);
+          }
+        }},
+        {label:'唔搶',fn:function(){
+          G.pendingClaim=null;
+          if(darkRobbers.length)resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');
+          else finishKong(pIdx,opt);
+        }}
+      ]);
+      setHint(NAMES[pIdx]+' 暗槓，你叫十三么，要唔要搶暗槓？搶唔到會企糊。');
+      render();return;
+    }
+    if(darkRobbers.length){resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');return;}
+  }
+  finishKong(pIdx,opt);
+}
+function finishKong(pIdx,opt){
+  var p=G.players[pIdx];
+  if(opt.type==='dark'){
+    p.hand=p.hand.filter(function(t){return t!==opt.tile;});
+    p.melds.push({kind:'kong',tile:opt.tile,kongType:'dark',claimed:null});
+    log(NAMES[pIdx]+' 暗槓 '+tileName(opt.tile));
+  }else{
+    p.hand.splice(p.hand.indexOf(opt.tile),1);
+    var m=p.melds.find(function(x){return x.kind==='trip'&&x.tile===opt.tile;});
+    m.kind='kong';m.kongType='add';
+    log(NAMES[pIdx]+' 補槓 '+tileName(opt.tile));
+  }
+  var t=drawFor(pIdx,'kong');
+  render();
+  if(t===null){endDrawGame();return;}
+  if(pIdx===0)humanTurn();
+  else setTimeout(function(){aiTurn(pIdx);},600);
+}
+function declareSelfWin(pIdx){
+  resolveWins([pIdx],G.players[pIdx].lastDrawn,null,null);
+}
+function doDiscard(pIdx,tile,isDingDiscard){
+  var p=G.players[pIdx];
+  var idx=p.hand.indexOf(tile);
+  if(idx<0)return;
+  G.phase='discarded'; // 打完牌唔再係自己摸打階段, 動作掣唔會俾 render 補返出嚟
+  p.hand.splice(idx,1);
+  if(pIdx===0)G.drawnTile=null;
+  p.discards.push(tile);p.discardDing.push(!!isDingDiscard);
+  G.discardCount++;
+  G.lastDiscard={from:pIdx,tile:tile,ding:!!isDingDiscard};
+  // 食糊過水解除: 自己打出一隻非食糊牌 (唔係剩低手牌嘅叫糊牌) 即時解除;
+  // 打食糊牌唔解除。解除後下一家打食糊牌已經可以再食。
+  if(p.passWin){
+    var waits=waitingTiles(p.hand,p.melds);
+    if(waits.indexOf(tile)<0){p.passWin=false;log(NAMES[pIdx]+' 打出非食糊牌，食糊過水即時解除。');}
+  }
+  log(NAMES[pIdx]+' 打 '+tileName(tile)+(isDingDiscard?'（叮）':''));
+  playDiscardSound();
+  render();
+  setTimeout(function(){resolveClaims(pIdx,tile,isDingDiscard);},pIdx===0?250:450);
+}
+// 碰過水: 有得碰(或槓)而唔碰, 同一巡內嗰隻牌唔可以再碰/槓,
+// 要等自己摸牌後先解除; 其他牌照常可以碰, 食糊/上牌不受影響。
+function markPassPung(pIdx,tile){
+  var p=G.players[pIdx];
+  if(!p.passPung)p.passPung=[];
+  if(p.passPung.indexOf(tile)>=0)return;
+  p.passPung.push(tile);
+  if(pIdx===0)log('你唔碰 '+tileName(tile)+'，碰過水：今巡唔可以再碰 '+tileName(tile)+'，要等自己摸牌後先解除。');
+}
+function claimOptions(pIdx,tile,from){
+  var p=G.players[pIdx],opts={win:false,pung:false,kong:false,chow:[]};
+  if(p.qiHu)return opts; // 企糊不能食糊/上/碰/槓
+  if(p.ding){ opts.win=!p.passWin&&canWinNow(pIdx,tile); return opts; }
+  opts.win=!p.passWin&&canWinNow(pIdx,tile);
+  var c=countsOf(p.hand);
+  if(c[tile]>=2)opts.pung=true;
+  if(c[tile]>=3)opts.kong=true;
+  if(p.passPung&&p.passPung.indexOf(tile)>=0){opts.pung=false;opts.kong=false;}
+  if((from+1)%4===pIdx&&tile<27){
+    var r=tileRank(tile);
+    [[-2,-1],[-1,1],[1,2]].forEach(function(off){
+      var a=tile+off[0],b=tile+off[1];
+      if(tileRank(a)>=1&&tileRank(b)<=9&&tileSuit(a)===tileSuit(tile)&&tileSuit(b)===tileSuit(tile)&&c[a]>0&&c[b]>0)
+        opts.chow.push([a,b]);
+    });
+  }
+  return opts;
+}
+function aiWantsClaim(pIdx,tile,opts){
+  var p=G.players[pIdx];
+  if(opts.win)return'win';
+  if(p.ding)return null;
+  var before=shanten(p.hand,p.melds);
+  if(opts.kong)return'kong';
+  if(opts.pung){
+    var h=p.hand.slice();h.splice(h.indexOf(tile),1);h.splice(h.indexOf(tile),1);
+    var after=shanten(h,p.melds.concat([{kind:'trip',tile:tile}]));
+    if(after<before||(after===0&&before<=1))return'pung';
+  }
+  if(opts.chow.length){
+    for(var i=0;i<opts.chow.length;i++){
+      var h2=p.hand.slice();
+      opts.chow[i].forEach(function(t){h2.splice(h2.indexOf(t),1);});
+      var start=Math.min(tile,opts.chow[i][0],opts.chow[i][1]);
+      var after2=shanten(h2,p.melds.concat([{kind:'seq',tile:start}]));
+      if(after2<before)return{chow:opts.chow[i]};
+    }
+  }
+  return null;
+}
+function resolveClaims(from,tile,isDingDiscard){
+  if(G.handOver)return;
+  var aiWins=[],aiClaim=null;
+  for(var i=1;i<4;i++){
+    if(i===from)continue;
+    var opts=claimOptions(i,tile,from);
+    var want=aiWantsClaim(i,tile,opts);
+    if(want==='win')aiWins.push(i);
+    else if(want&&!aiClaim)aiClaim={player:i,want:want,opts:opts};
+    // AI有得碰而唔碰: 碰過水, 今巡嗰隻牌唔可以再碰 (想碰但俾人搶先唔算)
+    else if(!want&&(opts.pung||opts.kong))markPassPung(i,tile);
+  }
+  var humanOpts=from!==0?claimOptions(0,tile,from):null;
+  var humanHas=humanOpts&&(humanOpts.win||humanOpts.pung||humanOpts.kong||humanOpts.chow.length);
+  if(humanOpts&&humanOpts.win&&G.players[0].ding){
+    // 叮後有人打出食糊牌: 自動食糊, 無得揀唔食
+    var autoWinners=aiWins.concat([0]),autoHandNo=G.handNo;
+    showActions([]);setHint('叮牌後自動食糊！');render();
+    setTimeout(function(){
+      if(G.handNo===autoHandNo&&!G.handOver)resolveWins(autoWinners,tile,from,isDingDiscard?'dingChong':null);
+    },650);
+    return;
+  }
+  if(humanHas&&!(aiWins.length&&!humanOpts.win)&&!(aiClaim&&(aiClaim.want==='pung'||aiClaim.want==='kong')&&!humanOpts.win&&!humanOpts.pung&&!humanOpts.kong)){
+    G.pendingClaim={from:from,tile:tile,opts:humanOpts,aiWins:aiWins,aiClaim:aiClaim,ding:isDingDiscard};
+    var acts=[];
+    if(humanOpts.win)acts.push({label:'食糊！',primary:true,fn:function(){
+      var winners=aiWins.concat([0]);
+      resolveWins(winners,tile,from,isDingDiscard?'dingChong':null);
+    }});
+    // 有得食糊而揀上/碰/槓, 都係放棄食糊: 食糊過水, 打非食糊牌先解除
+    var claimInsteadOfWin=function(){
+      if(humanOpts.win){G.players[0].passWin=true;log('你放棄食糊，食糊過水：今巡唔可以再食，直到自己打出一隻非食糊牌先解除。');}
+    };
+    if(humanOpts.kong&&!aiWins.length)acts.push({label:'槓',primary:true,fn:function(){claimInsteadOfWin();takeClaim(0,'kong',tile,from);}});
+    if(humanOpts.pung&&!aiWins.length)acts.push({label:'碰',fn:function(){claimInsteadOfWin();takeClaim(0,'pung',tile,from);}});
+    if(humanOpts.chow.length&&!aiWins.length&&!(aiClaim&&(aiClaim.want==='pung'||aiClaim.want==='kong'))){
+      humanOpts.chow.forEach(function(pair){
+        acts.push({label:'上 '+tileName(pair[0])+' '+tileName(pair[1]),fn:function(){claimInsteadOfWin();takeClaim(0,{chow:pair},tile,from);}});
+      });
+    }
+    acts.push({label:'過',fn:function(){
+      if(humanOpts.win){G.players[0].passWin=true;log('你放棄食糊，食糊過水：今巡唔可以再食、摸到食糊牌都唔可以自摸，直到自己打出一隻非食糊牌先解除。');}
+      if(humanOpts.pung||humanOpts.kong)markPassPung(0,tile);
+      G.pendingClaim=null;
+      if(aiWins.length)resolveWins(aiWins,tile,from,isDingDiscard?'dingChong':null);
+      else if(aiClaim)takeClaim(aiClaim.player,aiClaim.want,tile,from);
+      else beginTurn((from+1)%4);
+    }});
+    showActions(acts);
+    setHint(NAMES[from]+' 打 '+tileName(tile)+'，你要唔要？');
+    render();return;
+  }
+  if(aiWins.length){resolveWins(aiWins,tile,from,isDingDiscard?'dingChong':null);return;}
+  if(aiClaim){takeClaim(aiClaim.player,aiClaim.want,tile,from);return;}
+  beginTurn((from+1)%4);
+}
+function takeClaim(pIdx,want,tile,from){
+  var p=G.players[pIdx];
+  if(pIdx===0)G.drawnTile=null;
+  G.players[from].discards.pop();G.players[from].discardDing.pop(); // 拎走被上/碰/槓嗰隻
+  G.lastDiscard=null;G.pendingClaim=null;
+  if(want==='pung'||want==='kong'){
+    var n=want==='pung'?2:3;
+    for(var i=0;i<n;i++)p.hand.splice(p.hand.indexOf(tile),1);
+    p.melds.push(want==='pung'?{kind:'trip',tile:tile,claimed:tile,from:from}:{kind:'kong',tile:tile,kongType:'open',claimed:tile,from:from});
+    log(NAMES[pIdx]+(want==='pung'?' 碰 ':' 明槓 ')+tileName(tile));
+    G.turn=pIdx;
+    if(want==='kong'){
+      var t=drawFor(pIdx,'kong');render();
+      if(t===null){endDrawGame();return;}
+    }
+  }else if(want&&want.chow){
+    want.chow.forEach(function(t){p.hand.splice(p.hand.indexOf(t),1);});
+    var start=Math.min(tile,want.chow[0],want.chow[1]);
+    p.melds.push({kind:'seq',tile:start,claimed:tile,from:from});
+    log(NAMES[pIdx]+' 上 '+tileName(tile));
+    G.turn=pIdx;
+  }
+  sortTiles(p.hand);render();
+  if(pIdx===0)humanTurn();
+  else setTimeout(function(){aiTurn(pIdx);},600);
+}
+function aiTurn(pIdx){
+  if(G.handOver)return;
+  var p=G.players[pIdx];
+  if(p.qiHu){doDiscard(pIdx,p.lastDrawn);return;} // 企糊整局摸打
+  if(canWinNow(pIdx)&&!p.passWin){declareSelfWin(pIdx);return;}
+  if(p.ding){doDiscard(pIdx,p.lastDrawn);return;}
+  // 槓
+  var kopts=kongOptions(pIdx);
+  for(var i=0;i<kopts.length;i++){
+    if(kopts[i].type==='add'){doKong(pIdx,kopts[i]);return;}
+    var h=p.hand.filter(function(t){return t!==kopts[i].tile;});
+    if(shanten(h,p.melds.concat([{kind:'kong',tile:kopts[i].tile}]))<=shanten(p.hand,p.melds)){
+      doKong(pIdx,kopts[i]);return;
+    }
+  }
+  var tile=chooseDiscard(pIdx);
+  var rest=p.hand.slice();rest.splice(rest.indexOf(tile),1);
+  var isDing=false;
+  if(!p.ding&&waitingTiles(rest,p.melds).length>0&&(menqingOf(p)||Math.random()<0.5)){
+    declareDing(pIdx);isDing=true;
+  }
+  doDiscard(pIdx,tile,isDing);
+}
+function declareDing(pIdx){
+  var p=G.players[pIdx];
+  var firstTurn=G.discardCount<4&&p.discards.length===0;
+  if(firstTurn&&p.waitingAtStart)p.ding='tianDing';
+  else if(firstTurn)p.ding='diDing';
+  else p.ding='ding';
+  p.dingAt=G.discardCount;
+  log(NAMES[pIdx]+' 叮！'+(p.ding==='tianDing'?'（天叮）':p.ding==='diDing'?'（地叮）':''));
+}
+function chooseDiscard(pIdx){
+  var p=G.players[pIdx];
+  var uniq=[...new Set(p.hand)];
+  var best=null,bestScore=-1e9;
+  uniq.forEach(function(t){
+    var h=p.hand.slice();h.splice(h.indexOf(t),1);
+    var sh=shanten(h,p.melds);
+    var score=-sh*100;
+    if(sh===0){
+      var waits=waitingTiles(h,p.melds);
+      score+=waits.length*10;
+      waits.forEach(function(w){
+        var seen=0;
+        G.players.forEach(function(q){seen+=q.discards.filter(function(x){return x===w;}).length;});
+        score+=(4-seen);
+      });
+    }
+    if(isHonor(t))score+=3;
+    else if(isTerminal(t))score+=1.5;
+    score+=Math.random()*0.5;
+    if(score>bestScore){bestScore=score;best=t;}
+  });
+  return best;
+}
+function humanDiscard(tile){
+  if(G.phase!=='humanDiscard'||G.turn!==0||G.handOver)return;
+  var p=G.players[0];
+  if(p.ding||p.qiHu)return;
+  if(G.dingArmed){
+    var rest=p.hand.slice();rest.splice(rest.indexOf(tile),1);
+    if(waitingTiles(rest,p.melds).length===0){
+      setHint('打 '+tileName(tile)+' 之後未叫糊，唔可以叮。揀另一隻，或者取消叮。');
+      return;
+    }
+    declareDing(0);G.dingArmed=false;
+    showActions([]);doDiscard(0,tile,true);return;
+  }
+  showActions([]);doDiscard(0,tile,false);
+}
+
+
+// ===== 結算: 計番 + 拉劈/投降 =====
+function resolveWins(winners,winTile,from,special){
+  G.handOver=true;G.phase='over';showActions([]);
+  var selfDraw=from===null;
+  var poolTotal=G.players.reduce(function(a,p){return a+p.discards.length;},0);
+  var multi=winners.length===3?15:(winners.length===2?5:0);
+  var results=[];
+  winners.forEach(function(w){
+    var p=G.players[w];
+    var tiles=selfDraw?p.hand.slice():p.hand.concat([winTile]);
+    var dingKind='none';
+    if(p.ding==='tianDing'||p.ding==='diDing')dingKind=p.ding;
+    else if(p.ding){
+      dingKind=(G.discardCount-p.dingAt<=4)?'dingJi':'ding';
+    }
+    var winKind='normal';
+    if(special==='qiangGang')winKind='qiangGang';
+    else if(selfDraw&&G.drawKind==='flower')winKind='huaShang';
+    else if(selfDraw&&G.drawKind==='kong')winKind='gangShang';
+    else if(selfDraw&&G.wall.length===0)winKind='haiDi';
+    else if(!selfDraw&&G.wall.length===0)winKind='heDi';
+    var ctx={
+      flowers:p.flowers,selfDraw:selfDraw,winTile:winTile,
+      dealerFan:w===G.dealer?dealerFan():0,
+      menqing:menqingOf(p),ding:dingKind,
+      dingChong:special==='dingChong'&&!selfDraw,
+      winKind:winKind,
+      poolCount:selfDraw?poolTotal:poolTotal-1,
+      tianHu:selfDraw&&w===G.dealer&&poolTotal===0,
+      diHu:!selfDraw&&from===G.dealer&&poolTotal===1&&w!==G.dealer,
+      multiWin:multi
+    };
+    var scored=scoreHand(tiles,p.melds,ctx);
+    results.push({winner:w,scored:scored,tiles:tiles});
+    log(NAMES[w]+(selfDraw?' 自摸 ':' 食出 ')+tileName(winTile)+'，'+(scored?scored.total:0)+' 番。');
+  });
+  // payments
+  var payments=[]; // {payer,payee,fan}
+  results.forEach(function(r){
+    if(selfDraw){
+      for(var i=0;i<4;i++){
+        if(i===r.winner)continue;
+        var fan=r.scored.total+(i===G.dealer&&r.winner!==G.dealer?dealerFan():0);
+        payments.push({payer:i,payee:r.winner,fan:fan});
+      }
+    }else{
+      var fan2=r.scored.total+(from===G.dealer&&r.winner!==G.dealer?dealerFan():0);
+      payments.push({payer:from,payee:r.winner,fan:fan2});
+    }
+  });
+  var settleLog=applyLaPi(payments,winners);
+  updateLossStreaks(payments,winners);
+  render();
+  // 音效以你嘅角度: 你食糊/自摸播贏聲, 你出統 (含被搶槓) 播出統聲; 其他家之間食糊唔播
+  if(winners.indexOf(0)>=0)playWinSound();
+  else if(from===0)playDealInSound();
+  showSettlement(results,payments,settleLog,selfDraw,from,winTile);
+}
+function applyLaPi(payments,winners){
+  var lines=[];
+  // 先處理同贏家無關/債仔贏其他人嘅結清 (以贏家集合判斷)
+  for(var a=0;a<4;a++)for(var b=0;b<4;b++){
+    if(a===b||G.debt[a][b]<=0)continue;
+    var creditor=b,debtor=a,amt=G.debt[a][b];
+    var debtorWon=winners.indexOf(debtor)>=0;
+    var creditorWon=winners.indexOf(creditor)>=0;
+    var pairPayment=payments.some(function(pay){
+      return (pay.payer===debtor&&pay.payee===creditor)||(pay.payer===creditor&&pay.payee===debtor);
+    });
+    if(pairPayment)continue; // 拉/劈喺下面處理
+    if(debtorWon||!creditorWon){
+      // 債仔贏其他人, 或第三者食糊: 結清
+      G.players[debtor].score-=amt;G.players[creditor].score+=amt;
+      G.debt[a][b]=0;
+      lines.push('拉劈結清：'+NAMES[debtor]+' 俾 '+NAMES[creditor]+' '+fmt(amt)+' 番。');
+    }
+    // 債主贏其他人: 累積不變
+  }
+  payments.forEach(function(pay){
+    var owedByPayer=G.debt[pay.payer][pay.payee]; // 出銃者欠贏家 (拉)
+    var owedByWinner=G.debt[pay.payee][pay.payer]; // 贏家欠出銃者 (劈)
+    if(owedByPayer>0){
+      var nd=owedByPayer*1.5+pay.fan;
+      G.debt[pay.payer][pay.payee]=nd;
+      lines.push('拉：'+NAMES[pay.payer]+' 舊債 '+fmt(owedByPayer)+' ×1.5 ＋ 新番 '+pay.fan+'，累積欠 '+NAMES[pay.payee]+' '+fmt(nd)+' 番（未結算）。');
+    }else if(owedByWinner>0){
+      var half=owedByWinner/2;
+      G.players[pay.payee].score-=half;G.players[pay.payer].score+=half;
+      G.debt[pay.payee][pay.payer]=0;
+      G.debt[pay.payer][pay.payee]=pay.fan;
+      lines.push('劈：'+NAMES[pay.payee]+' 即刻俾一半舊債 '+fmt(half)+' 番俾 '+NAMES[pay.payer]+'；新局 '+NAMES[pay.payer]+' 欠 '+NAMES[pay.payee]+' '+pay.fan+' 番累積。');
+    }else{
+      G.debt[pay.payer][pay.payee]=pay.fan;
+      lines.push(NAMES[pay.payer]+' 欠 '+NAMES[pay.payee]+' '+pay.fan+' 番（拉劈累積，未結算）。');
+    }
+  });
+  return lines;
+}
+function fmt(n){ return (Math.round(n*100)/100).toString(); }
+function updateLossStreaks(payments,winners){
+  for(var i=0;i<4;i++){
+    for(var w=0;w<4;w++){
+      if(i===w)continue;
+      var paid=payments.some(function(pay){return pay.payer===i&&pay.payee===w;});
+      if(paid)G.players[i].lossStreak[w]=(G.players[i].lossStreak[w]||0)+1;
+      else if(winners.indexOf(w)<0)G.players[i].lossStreak[w]=0;
+    }
+  }
+}
+function surrenderEligible(i){
+  var out=[];
+  for(var w=0;w<4;w++){
+    if(i===w)continue;
+    var next=G.players[i].surrenderNext[w]||3;
+    if((G.players[i].lossStreak[w]||0)>=next&&G.debt[i][w]>0)out.push(w);
+  }
+  return out;
+}
+function doSurrender(i,w){
+  var amt=G.debt[i][w];
+  G.players[i].score-=amt;G.players[w].score+=amt;
+  G.debt[i][w]=0;
+  G.players[i].surrenderNext[w]=(G.players[i].surrenderNext[w]||3)+3;
+  G.players[i].lossStreak[w]=0;
+  log(NAMES[i]+' 投降，即刻結算俾 '+NAMES[w]+' '+fmt(amt)+' 番。');
+  render();
+}
+function endDrawGame(){
+  G.handOver=true;G.phase='over';showActions([]);
+  log('流局，莊家連莊。');
+  render();
+  showModal('<h2>流局</h2><p>莊家 '+NAMES[G.dealer]+' 連莊（連莊番下局 '+(dealerFan()+2)+'）。拉劈累積保留。</p>',
+    [{label:'下一局',primary:true,fn:function(){hideModal();advanceDealer(true);}}]);
+}
+function advanceDealer(dealerKept){
+  if(!dealerKept){
+    G.dealer=(G.dealer+1)%4;G.streak=1;
+    if(G.dealer===0){
+      G.roundWind++;
+      if(G.roundWind>3){
+        showModal('<h2>四圈打完</h2><p>東南西北四圈完成。繼續就由東圈再開始，分數同拉劈累積保留。</p>',
+          [{label:'繼續（東圈）',primary:true,fn:function(){G.roundWind=0;hideModal();startHand();}},
+           {label:'開新局',fn:function(){hideModal();newGame();}}]);
+        render();return;
+      }
+    }
+  }else G.streak++;
+  startHand();
+}
+function showSettlement(results,payments,settleLog,selfDraw,from,winTile){
+  var html='<h2>'+results.map(function(r){return NAMES[r.winner];}).join('、')+(selfDraw?' 自摸':' 食糊')+'</h2>';
+  results.forEach(function(r){
+    var p=G.players[r.winner];
+    // 被糊嗰隻 (自摸就係摸到嗰隻) 高亮: 手牌入面只標一隻, 有重複都唔會成排著晒
+    var winMarked=false;
+    var handHTML=sortTiles(r.tiles.slice()).map(function(t){
+      if(!winMarked&&t===winTile){
+        winMarked=true;
+        return tileHTML(t,'small win-tile').replace('aria-label="'+tileName(t)+'"',
+          'aria-label="'+(selfDraw?'自摸牌 ':'食糊牌 ')+tileName(t)+'"');
+      }
+      return tileHTML(t,'small');
+    }).join('');
+    // 手牌 + 副露 (分組顯示, 被上/碰嗰隻喺組中間) + 花, 齊晒先睇得明成副牌
+    html+='<div class="settle-win">'+
+      (results.length>1?'<div class="settle-winner">'+NAMES[r.winner]+'</div>':'')+
+      '<div class="settle-tiles" aria-label="'+NAMES[r.winner]+'手牌、副露同花">'+
+      handHTML+
+      p.melds.map(function(m){return meldHTML(m,0);}).join('')+
+      p.flowers.map(function(f){return flowerHTML(f,'small');}).join('')+'</div>';
+    html+='<table class="fan-table">'+r.scored.items.map(function(x){
+      return '<tr><td>'+x[0]+'</td><td class="fan-num">'+x[1]+'</td></tr>';
+    }).join('')+'<tr class="fan-total"><td>'+(selfDraw?'總番（每家）':'總番')+'</td><td class="fan-num">'+r.scored.total+'</td></tr></table></div>';
+  });
+  html+='<div class="settle-lines">'+settleLog.map(function(x){return '<div>'+x+'</div>';}).join('')+'</div>';
+  html+='<div class="settle-scores">'+G.players.map(function(p,i){
+    return '<span>'+NAMES[i]+' <b>'+fmt(p.score)+'</b></span>';
+  }).join('')+'</div>';
+  var acts=[];
+  // 投降: 你可揀, AI 自動
+  surrenderEligible(0).forEach(function(w){
+    acts.push({label:'投降結算俾'+NAMES[w]+'（'+fmt(G.debt[0][w])+'番）',fn:function(){
+      doSurrender(0,w);showSettlement(results,payments,settleLog,selfDraw,from,winTile);
+    }});
+  });
+  for(var i=1;i<4;i++){
+    surrenderEligible(i).forEach(function(w){
+      doSurrender(i,w);
+      html+='<div class="settle-lines"><div>'+NAMES[i]+' 投降結算。</div></div>';
+    });
+  }
+  var dealerWon=results.some(function(r){return r.winner===G.dealer;});
+  acts.push({label:'下一局',primary:true,fn:function(){hideModal();advanceDealer(dealerWon);}});
+  showModal(html,acts);
+}
+
+
+// ===== 畫面 =====
+var SEAT_ROT={0:0,1:270,2:180,3:90}; // 牌面正向嗰家: 牌底向嗰家、牌頂向枱心 (上家/下家牌河亦然)
+function rotCls(rot){return rot?' rot'+rot:'';}
+function meldHTML(m,rot){
+  var tiles;
+  if(m.kind==='seq'){
+    tiles=[m.tile,m.tile+1,m.tile+2];
+    if(m.claimed!==null&&m.claimed!==undefined){
+      // 被上嘅牌放中間: 例 7,8 上 9 顯示 7,9,8
+      var rest=tiles.filter(function(t){return t!==m.claimed;});
+      tiles=[rest[0],m.claimed,rest[1]];
+    }
+  }else if(m.kind==='trip')tiles=[m.tile,m.tile,m.tile];
+  else tiles=[m.tile,m.tile,m.tile,m.tile];
+  // 被上/碰嗰隻照放中間, 唔高亮
+  return '<span class="meld'+(m.kind==='kong'&&m.kongType==='dark'?' meld-dark':'')+'">'+
+    tiles.map(function(t){
+      return tileHTML(t,'small'+rotCls(rot||0));
+    }).join('')+'</span>';
+}
+function badgesHTML(i){
+  var p=G.players[i],badges='';
+  if(i===G.dealer)badges+='<span class="badge badge-dealer">莊'+(G.streak>1?'×'+G.streak:'')+'</span>';
+  if(p.ding)badges+='<span class="badge badge-ding">'+(p.ding==='tianDing'?'天叮':p.ding==='diDing'?'地叮':'叮')+'</span>';
+  if(p.passWin)badges+='<span class="badge badge-pass">食糊過水</span>';
+  if(p.passPung&&p.passPung.length)badges+='<span class="badge badge-pass">碰過水：'+p.passPung.map(tileName).join('、')+'</span>';
+  if(p.qiHu)badges+='<span class="badge badge-pass">企糊</span>';
+  if(G.turn===i&&!G.handOver)badges+='<span class="badge badge-turn">摸打中</span>';
+  return badges;
+}
+function debtHTML(i){
+  var debts=[];
+  for(var b=0;b<4;b++)if(G.debt[i][b]>0)debts.push('欠'+NAMES[b]+' '+fmt(G.debt[i][b]));
+  return debts.length?'<div class="p-debt">'+debts.join('；')+'</div>':'';
+}
+function seatHTML(i){
+  var p=G.players[i],rot=SEAT_ROT[i];
+  var wind=WINDCH[(i-G.dealer+4)%4];
+  // 未叮只見牌背; 自己叮咗就睇到其他三家牌面 (方向正向該玩家)
+  var reveal=!!G.players[0].ding;
+  var handTiles=p.hand.map(function(t){
+    return reveal?tileHTML(t,'opp'+rotCls(rot)):'<span class="opp-back" aria-hidden="true"></span>';
+  }).join('');
+  var handBlock='<div class="opp-hand'+(reveal?' revealed':'')+'" aria-label="'+NAMES[i]+
+    '手牌 '+p.hand.length+' 隻'+(reveal?'（叮牌後可見）':'')+'">'+handTiles+'</div>';
+  // 副露放手牌前方置中, 花優先放首位, 小型牌顯示
+  var meldsBlock='<div class="seat-melds" aria-label="'+NAMES[i]+'副露">'+
+    (p.flowers.length?'<div class="seat-flowers">'+
+      p.flowers.map(function(f){return flowerHTML(f,'small'+rotCls(rot));}).join('')+'</div>':'')+
+    p.melds.map(function(m){return meldHTML(m,rot);}).join('')+
+    '</div>';
+  var headBlock='<div class="seat-headwrap"><div class="seat-head"><span class="p-name">'+wind+' '+NAMES[i]+'</span>'+badgesHTML(i)+
+    '<span class="p-score">'+fmt(p.score)+' 番</span></div>'+debtHTML(i)+'</div>';
+  if(i===2)return '<div class="opp-main">'+handBlock+meldsBlock+'</div>'+headBlock; // 對家: 手牌橫排, 副露喺手牌下面置中
+  if(i===3)return headBlock+'<div class="opp-main">'+handBlock+meldsBlock+'</div>'; // 上家: 手牌直排, 副露喺手牌右邊置中
+  return headBlock+'<div class="opp-main">'+meldsBlock+handBlock+'</div>';          // 下家: 手牌直排, 副露喺手牌左邊置中
+}
+// 其他玩家手牌塞入欄位: 牌背可以重疊排; 牌面要全隻睇到, 唔夠位就縮細
+function fitOppHands(){
+  [1,2,3].forEach(function(i){
+    var seat=document.getElementById(i===2?'seat-top':i===3?'seat-left':'seat-right');
+    var hand=seat?seat.querySelector('.opp-hand'):null;
+    if(!hand||hand.children.length===0)return;
+    var n=hand.children.length,horiz=(i===2);
+    var avail=horiz?hand.clientWidth:hand.clientHeight;
+    hand.style.removeProperty('--opp-w');
+    var size=horiz?hand.children[0].offsetWidth:hand.children[0].offsetHeight;
+    if(G.players[0].ding){
+      var fit=Math.floor((avail-2*(n-1))/n);
+      if(fit<size)hand.style.setProperty('--opp-w',Math.max(5,fit)+'px');
+      hand.style.setProperty('--opp-gap','2px');
+    }else if(n>1&&avail>size){
+      var gap=(avail-size)/(n-1)-size;
+      hand.style.setProperty('--opp-gap',Math.min(2,gap).toFixed(1)+'px');
+    }else{
+      hand.style.setProperty('--opp-gap','2px');
+    }
+  });
+}
+function poolHTML(i){
+  var p=G.players[i],base=SEAT_ROT[i];
+  return p.discards.map(function(t,idx){
+    var isLast=G.lastDiscard&&G.lastDiscard.from===i&&idx===p.discards.length-1;
+    // 叮嗰陣打出嘅牌橫放 (相對嗰家方向轉90度)
+    var rot=p.discardDing[idx]?(base+90)%360:base;
+    return tileHTML(t,'pool'+rotCls(rot)+(isLast?' pool-last':''));
+  }).join('');
+}
+function centerHTML(){
+  var cs=function(i,cls){return '<span class="'+cls+'">'+NAMES[i]+' <b>'+fmt(G.players[i].score)+'</b></span>';};
+  return '<div class="center-round">'+WINDCH[G.roundWind]+G.handNo+'局</div>'+
+    '<div class="center-sub">莊家 '+NAMES[G.dealer]+(G.streak>1?'（連莊'+G.streak+'）':'')+
+    ' · 剩 '+G.wall.length+' 隻</div>'+
+    '<div class="center-scores">'+cs(2,'cs-top')+cs(3,'cs-left')+cs(1,'cs-right')+cs(0,'cs-bottom')+'</div>'+
+    '<div id="last-discard">'+(G.lastDiscard?
+      NAMES[G.lastDiscard.from]+' 打 '+tileHTML(G.lastDiscard.tile,'small'+(G.lastDiscard.ding?' rot90':'')):'')+'</div>';
+}
+function render(){
+  if(!G)return;
+  document.getElementById('status').innerHTML=
+    WINDCH[G.roundWind]+'圈 · 第'+G.handNo+'局 · 莊家 '+NAMES[G.dealer]+
+    (G.streak>1?'（連莊，莊家番 '+dealerFan()+'）':'')+
+    ' · 牌牆剩 '+G.wall.length+' 隻';
+  document.getElementById('seat-top').innerHTML=seatHTML(2);
+  document.getElementById('seat-left').innerHTML=seatHTML(3);
+  document.getElementById('seat-right').innerHTML=seatHTML(1);
+  document.getElementById('pool-top').innerHTML=poolHTML(2);
+  document.getElementById('pool-left').innerHTML=poolHTML(3);
+  document.getElementById('pool-right').innerHTML=poolHTML(1);
+  document.getElementById('pool-bottom').innerHTML=poolHTML(0);
+  document.getElementById('center-board').innerHTML=centerHTML();
+  var p=G.players[0];
+  document.getElementById('self-info').innerHTML=
+    '<span class="p-name">'+WINDCH[(0-G.dealer+4)%4]+' 你</span>'+badgesHTML(0)+
+    '<span class="p-score">'+fmt(p.score)+' 番</span>'+debtHTML(0);
+  // 花永遠喺副露左手邊
+  document.getElementById('self-melds').innerHTML=
+    (p.flowers.length?'<span class="self-flowers">'+
+      p.flowers.map(function(f){return flowerHTML(f,'small');}).join('')+'</span>':'')+
+    p.melds.map(function(m){return meldHTML(m,0);}).join('');
+  var waits=(!p.qiHu&&p.hand.length%3===1)?waitingTiles(p.hand,p.melds):[];
+  // 顯示前再排一次 (萬→筒→索→字, 同花由細至大), 保證任何流程之後都啱序;
+  // 摸到嗰隻抽出嚟放最右分隔高亮
+  var handTiles=sortTiles(p.hand.slice()),drawnHTML='';
+  var drawnIdx=(G.drawnTile===null||G.drawnTile===undefined)?-1:handTiles.indexOf(G.drawnTile);
+  if(drawnIdx>=0){
+    handTiles.splice(drawnIdx,1);
+    drawnHTML='<button type="button" class="hand-tile drawn" data-tile="'+G.drawnTile+
+      '" aria-label="摸到嘅'+tileName(G.drawnTile)+'，打'+tileName(G.drawnTile)+'">'+tileHTML(G.drawnTile,'big')+'</button>';
+  }
+  document.getElementById('hand').innerHTML=handTiles.map(function(t){
+    return '<button type="button" class="hand-tile" data-tile="'+t+'" aria-label="打'+tileName(t)+'">'+tileHTML(t,'big')+'</button>';
+  }).join('')+drawnHTML;
+  document.querySelectorAll('.hand-tile').forEach(function(btn){
+    btn.addEventListener('click',function(){humanDiscard(parseInt(btn.getAttribute('data-tile'),10));});
+  });
+  var waitEl=document.getElementById('waits');
+  if(waits.length&&!G.handOver){
+    waitEl.innerHTML='叫糊：'+waits.map(function(t){return tileHTML(t,'small');}).join(' ');
+  }else waitEl.innerHTML='';
+  // 保險: 自己摸打階段如果動作掣俾其他流程清走咗, 即刻補返
+  // (有四隻/碰完仲有嗰隻嗰陣, 每個自己回合都一定要有槓掣㩒)
+  if(G.phase==='humanDiscard'&&G.turn===0&&!G.handOver&&!G.pendingClaim&&
+     !p.ding&&!p.qiHu&&p.hand.length%3===2){
+    var actsEl=document.getElementById('actions');
+    if(actsEl&&!actsEl.children.length){
+      var acts=humanActs();
+      if(acts.length)showActions(acts);
+    }
+  }
+  fitOppHands();
+}
+function setHint(msg){document.getElementById('hint').textContent=msg;}
+function showActions(acts){
+  var el=document.getElementById('actions');
+  el.innerHTML='';
+  acts.forEach(function(a){
+    var b=document.createElement('button');
+    b.type='button';b.textContent=a.label;
+    b.className='action-btn'+(a.primary?' primary':'');
+    b.addEventListener('click',a.fn);
+    el.appendChild(b);
+  });
+}
+function showModal(html,acts){
+  var m=document.getElementById('modal');
+  document.getElementById('modal-body').innerHTML=html;
+  var el=document.getElementById('modal-actions');
+  el.innerHTML='';
+  (acts||[]).forEach(function(a){
+    var b=document.createElement('button');
+    b.type='button';b.textContent=a.label;
+    b.className='action-btn'+(a.primary?' primary':'');
+    b.addEventListener('click',a.fn);
+    el.appendChild(b);
+  });
+  m.hidden=false;
+}
+function hideModal(){document.getElementById('modal').hidden=true;}
+// ===== 番表抽屜: 完整番表 (定義跟 list.html, 疊法跟已確認引擎) =====
+// 例子牌碼: 2m=二萬 3t=三筒 4s=四索 east/south/west/north/red/green/white=番子
+// f1-f4=春夏秋冬 h1-h4=梅蘭菊竹; 雙空格分組; -h=橫放(食糊牌/叮牌); -hl=金框重點牌
+var FAN_TABLE=[
+{cat:'一般',items:[
+['底','5 番','每副食糊嘅基本番，任何牌型都計。','5m-h'],
+['花','每隻 2 番','每隻花 +2 番；冇花就計無花 +2 番。','f1  h1'],
+['字','每刻 2 番','每組番子刻子或槓 +2 番，番子眼唔計；三元、三風、四喜、字一色入面嘅番子刻唔再另計字。','east east east  red red red'],
+['無字花','8 番','冇花、冇番子，唔再計無花。','2m 3m 4m  5t 6t 7t  8s 8s'],
+['平糊','5 番','五組順子加一對眼，冇刻子；番子可以做眼。','1t 2t 3t  1m 2m 3m  4s 5s 6s  7m 8m 9m  2s 3s 4s  east east'],
+['無字花大平','15 番','冇花、冇番子嘅平糊，唔再另計無字花同平糊。','1t 2t 3t  1m 2m 3m  4s 5s 6s  7m 8m 9m  2s 3s 4s  5t 5t'],
+['槓／暗槓','1／2 番','每組槓 +1 番，暗槓 +2 番。','5m 5m 5m 5m'],
+['搶槓','5 番','食其他三家加槓嗰隻牌；十三么可以搶暗槓，搶唔到就企糊（見最底流程備註）。','7t-hl-h'],
+['門清','5 番','冇上、冇碰；槓唔影響門清。','2m 3m 4m  3t 4t 5t  4s 5s 6s'],
+['將眼','2 番','以二、五或八做眼；食糊牌組成嘅眼唔計（嗰陣計獨獨或假獨）。','2m 2m  或  5t 5t  或  8s 8s'],
+['假獨','1 番','以單吊、偏章或卡窿形式食糊，但實際叫多過一飛。例如 3334 萬叫 2、4、5 萬三飛，食 4 萬都係假獨。','3m 3m 3m  4m  4m-h'],
+['獨獨','2 番','以單吊、偏章或卡窿形式叫一飛食糊。例如 3339 萬只叫 9 萬，食 9 萬係獨獨。','3m 3m 3m  9m  9m-h  或  red red  8t 9t  或  east east  1s 3s'],
+['對碰','2 番','以兩對形式食糊，食入其中一對變刻子。','east east  9t 9t 9t-h'],
+['叮','10 番','自己回合叫糊時宣告叮，打出嘅牌橫放做記號；叮咗之後鎖牌自動打，唔可以轉章、上、碰、槓，有食糊牌出現會自動食。','east-h'],
+['叮即','20 番','叮牌後一巡內食糊，或者下一次摸牌就自摸。','7m-h'],
+['叮銃','5 番','食其他三家叮牌嗰陣橫放嘅牌。','east-hl-h'],
+['自摸','1 番','自己摸到食糊嘅牌。','9s-hl'],
+['門清自摸','7 番','門清狀態下自摸，代替門清同自摸分開計。','9s-hl'],
+['莊家','1 番','莊家食糊，或者出銃俾人食糊嗰陣加 1 番。','east-hl'],
+['連莊','1、3、5、7… 番','莊家連續食糊或流局就連莊，食糊或出銃時加 2n+1 番（連得越耐加得越多）。','east-hl']
+]},
+{cat:'特殊食法',items:[
+['天叮','60 番','第一次摸牌之前就叮牌，唔再另計門清。','east-h'],
+['地叮','40 番','第一次摸牌之後即刻叮牌，唔再另計門清。','east-h'],
+['花上自摸','3 番','補花之後摸到食糊牌自摸；門清花上自摸 9 番。','f1  5m-hl'],
+['槓上自摸','5 番','槓完補牌自摸；門清槓上自摸 11 番。','5m 5m 5m 5m  6t-hl'],
+['海底撈月','30 番','摸到牌牆最後一隻牌自摸。','9s-hl'],
+['河底撈魚','20 番','食牌牆摸完之後打出嘅最後一隻牌。','9s-hl-h'],
+['一炮雙響','5 番','同一隻牌兩位玩家同時食糊，每位食糊者另加 5 番。','5t-h'],
+['一炮三響','15 番','同一隻牌三位玩家同時食糊，每位食糊者另加 15 番。','5t-h'],
+['天糊','160 番','莊家起手已經食糊自摸，唔再另計門清。','2m 3m 4m  5t 6t 7t  8s 8s 8s'],
+['地糊','120 番','閒家食莊家打出嘅第一隻牌，唔再另計門清。','5t-h'],
+['人糊／四隻內','80 番','食糊嗰陣牌池入面得四隻牌或以下（食糊牌唔計）。','2m  5t  8s  3t  9m-h'],
+['七隻內','20 番','食糊嗰陣牌池入面得七隻牌或以下（食糊牌唔計），同四隻內只計最高一項。','2m  5t  8s  3t  6m  9s  4s  4t-h'],
+['十隻內','10 番','食糊嗰陣牌池入面得十隻牌或以下（食糊牌唔計），同四隻內、七隻內只計最高一項。','2m  5t  8s  3t  6m  9s  4t  7s  1m  6t  9m-h'],
+['細雞糊','30 番','除咗底同莊家番之外成副冇任何番數，冇花，唔可以叮；門清、自摸都會令佢唔再係雞糊（例子要副露食出先成立）。','2m 3m 4m  5t 5t 5t  3s 4s 5s  7t 8t 9t  6m 7m 8m  east east'],
+['大雞糊','50 番','除咗底同莊家番之外成副冇任何番數，得一隻花，唔可以叮；多過一隻花就唔算雞糊（例子要副露食出先成立）。','f1  2m 3m 4m  5t 5t 5t  3s 4s 5s  7t 8t 9t  6m 7m 8m  east east'],
+['半求人','20 番','五組牌全部靠上、碰或明槓（暗槓唔算），剩返單吊一隻自摸。','2m 3m 4m  3s 4s 5s  4t 5t 6t  red red red  east east east  west-hl'],
+['全求人','40 番','五組牌全部靠上、碰或明槓（暗槓唔算），剩返單吊一隻食出。','2m 3m 4m  3s 4s 5s  4t 5t 6t  red red red  east east east  west-h']
+]},
+{cat:'花牌／骰子獎罰',items:[
+['連骰','賠 1 底','莊家擲骰擲出 123、234 等連續三個數字，賠每家 1 底（5 番）。','1t 2t 3t'],
+['圍骰','獎 1 底','莊家擲骰擲出 111、444 等三隻一樣，收每家 1 底（5 番）。','1t 1t 1t'],
+['一台花','獎 1 底','集齊春夏秋冬，或者梅蘭菊竹一台花，收每家 1 底（5 番）；之後每摸一隻花再收每家 2 番。','f1 f2 f3 f4  或  h1 h2 h3 h4'],
+['七搶一','30 番','有人先摸到一隻花，之後另一人摸齊其餘七隻花，先摸一隻嗰位賠 30 番，牌局繼續。','f1 f2 f3 f4 h1 h2 h3'],
+['一搶七','30 番','有人先摸到七隻花，之後另一人摸到剩返嗰隻花，先摸七隻嗰位賠 30 番，牌局繼續。','f1 f2 f3 f4 h1 h2 h3'],
+['八隻花','收每家 40 番','集齊八隻花，收每家 40 番，牌局繼續。','f1 f2 f3 f4 h1 h2 h3 h4']
+]},
+{cat:'姊妹（一色連刻）',note:'小＝其中一組係眼；大＝全部係刻子或槓。',items:[
+['兩姊妹','5 番','兩組同色、數字連續嘅刻子或槓。','1t 1t 1t  2t 2t 2t'],
+['三姊妹','小 15／大 25 番','三組同色、數字連續嘅刻子或槓；其中一組做眼就係小三姊妹。','1t 1t 1t  2t 2t 2t  3t 3t 3t'],
+['四姊妹','小 35／大 50 番','四組同色、數字連續嘅刻子或槓；其中一組做眼就係小四姊妹。','1t 1t 1t  2t 2t 2t  3t 3t 3t  4t 4t 4t'],
+['五姊妹','小 70／大 140 番','五組同色、數字連續嘅刻子或槓；其中一組做眼就係小五姊妹，大五姊妹唔再另計對對糊。','1t 1t 1t  2t 2t 2t  3t 3t 3t  4t 4t 4t  5t 5t 5t'],
+['六姊妹','280 番','五組同色連續刻子加埋連續落去嘅眼，唔再另計清一色同對對糊。','1t 1t 1t  2t 2t 2t  3t 3t 3t  4t 4t 4t  5t 5t 5t  6t 6t']
+]},
+{cat:'兄弟（三色同刻）',note:'小＝其中一組係眼；大＝全部係刻子或槓。',items:[
+['兩兄弟','5 番','萬筒索其中兩門，各有一組相同數字嘅刻子或槓。','5m 5m 5m  5t 5t 5t'],
+['三兄弟','小 15／大 25 番','萬筒索三門各有一組相同數字嘅刻子或槓；其中一組做眼就係小三兄弟。','5m 5m 5m  5t 5t 5t  5s 5s 5s']
+]},
+{cat:'暗刻／對對糊',items:[
+['兩暗刻','5 番','兩組暗刻（手牌入面嘅刻子，槓同自摸入嘅刻子都計暗刻；一組暗刻本身冇番）。','east east east  5m 5m 5m'],
+['三暗刻','15 番','三組暗刻。','east east east  5m 5m 5m  red red red'],
+['四暗刻','40 番','四組暗刻。','east east east  5m 5m 5m  red red red  9s 9s 9s'],
+['五暗刻','120 番','五組暗刻。','east east east  5m 5m 5m  red red red  9s 9s 9s  west west west'],
+['對對糊','40 番','五組全部係刻子或槓，可以再加暗刻番。','1t 1t 1t-h  7s 7s 7s  5m 5m 5m  red red red  west west west  9t 9t'],
+['坎坎糊','160 番','五暗刻而且冇槓，唔再另計對對糊同門清；叫對碰必須自摸，叫獨獨可以食出。','1t 1t 1t  7s 7s 7s  5m 5m 5m  red red red  west west west  9t 9t']
+]},
+{cat:'一色',items:[
+['混一色','40 番','由番子加萬筒索其中一門組成。','1m 2m 3m  3m 4m 5m  4m 5m 6m  7m 7m 7m  east east east  west west'],
+['清一色','100 番','冇番子，全部係萬筒索其中一門。','1s 1s 1s  2s 3s 4s  5s 6s 7s  5s 6s 7s  6s 7s 8s  9s 9s'],
+['字一色','140 番','全部由番子組成，可以再加三元、風牌番。','east east east  south south south  west west west  north north north  red red red  green green']
+]},
+{cat:'么九',items:[
+['老少','5 番','同一門一二三配七八九順子，或者同一門一刻配九刻；可以計多次。','1m 2m 3m  7m 8m 9m  或  1t 1t 1t  9t 9t 9t'],
+['混全帶么','40 番','有番子，而且每組牌同眼都至少有一隻么九牌（一、九或番子）。','1m 2m 3m  7m 8m 9m  1t 1t 1t  7s 8s 9s  east east east  south south'],
+['全帶么','80 番','冇番子，每組牌同眼都至少有一隻一或九。','1m 2m 3m  1t 2t 3t  7t 8t 9t  1s 1s 1s  7s 8s 9s  9m 9m'],
+['混么九','40 番','由番子同一、九嘅刻子或槓組成，可以再加對對糊。','1t 1t 1t  9t 9t 9t  1m 1m 1m  9s 9s 9s  east east east  south south'],
+['清么九','120 番','冇番子，全部一、九刻子或槓；或者每組牌同眼都含有同一個么九數字（全帶一／全帶九）。可以再加對對糊。','1t 1t 1t  9t 9t 9t  1s 1s 1s  9s 9s 9s  1m 1m 1m  9m 9m']
+]},
+{cat:'相逢（三色同順）',note:'明＝有副露，或者食出嗰隻牌組成其中一組；暗＝全部喺手牌入面（自摸嗰組都計暗）。',items:[
+['相逢','明 3／暗 6 番','萬筒索其中兩門，各有一組相同數字嘅順子。','2m 3m 4m  2s 3s 4s'],
+['雙相逢','明 10／暗 20 番','兩組相逢。','2m 3m 4m  2s 3s 4s  5t 6t 7t  5m 6m 7m'],
+['三相逢','明 10／暗 20 番','萬筒索三門各有一組相同數字嘅順子。','2m 3m 4m  2s 3s 4s  2t 3t 4t'],
+['全姊妹','明 60／暗 100 番','五組順子全部互相有相逢或般高關係（例如一組三相逢或三般高再加一組相逢或般高），唔再另計平糊、相逢、般高。','2m 3m 4m  2s 3s 4s  5t 6t 7t  5t 6t 7t  5m 6m 7m  east east']
+]},
+{cat:'般高（一色同順）',note:'明／暗分法同相逢一樣。',items:[
+['般高','明 5／暗 10 番','兩組完全相同嘅順子。','2m 3m 4m  2m 3m 4m'],
+['雙般高','明 15／暗 30 番','兩組般高。','2s 3s 4s  2s 3s 4s  2t 3t 4t  2t 3t 4t'],
+['三般高','明 15／暗 30 番','三組完全相同嘅順子。','5t 6t 7t  5t 6t 7t  5t 6t 7t'],
+['四般高','明 40／暗 60 番','四組完全相同嘅順子，唔再另計四同順。','2s 3s 4s  2s 3s 4s  2s 3s 4s  2s 3s 4s']
+]},
+{cat:'同順',items:[
+['四同順','30 番','四組相同數字嘅順子，可以再加明／暗三相逢、雙般高、三般高。','5m 6m 7m  5m 6m 7m  5s 6s 7s  5t 6t 7t'],
+['五同順','50 番','五組相同數字嘅順子，可以再加平糊同明／暗三相逢、雙般高、三般高。','2s 3s 4s  2s 3s 4s  2t 3t 4t  2t 3t 4t  2m 3m 4m']
+]},
+{cat:'四歸',note:'明／暗分法同相逢一樣；金框係四隻相同嗰隻牌。',items:[
+['四歸一','明 5／暗 10 番','四隻相同嘅牌，分別喺一組順子同一組刻子入面。','5m-hl 6m 7m  5m-hl 5m-hl 5m-hl'],
+['四歸二','明 10／暗 20 番','四隻相同嘅牌，分別喺兩組順子同一對眼入面。','5t-hl 6t 7t  3t 4t 5t-hl  5t-hl 5t-hl'],
+['四歸四','明 20／暗 40 番','四隻相同嘅牌，分別喺四組順子入面，可以再加般高、步高。','6s-hl 7s 8s  6s-hl 7s 8s  4s 5s 6s-hl  4s 5s 6s-hl']
+]},
+{cat:'五門齊／七門齊',note:'小＝其中一門做眼；大＝五門全部有組。',items:[
+['五門齊','小 10／大 15 番','萬、筒、索、風牌、三元牌五門齊全；其中一門做眼就係小五門齊。','2m 2m 2m  5t 6t 7t  4s 5s 6s  south south south  white white white  7m 7m'],
+['七門齊','小 20／大 25 番','五門齊再加春夏秋冬一門、梅蘭菊竹一門，兩款花都有。','f1 h1  2m 2m 2m  5t 6t 7t  4s 5s 6s  south south south  white white white  7m 7m']
+]},
+{cat:'缺門／大小',items:[
+['缺一門','10 番','冇番子，得萬筒索其中兩門。','2m 3m 4m  4m 5m 6m  1s 2s 3s  5s 6s 7s  9s 9s 9s  8s 8s'],
+['缺五','10 番','冇番子、冇五；大於五或小於五嗰陣唔再另計缺五。','2m 3m 4m  6m 6m 6m  3t 3t 3t  1s 2s 3s  9s 9s 9s  8s 8s'],
+['斷么','10 番','冇番子、冇一、冇九。','3s 4s 5s  6s 7s 8s  2m 3m 4m  5m 6m 7m  2t 3t 4t  5t 5t'],
+['大於五','50 番','冇番子、冇五，全部數字大過五。','6m 7m 8m  7m 8m 9m  6t 7t 8t  6s 7s 8s  9t 9t 9t  8m 8m'],
+['小於五','50 番','冇番子、冇五，全部數字細過五。','1m 1m 1m  2m 3m 4m  2t 2t 2t  3t 3t 3t  2s 3s 4s  3m 3m']
+]},
+{cat:'步高',note:'明／暗分法同相逢一樣；五步高唔再另計平糊。',items:[
+['三色三步高','明 8／暗 16 番','萬筒索三門組成三組數字依序遞增嘅順子。','2s 3s 4s  3t 4t 5t  4m 5m 6m'],
+['三色四步高','明 20／暗 40 番','四組數字依序遞增嘅順子，萬筒索次序要一致咁循環。','2s 3s 4s  3t 4t 5t  4m 5m 6m  5s 6s 7s'],
+['三色五步高','明 60／暗 120 番','五組數字依序遞增嘅順子，萬筒索次序要一致咁循環。','2s 3s 4s  3t 4t 5t  4m 5m 6m  5s 6s 7s  6t 7t 8t'],
+['一色三步高','明 15／暗 30 番','同一門三組數字依序遞增嘅順子。','2s 3s 4s  3s 4s 5s  4s 5s 6s'],
+['一色四步高','明 40／暗 80 番','同一門四組數字依序遞增嘅順子。','2t 3t 4t  3t 4t 5t  4t 5t 6t  5t 6t 7t'],
+['一色五步高','明 80／暗 160 番','同一門五組數字依序遞增嘅順子。','2m 3m 4m  3m 4m 5m  4m 5m 6m  5m 6m 7m  6m 7m 8m']
+]},
+{cat:'清龍／雜龍',note:'明／暗分法同相逢一樣。',items:[
+['雜龍','明 5／暗 10 番','一二三、四五六、七八九三組順子，由萬筒索其中兩門或三門組成。','1t 2t 3t  4s 5s 6s  7m 8m 9m'],
+['清龍','明 15／暗 25 番','同一門嘅一二三、四五六、七八九。','1m 2m 3m  4m 5m 6m  7m 8m 9m']
+]},
+{cat:'混帶／全帶',note:'金框係每組都含有嘅數字。',items:[
+['混帶 X','每數字 20 番','有番子，萬筒索嘅順子、刻子、槓同眼全部含有同一個（或以上）數字；每個數字 20 番，最多計三個數字（60 番）。','3m 4m-hl 5m  4m-hl 5m 6m  4t-hl 5t 6t  3s 4s-hl 5s  south south south  4t-hl 4t-hl'],
+['全帶 X','80 番','冇番子，全部順子、刻子、槓同眼都含有同一個數字。','2s 3s 4s-hl  3s 4s-hl 5s  4s-hl 5s 6s  4t-hl 5t 6t  3m 4m-hl 5m  4t-hl 4t-hl']
+]},
+{cat:'三元／三風／四喜',note:'小＝其中一組做眼；大＝全部係刻子或槓。',items:[
+['三元','小 40／大 80 番','中、發、白三組刻子或槓；其中一組做眼就係小三元。','red red red  green green green  white white  或  white white white'],
+['三風','小 20／大 40 番','東、南、西、北其中三門刻子或槓；其中一組做眼就係小三風。','east east east  south south south  west west  或  west west west'],
+['四喜','小 80／大 160 番','東、南、西、北四門刻子或槓；其中一組做眼就係小四喜。','east east east  south south south  west west west  north north  或  north north north']
+]},
+{cat:'嚦咕嚦咕',note:'門清限定。',items:[
+['嚦咕嚦咕','50 番','七對加一組刻子（八對半）。','1m 1m  5m 5m  9m 9m  2t 2t  3t 3t  8s 8s  9s 9s 9s  red red-h'],
+['純正嚦咕','70 番','八對半而且叫八飛：八對入面任何一隻都食得，食入變刻子。','1m 1m-hl  5m 5m-hl  9m 9m-hl  2t 2t-hl  3t 3t-hl  8s 8s-hl  9s 9s-hl  red red-hl'],
+['嚦咕雙食','兩邊相加','門清、暗雙般高加對碰，同時滿足嚦咕同一般牌型，兩邊番數分開計再相加。','1s 1s  2s 2s  3s 3s  4m 4m  5m 5m  6m 6m  7t 7t  8t 8t  7t-h']
+]},
+{cat:'十六不搭',note:'門清限定。',items:[
+['十六不搭','50 番','七隻番子各一隻，萬筒索每門三隻而且數字相差最少三；十六隻入面一隻做眼。','1m 4m 8m  2t 6t 9t  1s 5s 8s  east south west north red green white  east-h'],
+['十六不搭三相逢','65 番','萬筒索三門嘅三隻數字完全相同嘅十六不搭。','1m 4m 8m  1t 4t 8t  1s 4s 8s  east south west north red green white  1m-h'],
+['純正十六不搭','70 番','萬筒索三門分別係一四七、二五八、三六九嘅十六不搭。','2m 5m 8m  1t 4t 7t  3s 6s 9s  east south west north red green white  2m-h']
+]},
+{cat:'十三么',note:'門清限定，可以再加混全帶么。',items:[
+['十三么','130 番','一、九同七隻番子各一隻，其中一隻做眼，再加一組暗刻或順子；叫一至兩飛。','1m 9m  1t 9t  1s 9s  5m 6m 7m  east east west north red green white  south-h'],
+['純正十三么','150 番','十三么而且叫十三飛：一、九同七隻番子十三隻全部都食得。','1m 9m  1t 9t  1s 9s  5m 6m 7m  east south west north red green white']
+]}
+];
+function fanTilesHTML(spec){
+  return spec.split(/\s{2,}/).map(function(group){
+    return '<span class="fan-group">'+group.split(/\s+/).filter(Boolean).map(function(tok){
+      if(tok==='或')return '<span class="fan-or">或</span>';
+      var hl=tok.indexOf('-hl')>=0, horiz=/-h$/.test(tok);
+      var code=tok.replace(/(-hl|-h)+$/,'');
+      var cls='fan-tile'+(horiz?' rot90':'')+(hl?' fan-hl':'');
+      if(/^[fh][1-4]$/.test(code))return flowerHTML(code,cls);
+      var id=HONOR[code]!==undefined?HONOR[code]:T(code[1],parseInt(code[0],10));
+      return tileHTML(id,cls);
+    }).join('')+'</span>';
+  }).join('');
+}
+var fanBuilt=false,fanLastFocus=null;
+function buildFanDrawer(){
+  if(fanBuilt)return; fanBuilt=true;
+  var chips=document.getElementById('fan-chips'),body=document.getElementById('fan-body');
+  chips.innerHTML=FAN_TABLE.map(function(c,i){
+    return '<button type="button" class="fan-chip" data-cat="'+i+'">'+c.cat+'</button>';
+  }).join('');
+  var html='<p class="fan-legend">冇最低起糊番數，亦冇番數上限，各項可以疊加（定義寫明唔另計嘅除外）。'+
+    '例子入面橫放嘅牌係食糊牌（叮牌除外），金框係嗰項嘅重點牌；例子只顯示有關牌組，唔一定係成副牌。</p>';
+  FAN_TABLE.forEach(function(c,i){
+    html+='<section class="fan-cat" id="fan-cat-'+i+'"><h3>'+c.cat+'</h3>'+
+      (c.note?'<p class="fan-cat-note">'+c.note+'</p>':'')+
+      c.items.map(function(it){
+        return '<div class="fan-item" data-search="'+(c.cat+' '+it[0]+' '+it[2])+'">'+
+          '<div class="fan-item-head"><span class="fan-name">'+it[0]+'</span>'+
+          '<span class="fan-val">'+it[1]+'</span></div>'+
+          '<p class="fan-def">'+it[2]+'</p>'+
+          '<div class="fan-ex">'+fanTilesHTML(it[3])+'</div></div>';
+      }).join('')+'</section>';
+  });
+  html+='<div class="fan-flow"><p><b>流程備註</b></p>'+
+    '<p><b>叮</b>：自己回合叫糊時宣告，之後鎖牌自動打；有人打出食糊牌或自己摸到食糊牌會自動食，冇得揀唔食。自己叮咗之後可以睇到其他三家嘅手牌牌面，未叮之前只見牌背。</p>'+
+    '<p><b>食糊過水</b>：放棄食糊之後，同一巡其他家再打食糊牌唔可以食，自己摸到食糊牌都唔可以自摸；要等自己打出一隻非食糊牌先解除，一打出即時解除。</p>'+
+    '<p><b>碰過水</b>：有得碰而唔碰，同一巡內嗰隻牌唔可以再碰（淨係嗰隻牌），要等自己摸牌後先解除。上牌只可以上上家，冇過水問題。</p>'+
+    '<p><b>企糊</b>：十三么搶暗槓搶唔到就企糊，成局只可以摸打，唔可以換手牌、唔可以食糊。</p>'+
+    '<p><b>拉劈</b>：食糊番數唔即刻結算，先累積；連續俾同一人贏 3 次可以投降即刻結算（下一次機會 6 次，如此類推）。</p></div>'+
+    '<p class="fan-empty" id="fan-empty" hidden>搵唔到呢個番型，試下其他關鍵字。</p>';
+  body.innerHTML=html;
+  chips.querySelectorAll('.fan-chip').forEach(function(chip){
+    chip.addEventListener('click',function(){
+      document.getElementById('fan-search').value='';
+      filterFan('');
+      var target=document.getElementById('fan-cat-'+chip.getAttribute('data-cat'));
+      var panel=document.querySelector('.fan-panel');
+      var head=document.querySelector('.fan-head');
+      panel.scrollTo({top:target.offsetTop-head.offsetHeight-6,behavior:'smooth'});
+    });
+  });
+  document.getElementById('fan-search').addEventListener('input',function(){
+    filterFan(this.value.trim());
+  });
+}
+function filterFan(q){
+  var any=false;
+  document.querySelectorAll('.fan-cat').forEach(function(cat){
+    var catAny=false;
+    cat.querySelectorAll('.fan-item').forEach(function(item){
+      var show=!q||item.getAttribute('data-search').indexOf(q)>=0;
+      item.style.display=show?'':'none';
+      if(show)catAny=true;
+    });
+    cat.style.display=catAny?'':'none';
+    if(catAny)any=true;
+  });
+  var flow=document.querySelector('.fan-flow');
+  if(flow)flow.style.display=q?'none':'';
+  var empty=document.getElementById('fan-empty');
+  if(empty)empty.hidden=any;
+}
+function openFanDrawer(){
+  buildFanDrawer();
+  fanLastFocus=document.activeElement;
+  var d=document.getElementById('fan-drawer');
+  d.classList.add('open'); d.setAttribute('aria-hidden','false');
+  document.getElementById('btn-fan').setAttribute('aria-expanded','true');
+  document.getElementById('fan-close').focus();
+}
+function closeFanDrawer(){
+  var d=document.getElementById('fan-drawer');
+  d.classList.remove('open'); d.setAttribute('aria-hidden','true');
+  document.getElementById('btn-fan').setAttribute('aria-expanded','false');
+  if(fanLastFocus&&fanLastFocus.focus)fanLastFocus.focus();
+}
+function showLaPi(){
+  var rows=[];
+  for(var a=0;a<4;a++)for(var b=0;b<4;b++)
+    if(G.debt[a][b]>0)rows.push('<tr><td>'+NAMES[a]+'</td><td>欠</td><td>'+NAMES[b]+'</td><td class="fan-num">'+fmt(G.debt[a][b])+' 番</td></tr>');
+  var html='<h2>拉劈累積</h2>'+
+    (rows.length?'<table class="fan-table">'+rows.join('')+'</table>':'<p>而家冇未結算嘅拉劈累積。</p>')+
+    '<div class="settle-scores">'+G.players.map(function(p,i){return '<span>'+NAMES[i]+' <b>'+fmt(p.score)+'</b></span>';}).join('')+'</div>'+
+    '<p class="note">拉：債主再贏同一債仔或自摸，舊債×1.5加新番繼續累積。劈：債仔贏債主或自摸，即刻俾一半舊債，新局反方向累積。第三者食糊或債仔贏其他人，該對結清；債主贏其他人，累積不變。連續俾同一人贏3次可投降即刻結算（下一次6次，如此類推）。</p>';
+  showModal(html,[{label:'關閉',primary:true,fn:hideModal}]);
+}
+
+document.addEventListener('DOMContentLoaded',function(){
+  document.getElementById('btn-new').addEventListener('click',function(){hideModal();newGame();});
+  document.getElementById('log-panel').addEventListener('click',function(e){
+    var wrap=document.getElementById('log-wrap');
+    if(!wrap.classList.contains('open')){setLogDrawer(true);return;}
+    if(e.target.closest('#log-toggle')){setLogDrawer(false);return;}
+    var groupBtn=e.target.closest('.log-group-toggle');
+    if(groupBtn){
+      var hand=groupBtn.getAttribute('data-hand');
+      if(logExpanded[hand])delete logExpanded[hand]; else logExpanded[hand]=true;
+      renderLog(); // 展開狀態記喺 logExpanded, 之後有新事件都唔會自動摺返
+    }
+  });
+  // 抽屜開住嗰陣, 㩒抽屜以外任何地方就閂返 (唔阻嗰下點擊本身嘅動作)
+  document.addEventListener('click',function(e){
+    var wrap=document.getElementById('log-wrap');
+    if(wrap.classList.contains('open')&&!(e.target.closest&&e.target.closest('#log-panel')))
+      setLogDrawer(false);
+  });
+  document.getElementById('btn-lapi').addEventListener('click',showLaPi);
+  document.getElementById('btn-fan').addEventListener('click',openFanDrawer);
+  document.getElementById('fan-close').addEventListener('click',closeFanDrawer);
+  document.getElementById('fan-overlay').addEventListener('click',closeFanDrawer);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&document.getElementById('fan-drawer').classList.contains('open'))closeFanDrawer();
+    if(e.key==='Escape'&&document.getElementById('log-wrap').classList.contains('open'))setLogDrawer(false);
+  });
+  document.getElementById('btn-sound').addEventListener('click',function(){
+    soundOn=!soundOn;
+    this.textContent=soundOn?'音效：開':'音效：關';
+    this.setAttribute('aria-pressed',soundOn?'true':'false');
+    if(soundOn){unlockAudio();playDiscardSound();}
+  });
+  document.addEventListener('pointerdown',unlockAudio);
+  window.addEventListener('resize',function(){if(G)fitOppHands();});
+  newGame();
+});
+
+</script>
+</body>
+</html>
