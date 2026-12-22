@@ -46,19 +46,39 @@ body{margin:0;line-height:1.5;color:var(--ink);
   font-family:system-ui,"PingFang TC","PingFang HK","Microsoft JhengHei","Noto Sans TC",sans-serif;
   background:radial-gradient(120% 80% at 50% 0%,var(--page-hi),var(--page) 62%) fixed,var(--page)}
 .wrap{max-width:1180px;margin:0 auto;padding:10px 10px 44px}
-/* ===== 橫向牌桌舞台 (尺寸/Container Query 機制不變) ===== */
+/* ===== 橫向牌桌舞台 (尺寸/Container Query 機制不變) =====
+   牌河牌闊唔可以淨跟舞台比例: 上下牌河各4行加中央面板要入得晒中央區高度,
+   唔係第四行 (第19隻起) 會伸入對家/自己副露區重疊。中央區只係舞台高度
+   扣走頂欄、事件欄、對家座位同自己區之後剩低嗰截, 所以 --pool-w 要加
+   一條按舞台高度反推嘅上限 (8.3cqh - 37.5px, 矮舞台嗰幾條喺下面
+   container query 入面), 令 2×(4行牌高+牌距) + 中央面板 + 間距
+   ≤ 中央區高度 (留約20px俾叫糊/提示換行嗰啲狀態)。
+   牌河牌之前太細難睇: 中央面板收細、對家牌背縮細、自己副露列同
+   牌桌內邊距收緊, 騰出嘅高度全部俾牌河 (桌面約22.8→25.6px闊,
+   手機橫向約12.2→15.4px), 6隻一行/一列同風車式版面不變。 */
 .stage{container-type:size;height:min(88dvh,760px);min-height:560px;
   display:flex;flex-direction:column;gap:8px;
-  --pool-w:clamp(14px,min(3.3cqw,4.2cqh),30px);--pool-h:calc(var(--pool-w)*1.4 + 1.2px);
+  --pool-w:clamp(10px,min(3.3cqw,calc(8.3cqh - 37.5px)),30px);
+  --pool-h:calc(var(--pool-w)*1.4 + 1.2px);
   --meld-w:clamp(13px,min(2.55cqw,4.4cqh),24px);--meld-h:calc(var(--meld-w)*1.4 + 1.2px);
   --hand-w:clamp(23px,4.45cqw,46px)}
-/* ===== 頂部控制列 ===== */
-.topbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-#status{font-weight:800;font-size:1rem;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+/* ===== 頂部控制列: 左局況 / 中動作提示 / 右按鈕 ===== */
+.topbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  gap:8px;align-items:center}
+#status{justify-self:start;min-width:0;font-weight:800;font-size:1rem;
+  letter-spacing:.02em;font-variant-numeric:tabular-nums}
 #status::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;
   background:var(--gold);margin-right:9px;vertical-align:2px;
   box-shadow:0 0 0 3px var(--gold-soft)}
-.top-btns{display:flex;gap:8px;flex-wrap:wrap}
+/* 最後打出提示 (例: 上家 打 [牌]) 置中; 未有人打牌時留位但唔顯示,
+   免得提示出現/消失時頂欄左右跳位 */
+#last-action{justify-self:center;display:flex;align-items:center;justify-content:center;
+  gap:7px;min-width:118px;min-height:calc(var(--meld-h) + 6px);
+  padding:2px 14px;border-radius:999px;font-weight:800;letter-spacing:.02em;
+  color:var(--ink);background:var(--card);border:1px solid var(--gold-line);
+  box-shadow:0 1px 3px rgba(0,0,0,.18)}
+#last-action:empty{visibility:hidden}
+.top-btns{justify-self:end;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 button{font:inherit;cursor:pointer}
 .action-btn{min-height:42px;padding:7px 17px;border-radius:999px;font-weight:700;
   border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--ink);
@@ -75,24 +95,27 @@ button{font:inherit;cursor:pointer}
   box-shadow:0 2px 8px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.45)}
 .action-btn.primary:hover,#btn-new:hover{background:linear-gradient(180deg,#EFD08D,var(--gold-hi));
   border-color:rgba(52,43,25,.5)}
+/* 破壞性確認 (開新局): 紅字紅邊, 唔用金色主掣, 免得誤觸 */
+.action-btn.danger{color:#E5735F;border-color:rgba(229,115,95,.55)}
+.action-btn.danger:hover{border-color:#E5735F}
+@media (prefers-color-scheme:light){
+  .action-btn.danger{color:#B3261E;border-color:rgba(179,38,30,.5)}
+  .action-btn.danger:hover{border-color:#B3261E}
+}
 /* ===== 牌桌 (Grid Layout / template-areas 不變) ===== */
-.table{flex:1;min-height:0;display:grid;gap:3px 5px;padding:10px;color:var(--table-ink);
+.table{flex:1;min-height:0;display:grid;gap:2px 5px;padding:8px;color:var(--table-ink);
   background:
     repeating-linear-gradient(45deg,rgba(255,255,255,.014) 0 2px,transparent 2px 5px),
     radial-gradient(115% 115% at 50% 36%,var(--felt-hi),var(--felt) 55%,var(--felt2));
   border:1px solid var(--gold-line);border-radius:20px;
   box-shadow:var(--shadow),inset 0 0 0 5px rgba(0,0,0,.16),
     inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 70px rgba(0,0,0,.34);
-  grid-template-columns:16cqw 1fr auto 1fr 16cqw;
-  /* 上下留白行食晒剩餘高度, 令對家/自己牌河貼住中間正方形上下邊 */
-  grid-template-rows:auto minmax(0,1fr) auto auto auto minmax(0,1fr) auto;
+  grid-template-columns:16cqw 1fr 1fr 1fr 16cqw;
+  /* 中央區食晒座位同自己區之間嘅高度; 牌河喺中央區入面貼住中央面板排 */
+  grid-template-rows:auto minmax(0,1fr) auto;
   grid-template-areas:
     "seatL seatT seatT seatT seatR"
-    "seatL . . . seatR"
-    "seatL . poolT . seatR"
-    "seatL poolL center poolR seatR"
-    "seatL . poolB . seatR"
-    "seatL . . . seatR"
+    "seatL centerZone centerZone centerZone seatR"
     "self self self self self"}
 .table{--opp-w:clamp(14px,calc((100cqh - 300px)/11),30px);
   --meld-w-side:var(--meld-w)}
@@ -110,7 +133,8 @@ button{font:inherit;cursor:pointer}
 /* 摸打中嗰家: 金邊 + 較深底 */
 .seat:has(.badge-turn){background:var(--panel-deep);border-color:var(--gold);
   box-shadow:inset 0 0 0 1px var(--gold-soft),0 0 0 1px rgba(216,182,106,.25)}
-.seat-top{grid-area:seatT;display:flex;align-items:center;gap:10px;--opp-w:var(--meld-w)}
+/* 對家手牌 (牌背/叮牌後牌面) 比副露細一截, 騰高度俾牌河; 數隻數同認牌面夠用 */
+.seat-top{grid-area:seatT;display:flex;align-items:center;gap:10px;--opp-w:calc(var(--meld-w)*0.78)}
 .seat-left{grid-area:seatL}.seat-right{grid-area:seatR}
 .seat-left,.seat-right{display:flex;flex-direction:column}
 .seat-headwrap{flex:none}
@@ -163,44 +187,56 @@ button{font:inherit;cursor:pointer}
 .seat-left .seat-flowers{flex-direction:column;flex-wrap:nowrap}
 .seat-right .seat-flowers{flex-direction:column-reverse;flex-wrap:nowrap;align-items:flex-end}
 .seat-top .seat-flowers{display:contents}
-/* 牌河: 中央四邊, 由該玩家視角左上角開始排 (自己/對家6隻一行, 上家/下家6隻一列),
-   牌面正向該玩家; 闊度預留一隻叮牌橫放。
-   自己/對家牌河貼住中間正方形, 第一隻放喺自己視角嘅左邊角
-   (自己: 正方形左下角向右排; 對家: 正方形右上角向左排) */
-.pool{display:flex;flex-wrap:wrap;gap:2px;align-content:flex-start;justify-content:flex-start;min-height:calc(var(--pool-h) + 2px)}
-.pool-top{grid-area:poolT;flex-direction:row-reverse;flex-wrap:wrap-reverse;
-  width:calc(var(--pool-w)*5 + var(--pool-h) + 10px);justify-self:end}
-.pool-bottom{grid-area:poolB;width:calc(var(--pool-w)*5 + var(--pool-h) + 10px);justify-self:start}
-.pool-left{grid-area:poolL;flex-direction:column;flex-wrap:wrap-reverse;
-  width:calc(var(--pool-h)*3 + 4px);height:calc(var(--pool-w)*5 + var(--pool-h) + 10px);
-  justify-self:end;align-self:center}
-.pool-right{grid-area:poolR;flex-direction:column-reverse;flex-wrap:wrap;
-  width:calc(var(--pool-h)*3 + 4px);height:calc(var(--pool-w)*5 + var(--pool-h) + 10px);
-  justify-self:start;align-self:center}
-/* ===== 中央資訊面板 ===== */
-.center-board{grid-area:center;align-self:stretch;justify-self:stretch;text-align:center;
-  display:flex;flex-direction:column;justify-content:center;
+/* ===== 中央區: 細面板 + 四邊牌河貼住面板 (風車式) =====
+   面板只顯示圈風 (東圈/南圈/西圈/北圈) 同牌山剩餘數字, 縮到一小格,
+   四邊牌河即刻貼近面板, 騰出嘅空間俾牌河排足 6×4 (6隻一行/一列、4行/4列)。
+   風車式對齊先唔會四角重疊: 自己牌河左邊貼面板左邊向右排、行數向下加;
+   對家牌河右邊貼面板右邊向左排、行數向上加; 上家牌河頂貼面板頂向下排、
+   列數向左加; 下家牌河底貼面板底向上排、列數向右加。
+   每邊第一行/列永遠貼住面板, 之後先向外加, 唔會因為未打滿而離面板好遠。
+   牌河長度預留一隻叮牌橫放 (5隻正放 + 1隻橫放 + 牌距)。
+   中央面板再縮細少少騰位俾上下牌河第四行; 長/深各加1px容差, 因為叮牌
+   嗰行啱啱等於牌河長度嗰陣, 小數進位會令第6隻被擠去下一行變5+1。 */
+.center-zone{grid-area:centerZone;position:relative;min-width:0;min-height:0;
+  pointer-events:none;
+  --center-size:clamp(42px,7.2cqh,54px);--pool-gap:2px;
+  --pool-len:calc(var(--pool-w)*5 + var(--pool-h) + 11px);
+  --pool-depth:calc(var(--pool-h)*4 + 7px)}
+.pool{position:absolute;display:flex;flex-wrap:wrap;gap:2px;
+  align-content:flex-start;justify-content:flex-start}
+.pool-bottom{left:calc(50% - var(--center-size)/2);
+  top:calc(50% + var(--center-size)/2 + var(--pool-gap));
+  width:var(--pool-len);height:var(--pool-depth)}
+.pool-top{right:calc(50% - var(--center-size)/2);
+  bottom:calc(50% + var(--center-size)/2 + var(--pool-gap));
+  width:var(--pool-len);height:var(--pool-depth);
+  flex-direction:row-reverse;flex-wrap:wrap-reverse}
+.pool-left{right:calc(50% + var(--center-size)/2 + var(--pool-gap));
+  top:calc(50% - var(--center-size)/2);
+  width:var(--pool-depth);height:var(--pool-len);
+  flex-direction:column;flex-wrap:wrap-reverse}
+.pool-right{left:calc(50% + var(--center-size)/2 + var(--pool-gap));
+  bottom:calc(50% - var(--center-size)/2);
+  width:var(--pool-depth);height:var(--pool-len);
+  flex-direction:column-reverse;flex-wrap:wrap}
+/* 中央面板: 只顯示圈風同牌山剩餘數字 (唔寫「剩/隻」);
+   拉劈累積喺頂欄「拉劈累積」掣同各座位欠數度睇, 中央唔再顯示 */
+.center-board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:var(--center-size);height:var(--center-size);text-align:center;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
   background:linear-gradient(180deg,rgba(10,28,21,.90),rgba(7,19,15,.94));
-  border:1px solid var(--gold-line);border-radius:16px;
+  border:1px solid var(--gold-line);border-radius:14px;
   box-shadow:0 10px 24px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);
-  padding:8px 14px;min-width:19cqw}
-.center-round{font-size:clamp(1.05rem,2.6cqw,1.6rem);font-weight:900;
-  color:var(--gold-hi);letter-spacing:.07em;line-height:1.2}
-.center-sub{font-size:.82rem;color:var(--table-dim);font-variant-numeric:tabular-nums}
-.center-scores{display:grid;gap:2px 10px;margin-top:7px;padding-top:7px;
-  border-top:1px solid rgba(216,182,106,.28);
-  font-size:.82rem;font-weight:700;color:#DCE6DE;font-variant-numeric:tabular-nums;
-  grid-template-areas:". top ." "left . right" ". bottom ."}
-.center-scores .cs-top{grid-area:top}.center-scores .cs-left{grid-area:left}
-.center-scores .cs-right{grid-area:right}.center-scores .cs-bottom{grid-area:bottom}
-.center-scores b{color:var(--gold)}
-#last-discard{margin-top:9px;font-size:.82rem;font-weight:700;color:var(--table-dim);
-  display:flex;align-items:center;justify-content:center;gap:6px;min-height:calc(var(--meld-h) + 4px)}
+  padding:4px}
+.center-wind{font-size:.9rem;font-weight:900;color:var(--gold-hi);
+  letter-spacing:.16em;padding-left:.16em;line-height:1.25;white-space:nowrap}
+.center-wall{font-size:1.35rem;font-weight:800;color:var(--table-ink);
+  font-variant-numeric:tabular-nums;line-height:1.05}
 /* ===== 自己區 ===== */
 .self-zone{grid-area:self;min-width:0;position:relative}
 /* 自己資訊列: 資訊/叫糊/提示靠左, 副露置中 (手牌上方、牌河下方) */
 .self-top{position:relative;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;
-  min-height:calc(var(--meld-h) + 12px)}
+  min-height:calc(var(--meld-h) + 8px)}
 #self-info{display:flex;flex-wrap:wrap;gap:5px;align-items:center;
   background:var(--panel);border:1px solid transparent;border-radius:999px;padding:3px 13px}
 #self-info:has(.badge-turn){border-color:var(--gold);background:var(--panel-deep)}
@@ -241,7 +277,10 @@ button{font:inherit;cursor:pointer}
   min-width:0;min-height:0}
 .tile svg{display:block;width:100%;height:100%}
 .tile.small{width:var(--meld-w);height:var(--meld-h)}
-.tile.pool{width:var(--pool-w);height:var(--pool-h)}
+/* 牌河入面嘅牌用 pool-tile, 唔可以用 pool: .pool 係牌河容器
+   (position:absolute), 撞名會令每隻打出嘅牌都變絕對定位疊喺同一位,
+   新打嗰隻完全蓋住上一隻 */
+.tile.pool-tile{width:var(--pool-w);height:var(--pool-h)}
 /* 最後打出嗰隻: 金框 + 浮起陰影, 一眼認到 */
 .tile.pool-last{outline:2px solid var(--gold);outline-offset:0;
   box-shadow:0 4px 10px rgba(0,0,0,.42),0 0 0 4px var(--gold-soft)}
@@ -254,7 +293,7 @@ button{font:inherit;cursor:pointer}
 .tile.rot90{border-left:3px solid var(--tile-edge-dark);border-bottom:1px solid var(--tile-edge)}
 .tile.rot270{border-right:3px solid var(--tile-edge-dark);border-bottom:1px solid var(--tile-edge)}
 .tile.rot180{border-top:3px solid var(--tile-edge-dark);border-bottom:1px solid var(--tile-edge)}
-.tile.pool.rot90,.tile.pool.rot270{width:var(--pool-h);height:var(--pool-w)}
+.tile.pool-tile.rot90,.tile.pool-tile.rot270{width:var(--pool-h);height:var(--pool-w)}
 .tile.small.rot90,.tile.small.rot270{width:var(--meld-h);height:var(--meld-w)}
 /* 其他玩家手牌牌面 (叮牌後可見) */
 .tile.opp{width:var(--opp-w);height:calc(var(--opp-w)*1.4 + 1.2px)}
@@ -384,39 +423,64 @@ button{font:inherit;cursor:pointer}
 .settle-scores span{background:var(--card2);border:1px solid var(--line);
   border-radius:999px;padding:3px 13px}
 .settle-scores b{color:var(--gold-text)}
-/* 矮舞台 (手機橫向): 收緊 */
-@container (max-height:540px){
+/* 矮舞台 (手機橫向同矮視窗): 收緊。門檻由540px推到700px: 541-700px
+   嗰段如果用正常版面 (事件欄86px+大副露/手牌), 中央區剩得太少,
+   上下牌河4行要縮到睇唔清先入得晒; 用收緊版面騰返高度俾牌河。
+   牌河牌闊同上面一樣按中央區可用高度反推 (6.4cqh - 18.3px;
+   事件欄52→48px、按鈕36→34px等收緊咗嘅高度都俾晒牌河)。
+   --pool-h/--meld-h 要喺呢度跟 --pool-w/--meld-w 一齊重定義: 佢哋喺
+   .stage 嗰陣已經用舞台嗰個闊度計好咗, 淨改闊度唔改高度, 牌會變
+   又窄又高比例失真 (手機牌河牌之前係17×32, 啱比例應該係17×25)。 */
+@container (max-height:700px){
   /* 短舞台: 牌尺寸同時受高度約束, 避免座位+牌河+中央+手牌疊高超出舞台裁切手牌 */
-  .table{--pool-w:clamp(12px,3.3cqh,30px);--meld-w:clamp(12px,3.5cqh,24px);
+  .table{--pool-w:clamp(10px,min(3.3cqw,calc(6.4cqh - 18.3px)),30px);
+    --pool-h:calc(var(--pool-w)*1.4 + 1.2px);
+    --meld-w:clamp(12px,3.5cqh,24px);--meld-h:calc(var(--meld-w)*1.4 + 1.2px);
     --hand-w:clamp(22px,min(4.45cqw,7.4cqh),46px);
     --opp-w:clamp(9px,calc((100cqh - 250px)/11),30px)}
-  #log-wrap{height:52px}
+  #log-wrap{height:48px}
   #log-panel{font-size:.78rem;border-radius:11px}
   #log-wrap.open #log-panel{height:min(300px,62cqh)}
   #log-toggle{padding:5px 12px 1px;gap:7px}
   #log{padding:0 12px 6px 31px}
-  .action-btn{min-height:36px;padding:5px 14px}
-  #actions .action-btn{min-height:36px}
-  .self-top{min-height:calc(var(--meld-h) + 8px)}
+  .action-btn{min-height:34px;padding:5px 14px}
+  #actions .action-btn{min-height:34px}
+  .self-top{min-height:calc(var(--meld-h) + 5px)}
   #hand{padding-top:7px}
-  .center-round{font-size:clamp(1rem,2.4cqw,1.3rem)}
-  .center-sub{font-size:.76rem}
-  .center-scores{margin-top:5px;padding-top:5px;gap:1px 8px;font-size:.76rem}
-  #last-discard{margin-top:5px;min-height:calc(var(--meld-h) + 2px)}
+  .center-wind{font-size:.72rem}
+  .center-wall{font-size:1.05rem}
+  #last-action{min-width:104px;padding:1px 11px;font-size:.9rem}
   .seat-top .seat-melds{min-height:calc(var(--meld-h) + 2px)}
   .seat{padding:5px 7px}
   .p-name,.p-score{font-size:.88rem}
   .badge{font-size:.64rem;padding:0 6px}
   .seat-head{gap:3px}
-  .table{padding:7px;gap:2px 6px;border-radius:16px}
-  .center-board{padding:5px 10px}
+  .table{padding:6px;gap:2px 6px;border-radius:16px}
+  .center-board{border-radius:11px;padding:2px}
   #status{font-size:.88rem}
 }
+/* 再矮啲 (手機橫向): 中央區佔舞台比例再跌, 牌河牌闊上限跟住收窄,
+   公式同上面嗰條喺560px附近接得返, 唔會跳級 */
+@container (max-height:560px){
+  .table{--pool-w:clamp(5px,min(3.3cqw,calc(6.3cqh - 17.8px)),30px);
+    --pool-h:calc(var(--pool-w)*1.4 + 1.2px)}
+}
+/* 窄舞台: 頂欄按鈕換行變兩行高, 中央區再矮一截, 牌河牌要再收窄少少
+   先入得晒 (正常版面舞台闊≤880px、收緊版面≤820px嗰陣換行) */
+@container (max-width:880px) and (min-height:701px){
+  .table{--pool-w:clamp(10px,min(3.3cqw,calc(8.3cqh - 40.3px)),30px);
+    --pool-h:calc(var(--pool-w)*1.4 + 1.2px)}
+}
+@container (max-width:820px) and (max-height:700px){
+  .table{--pool-w:clamp(5px,min(3.3cqw,calc(6.4cqh - 20.5px)),30px);
+    --pool-h:calc(var(--pool-w)*1.4 + 1.2px)}
+}
 @container (max-width:760px){
-  .table{grid-template-columns:18cqw 1fr auto 1fr 18cqw}
+  .table{grid-template-columns:18cqw 1fr 1fr 1fr 18cqw}
   .p-name{font-size:.85rem}
-  .center-board{min-width:23cqw}
-  .center-scores{font-size:.74rem}
+  #status{font-size:.88rem}
+  #last-action{min-width:100px;padding:1px 10px;font-size:.88rem}
+  .top-btns .action-btn{padding:5px 11px}
 }
 /* 手機橫向: 舞台全屏高 */
 @media (orientation:landscape) and (max-height:560px){
@@ -451,6 +515,7 @@ button{font:inherit;cursor:pointer}
   <div class="stage" id="stage">
     <div class="topbar">
       <div id="status">載入中…</div>
+      <div id="last-action" aria-live="polite" aria-label="最後打出提示"></div>
       <div class="top-btns">
         <button type="button" class="action-btn" id="btn-sound" aria-pressed="true">音效：開</button>
         <button type="button" class="action-btn" id="btn-fan" aria-haspopup="dialog" aria-expanded="false">番表</button>
@@ -462,11 +527,13 @@ button{font:inherit;cursor:pointer}
       <div id="seat-left" class="seat seat-left"></div>
       <div id="seat-top" class="seat seat-top"></div>
       <div id="seat-right" class="seat seat-right"></div>
-      <div id="pool-top" class="pool pool-top" aria-label="對家牌河"></div>
-      <div id="pool-left" class="pool pool-left" aria-label="上家牌河"></div>
-      <div class="center-board" id="center-board"></div>
-      <div id="pool-right" class="pool pool-right" aria-label="下家牌河"></div>
-      <div id="pool-bottom" class="pool pool-bottom" aria-label="你嘅牌河"></div>
+      <div class="center-zone">
+        <div id="pool-top" class="pool pool-top" aria-label="對家牌河"></div>
+        <div id="pool-left" class="pool pool-left" aria-label="上家牌河"></div>
+        <div class="center-board" id="center-board" aria-label="圈風同牌山剩餘"></div>
+        <div id="pool-right" class="pool pool-right" aria-label="下家牌河"></div>
+        <div id="pool-bottom" class="pool pool-bottom" aria-label="你嘅牌河"></div>
+      </div>
       <div class="self-zone">
         <div class="self-top">
           <div id="self-info"></div>
@@ -512,896 +579,8 @@ button{font:inherit;cursor:pointer}
     <div id="modal-actions"></div>
   </div>
 </div>
+<script src="data:application/javascript;base64,LyogPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09CiAgIOa4r+W8j+WPsOeJjOm6u+mbgCDigJQg542o56uL6KaP5YmH5byV5pOOIChtYWhqb25nLWVuZ2luZS5qcykKICAg57SU6YKP6LyvLCDllJTmjoIgRE9NIC8g6YGK5oiy55Wr6Z2iOiDoqIjnlarjgIHlj6vns4rjgIHpo5/ns4rliKTlrprjgIHlkJHogb3jgIEKICAg6YGO5rC044CB5Y+u44CB5qeT44CB5LiK56Kw6aOf6YG46aCF44CB5ouJ5YqI57WQ566X5qC45b+D44CCCgogICDpgYrmiLIgKGluZGV4Lmh0bWwpIOeUqCA8c2NyaXB0IHNyYz0iYXNzZXRzL21haGpvbmctZW5naW5lLmpzIj4KICAg6LyJ5YWlLCDlh73mlbjmnIPmjpvkuIrlhajln58gKHNjb3JlSGFuZOOAgXdhaXRpbmdUaWxlcyDnrYkpIOWQjAogICB3aW5kb3cuTWFoam9uZ0VuZ2luZeOAguS5i+W+jOmAo+e3mueJiOS8uuacjeWZqOWPr+S7peWFseeUqOWQjOS4gOS7veOAggoKICAg6Ieq5YuV5ris6KmmIChOb2RlKTogIG5vZGUgYXNzZXRzL2VuZ2luZS10ZXN0cy5qcwogICDmiYvli5XmuKzoqaYgKE5vZGUgUkVQTCDmiJbngI/opr3lmaggY29uc29sZSk6CiAgICAgdmFyIEU9cmVxdWlyZSgnLi9hc3NldHMvbWFoam9uZy1lbmdpbmUuanMnKTsgICAvLyBOb2RlCiAgICAgRS5zY29yZU5vdGF0aW9uKCcxMjNtIDc4OW0gMTIzdCA3ODl0IDQ1NnMgNTVzIGYxJywgW10sCiAgICAgICAgICAgICAgICAgICAgIHt3aW5UaWxlOic1cycsIHNlbGZEcmF3OnRydWUsIGRpbmc6J2RpbmcnfSkKICAgICBFLmZvcm1hdFRpbGVzKEUud2FpdGluZ1RpbGVzKEUucGFyc2VUaWxlcygnMzMzNG0nKS50aWxlcywgW10pKQogICDniYznorw6IDQ1Nm0g6JCsIC8gMTIzdCDnrZIgLyA3ODlzIOe0oiAvIGVhc3QuLndoaXRlIOaIluadseWNl+ilv+WMl+S4reeZvOeZvSAvCiAgICAgICAgIGYxLWY0IOaYpeWkj+eni+WGrCAvIGgxLWg0IOaiheiYreiPiuerueOAguWJr+mcsjogJzIzNG0n44CBJzQ0NG0n44CBCiAgICAgICAgICc0NDQ0bScg5piO5qeT44CBJzQ0NDRtOmRhcmsnIOaal+ank+OAggogICA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0gKi8KKGZ1bmN0aW9uKGdsb2JhbCl7Cid1c2Ugc3RyaWN0JzsKCi8vID09PT09IOa4r+W8j+WPsOeJjOimj+WJh+W8leaTjiAocHVyZSwgbm8gRE9NKSA9PT09PQovLyBUaWxlIGlkczogMC04IOiQrDEtOSwgOS0xNyDnrZIxLTksIDE4LTI2IOe0ojEtOSwgMjfmnbEyOOWNlzI56KW/MzDljJczMeS4rTMy55m8MzPnmb0KLy8gRmxvd2VyczogJ2YxJy4uJ2Y0JyDmmKXlpI/np4vlhqwsICdoMScuLidoNCcg5qKF6Jit6I+K56u5CmZ1bmN0aW9uIFQoc3VpdCwgcmFuayl7IC8vIHN1aXQgbS90L3MsIHJhbmsxLTkKICB2YXIgYmFzZSA9IHN1aXQ9PT0nbSc/MDooc3VpdD09PSd0Jz85OjE4KTsgcmV0dXJuIGJhc2UrcmFuay0xOwp9CnZhciBIT05PUiA9IHtlYXN0OjI3LHNvdXRoOjI4LHdlc3Q6Mjksbm9ydGg6MzAscmVkOjMxLGdyZWVuOjMyLHdoaXRlOjMzfTsKZnVuY3Rpb24gdGlsZVN1aXQoaWQpeyByZXR1cm4gaWQ8OT8nbSc6KGlkPDE4Pyd0JzooaWQ8Mjc/J3MnOid6JykpOyB9CmZ1bmN0aW9uIHRpbGVSYW5rKGlkKXsgcmV0dXJuIGlkPDI3ID8gKGlkJTkpKzEgOiAwOyB9CmZ1bmN0aW9uIGlzSG9ub3IoaWQpeyByZXR1cm4gaWQ+PTI3OyB9CmZ1bmN0aW9uIGlzV2luZChpZCl7IHJldHVybiBpZD49MjcmJmlkPD0zMDsgfQpmdW5jdGlvbiBpc0RyYWdvbihpZCl7IHJldHVybiBpZD49MzE7IH0KZnVuY3Rpb24gaXNUZXJtaW5hbChpZCl7IHJldHVybiBpZDwyNyAmJiAodGlsZVJhbmsoaWQpPT09MXx8dGlsZVJhbmsoaWQpPT09OSk7IH0KZnVuY3Rpb24gY291bnRzT2YodGlsZXMpeyB2YXIgYz1uZXcgQXJyYXkoMzQpLmZpbGwoMCk7IHRpbGVzLmZvckVhY2goZnVuY3Rpb24odCl7Y1t0XSsrO30pOyByZXR1cm4gYzsgfQoKLy8gRGVjb21wb3NlIGNvbmNlYWxlZCBjb3VudHMgaW50byBzZXRzK3BhaXIuIG1lbGRzOiBbe2tpbmQ6J3NlcSd8J3RyaXAnfCdrb25nJywgdGlsZSwgb3Blbiwga29uZ1R5cGV9XQovLyBSZXR1cm5zIGxpc3Qgb2Yge3NldHM6W3traW5kLHRpbGUsb3BlbixkYXJrfV0sIGV5ZX0KZnVuY3Rpb24gZGVjb21wb3NlKGNvdW50cywgbWVsZENvdW50KXsKICB2YXIgbmVlZFNldHMgPSA1IC0gbWVsZENvdW50OwogIHZhciByZXN1bHRzPVtdOwogIGZ1bmN0aW9uIHJlYyhjLCBzZXRzLCBleWUpewogICAgaWYocmVzdWx0cy5sZW5ndGg+NDAwKSByZXR1cm47CiAgICBpZihleWUhPT1udWxsICYmIHNldHMubGVuZ3RoPT09bmVlZFNldHMpewogICAgICBpZihjLmV2ZXJ5KGZ1bmN0aW9uKHgpe3JldHVybiB4PT09MDt9KSkgcmVzdWx0cy5wdXNoKHtzZXRzOnNldHMuc2xpY2UoKSwgZXllOmV5ZX0pOwogICAgICByZXR1cm47CiAgICB9CiAgICB2YXIgaT0wOyB3aGlsZShpPDM0ICYmIGNbaV09PT0wKSBpKys7CiAgICBpZihpPj0zNCkgcmV0dXJuOwogICAgLy8gZXllCiAgICBpZihleWU9PT1udWxsICYmIGNbaV0+PTIpewogICAgICBjW2ldLT0yOyByZWMoYywgc2V0cywgaSk7IGNbaV0rPTI7CiAgICB9CiAgICBpZihzZXRzLmxlbmd0aDxuZWVkU2V0cyl7CiAgICAgIGlmKGNbaV0+PTMpeyBjW2ldLT0zOyBzZXRzLnB1c2goe2tpbmQ6J3RyaXAnLHRpbGU6aSxvcGVuOmZhbHNlfSk7IHJlYyhjLHNldHMsZXllKTsgc2V0cy5wb3AoKTsgY1tpXSs9MzsgfQogICAgICBpZihpPDI3ICYmIHRpbGVSYW5rKGkpPD03ICYmIGNbaSsxXT4wICYmIGNbaSsyXT4wKXsKICAgICAgICBjW2ldLS07Y1tpKzFdLS07Y1tpKzJdLS07IHNldHMucHVzaCh7a2luZDonc2VxJyx0aWxlOmksb3BlbjpmYWxzZX0pOyByZWMoYyxzZXRzLGV5ZSk7IHNldHMucG9wKCk7IGNbaV0rKztjW2krMV0rKztjW2krMl0rKzsKICAgICAgfQogICAgfQogIH0KICByZWMoY291bnRzLnNsaWNlKCksIFtdLCBudWxsKTsKICAvLyBkZWR1cGUKICB2YXIgc2Vlbj17fSwgb3V0PVtdOwogIHJlc3VsdHMuZm9yRWFjaChmdW5jdGlvbihyKXsKICAgIHZhciBrPXIuZXllKyd8JytyLnNldHMubWFwKGZ1bmN0aW9uKHMpe3JldHVybiBzLmtpbmRbMF0rcy50aWxlO30pLnNvcnQoKS5qb2luKCcsJyk7CiAgICBpZighc2VlbltrXSl7c2VlbltrXT0xO291dC5wdXNoKHIpO30KICB9KTsKICByZXR1cm4gb3V0Owp9CgpmdW5jdGlvbiBpc0xpa0t1KGNvdW50cyl7IC8vIDcgcGFpcnMgKyAxIHRyaXAsIG5vIG1lbGRzCiAgdmFyIHBhaXJzPTAsdHJpcHM9MDsKICBmb3IodmFyIGk9MDtpPDM0O2krKyl7IGlmKGNvdW50c1tpXT09PTIpcGFpcnMrKzsgZWxzZSBpZihjb3VudHNbaV09PT0zKXRyaXBzKys7IGVsc2UgaWYoY291bnRzW2ldIT09MClyZXR1cm4gZmFsc2U7IH0KICByZXR1cm4gcGFpcnM9PT03JiZ0cmlwcz09PTE7Cn0KdmFyIFlBTz1bMCw4LDksMTcsMTgsMjYsMjcsMjgsMjksMzAsMzEsMzIsMzNdOwpmdW5jdGlvbiBpc1NhcFNhYW1ZaXUoY291bnRzKXsKICBmb3IodmFyIGs9MDtrPFlBTy5sZW5ndGg7aysrKSBpZihjb3VudHNbWUFPW2tdXTwxKSByZXR1cm4gZmFsc2U7CiAgdmFyIHJlc3Q9Y291bnRzLnNsaWNlKCk7IFlBTy5mb3JFYWNoKGZ1bmN0aW9uKGkpe3Jlc3RbaV0tLTt9KTsKICB2YXIgdG90YWw9cmVzdC5yZWR1Y2UoZnVuY3Rpb24oYSxiKXtyZXR1cm4gYStiO30sMCk7CiAgaWYodG90YWwhPT00KSByZXR1cm4gZmFsc2U7CiAgLy8gcmVzdCA9IG9uZSBzZXQgKHNlcS90cmlwKSArIG9uZSBkdXBsaWNhdGUgb2YgYSB5YW8gdGlsZSAoZXllIGV4dHJhKSBPUiBzZXQgaW5jbHVkZXMuLi4KICAvLyB0cnkgcmVtb3ZpbmcgYSBzZXQsIHJlbWFpbmluZyAxIHRpbGUgbXVzdCBiZSBhIHlhbyB0eXBlCiAgZm9yKHZhciBpPTA7aTwzNDtpKyspewogICAgaWYocmVzdFtpXT49Myl7IHZhciByPXJlc3Quc2xpY2UoKTsgcltpXS09MzsgdmFyIGlkeD1yLmZpbmRJbmRleChmdW5jdGlvbih4KXtyZXR1cm4geD4wO30pOwogICAgICBpZihyLnJlZHVjZShmdW5jdGlvbihhLGIpe3JldHVybiBhK2I7fSwwKT09PTEgJiYgWUFPLmluZGV4T2YoaWR4KT49MCkgcmV0dXJuIHRydWU7IH0KICAgIGlmKGk8MjcmJnRpbGVSYW5rKGkpPD03JiZyZXN0W2ldPjAmJnJlc3RbaSsxXT4wJiZyZXN0W2krMl0+MCl7CiAgICAgIHZhciByMj1yZXN0LnNsaWNlKCk7IHIyW2ldLS07cjJbaSsxXS0tO3IyW2krMl0tLTsKICAgICAgdmFyIGlkeDI9cjIuZmluZEluZGV4KGZ1bmN0aW9uKHgpe3JldHVybiB4PjA7fSk7CiAgICAgIGlmKHIyLnJlZHVjZShmdW5jdGlvbihhLGIpe3JldHVybiBhK2I7fSwwKT09PTEgJiYgWUFPLmluZGV4T2YoaWR4Mik+PTApIHJldHVybiB0cnVlOyB9CiAgfQogIHJldHVybiBmYWxzZTsKfQpmdW5jdGlvbiBzYXBMdWtCYXREYWFwSW5mbyhjb3VudHMpewogIC8vIDcgaG9ub3JzIHgxLCBlYWNoIHN1aXQgMyByYW5rcyBkaWZmPj0zLCBvbmUgZHVwbGljYXRlCiAgdmFyIHR5cGVzPTAsZHVwPS0xOwogIGZvcih2YXIgaT0wO2k8MzQ7aSsrKXsgaWYoY291bnRzW2ldPjApdHlwZXMrKzsgaWYoY291bnRzW2ldPT09MilkdXA9aTsgZWxzZSBpZihjb3VudHNbaV0+MilyZXR1cm4gbnVsbDsgfQogIGlmKHR5cGVzIT09MTYpIHJldHVybiBudWxsOwogIGZvcih2YXIgaD0yNztoPDM0O2grKykgaWYoY291bnRzW2hdPDEpIHJldHVybiBudWxsOwogIHZhciBzdWl0UmFua3M9e206W10sdDpbXSxzOltdfTsKICBmb3IodmFyIGo9MDtqPDI3O2orKykgaWYoY291bnRzW2pdPjApIHN1aXRSYW5rc1t0aWxlU3VpdChqKV0ucHVzaCh0aWxlUmFuayhqKSk7CiAgdmFyIHN1aXRzPVsnbScsJ3QnLCdzJ107CiAgZm9yKHZhciBzPTA7czwzO3MrKyl7CiAgICB2YXIgcj1zdWl0UmFua3Nbc3VpdHNbc11dOwogICAgaWYoci5sZW5ndGghPT0zKSByZXR1cm4gbnVsbDsKICAgIGlmKHJbMV0tclswXTwzfHxyWzJdLXJbMV08MykgcmV0dXJuIG51bGw7CiAgfQogIHZhciBwdXJlU2V0cz1bJzE0NycsJzI1OCcsJzM2OSddOwogIHZhciBrZXlzPXN1aXRzLm1hcChmdW5jdGlvbih4KXtyZXR1cm4gc3VpdFJhbmtzW3hdLmpvaW4oJycpO30pOwogIHZhciBpc1B1cmUgPSBrZXlzLmV2ZXJ5KGZ1bmN0aW9uKGspe3JldHVybiBwdXJlU2V0cy5pbmRleE9mKGspPj0wO30pICYmCiAgICAgICAgICAgICAgIG5ldyBTZXQoa2V5cykuc2l6ZT09PTM7CiAgdmFyIGlzU2FtU2V1bmcgPSBrZXlzWzBdPT09a2V5c1sxXSYma2V5c1sxXT09PWtleXNbMl07CiAgcmV0dXJuIHtwdXJlOmlzUHVyZSwgc2FtU2V1bmc6aXNTYW1TZXVuZ307Cn0KCi8vIElzIHRoaXMgYSB3aW5uaW5nIGhhbmQ/IHRpbGVzID0gY29uY2VhbGVkIGluY2wgd2lubmluZyB0aWxlOyBtZWxkcyBhcnJheQpmdW5jdGlvbiBpc1dpbm5pbmcodGlsZXMsIG1lbGRzKXsKICB2YXIgYz1jb3VudHNPZih0aWxlcyk7CiAgaWYobWVsZHMubGVuZ3RoPT09MCl7CiAgICBpZihpc0xpa0t1KGMpKSByZXR1cm4gdHJ1ZTsKICAgIGlmKGlzU2FwU2FhbVlpdShjKSkgcmV0dXJuIHRydWU7CiAgICBpZihzYXBMdWtCYXREYWFwSW5mbyhjKSkgcmV0dXJuIHRydWU7CiAgfQogIHJldHVybiBkZWNvbXBvc2UoYywgbWVsZHMubGVuZ3RoKS5sZW5ndGg+MDsKfQovLyBXYWl0cyBmb3IgYSBwcmUtd2luIGNvbmNlYWxlZCBoYW5kICgxNiB0aWxlcyBpbiBnYW1lOyBzaG9ydGVyIDNuKzEKLy8gcGFydGlhbCBoYW5kcywgZS5nLiA3ODg46JCsLCBhcmUganVkZ2VkIGFzIHRoZSByZW1haW5pbmcgc2V0cytleWUpCmZ1bmN0aW9uIHdhaXRpbmdUaWxlcyh0aWxlcywgbWVsZHMpewogIHZhciBjPWNvdW50c09mKHRpbGVzKSwgb3V0PVtdOwogIC8vIOWujOaVtOaJi+eJjOaal+eJjOaVuCA9IDE2LTPDl+WJr+mcsuaVuCAo6ZaA5riFMTbjgIHkuIDlia/pnLIxM+OAgeWFqeWJr+mcsjEw4oCmKTsKICAvLyDnn63pgY7lrozmlbTlmIXkv4LniYzkvovniYfmrrUgKOWmgjc4ODjokKwpLCDmjInliankvY7ntYTmlbjliKTjgIIKICAvLyAo6IiK5a+r5rOV55SoMTYt5pqX54mM5pW45o6o54mH5q6157WE5pW45YaN5Yqg5Ymv6Zyy5pW4LCDmnInlia/pnLLlsLHph43opIfoqIgsIOawuOmBoOWIpOWUlOWIsOWPq+eziikKICB2YXIgZnVsbCA9IHRpbGVzLmxlbmd0aD09PTE2LTMqbWVsZHMubGVuZ3RoOwogIGlmKCFmdWxsICYmICh0aWxlcy5sZW5ndGglMyE9PTEgfHwgdGlsZXMubGVuZ3RoPjE2KSkgcmV0dXJuIG91dDsKICBmb3IodmFyIGk9MDtpPDM0O2krKyl7CiAgICBpZihjW2ldPj00KSBjb250aW51ZTsKICAgIC8vIDM056iu54mM6YCQ6Zq76KmmLCDllJTlj6/ku6XnlKjjgIzlt7LmnIkv55u46YSw44CN56+p6LWw5YCZ6YG454mMOgogICAgLy8g5Y2B5YWt5LiN5pCt5Y+r5ZiF5Lit6ZaT5pW45a2X5ZCM5omL54mM55u46Led5pyA5bCRMyAo5aaCMee0ojfntKLlj6s057SiKSwKICAgIC8vIOWUlOS/guW3suacieeJjOOAgeWUlOS/guS5iOS5neeVquWtkOOAgeS6puWUlOebuOmEsCwg55So55u46YSw5Yik5pa35pyD5ryP5Y+r44CCCiAgICAvLyBjYW5EaW5nL+WPq+eziumhr+ekui/pgY7msLTop6PpmaQv542o542o5YGH542o5YWo6YOo5YWx55So5ZGi5bqm5ZiF57WQ5p6c44CCCiAgICAvLyBjb3VudCBpbiBtZWxkcwogICAgdmFyIGluTWVsZD0wOyBtZWxkcy5mb3JFYWNoKGZ1bmN0aW9uKG0peyBpZihtLmtpbmQ9PT0nc2VxJyl7IGlmKGk+PW0udGlsZSYmaTw9bS50aWxlKzIpaW5NZWxkKys7IH0gZWxzZSBpZihtLnRpbGU9PT1pKSBpbk1lbGQrPSAobS5raW5kPT09J2tvbmcnPzQ6Myk7IH0pOwogICAgaWYoY1tpXStpbk1lbGQ+PTQpIGNvbnRpbnVlOwogICAgdmFyIHdpbnMgPSBmdWxsCiAgICAgID8gaXNXaW5uaW5nKHRpbGVzLmNvbmNhdChbaV0pLCBtZWxkcykKICAgICAgOiBkZWNvbXBvc2UoY291bnRzT2YodGlsZXMuY29uY2F0KFtpXSkpLCA1LSh0aWxlcy5sZW5ndGgtMSkvMykubGVuZ3RoPjA7CiAgICBpZih3aW5zKSBvdXQucHVzaChpKTsKICB9CiAgcmV0dXJuIG91dDsKfQoKLy8gU2hhbnRlbiAoc3RhbmRhcmQgKyBsaWtrdSBhcHByb3gpIGZvciBBSQpmdW5jdGlvbiBzaGFudGVuKHRpbGVzLCBtZWxkcyl7CiAgdmFyIGM9Y291bnRzT2YodGlsZXMpOwogIHZhciBiZXN0PTg7CiAgLy8gbGlra3Ugc2hhbnRlbgogIGlmKG1lbGRzLmxlbmd0aD09PTApewogICAgdmFyIHBhaXJzPTAsdHlwZXM9MDsKICAgIGZvcih2YXIgaT0wO2k8MzQ7aSsrKXsgaWYoY1tpXT49MilwYWlycysrOyBpZihjW2ldPjApdHlwZXMrKzsgfQogICAgdmFyIGxrID0gNy1wYWlycyArIE1hdGgubWF4KDAsIDgtdHlwZXMpOwogICAgLy8gbGlra3UgbmVlZHMgNyBwYWlycyt0cmlwOiBhcHByb3gKICAgIGJlc3Q9TWF0aC5taW4oYmVzdCwgbGspOwogIH0KICB2YXIgbmVlZFNldHM9NS1tZWxkcy5sZW5ndGg7CiAgZnVuY3Rpb24gcmVjKGNudCwgc2V0cywgdGFhdHN1LCBwYWlyLCBzdGFydCl7CiAgICBpZihzZXRzPm5lZWRTZXRzKSByZXR1cm47CiAgICB2YXIgc2ggPSAobmVlZFNldHMtc2V0cykqMiAtIHRhYXRzdSAtIChwYWlyPzE6MCk7CiAgICBpZihzZXRzK3RhYXRzdT5uZWVkU2V0cykgc2ggKz0gKHNldHMrdGFhdHN1LW5lZWRTZXRzKTsKICAgIGlmKHNoPGJlc3QpIGJlc3Q9c2g7CiAgICB2YXIgaT1zdGFydDsgd2hpbGUoaTwzNCYmY250W2ldPT09MClpKys7CiAgICBpZihpPj0zNCkgcmV0dXJuOwogICAgLy8gc2tpcCBvbmUKICAgIGNudFtpXS0tOyByZWMoY250LHNldHMsdGFhdHN1LHBhaXIsaSk7IGNudFtpXSsrOwogICAgaWYoY250W2ldPj0zKXtjbnRbaV0tPTM7cmVjKGNudCxzZXRzKzEsdGFhdHN1LHBhaXIsaSk7Y250W2ldKz0zO30KICAgIGlmKGk8MjcmJnRpbGVSYW5rKGkpPD03JiZjbnRbaSsxXT4wJiZjbnRbaSsyXT4wKXtjbnRbaV0tLTtjbnRbaSsxXS0tO2NudFtpKzJdLS07cmVjKGNudCxzZXRzKzEsdGFhdHN1LHBhaXIsaSk7Y250W2ldKys7Y250W2krMV0rKztjbnRbaSsyXSsrO30KICAgIGlmKCFwYWlyJiZjbnRbaV0+PTIpe2NudFtpXS09MjtyZWMoY250LHNldHMsdGFhdHN1LHRydWUsaSk7Y250W2ldKz0yO30KICAgIGlmKGNudFtpXT49Mil7Y250W2ldLT0yO3JlYyhjbnQsc2V0cyx0YWF0c3UrMSxwYWlyLGkpO2NudFtpXSs9Mjt9CiAgICBpZihpPDI3JiZ0aWxlUmFuayhpKTw9OCYmY250W2krMV0+MCl7Y250W2ldLS07Y250W2krMV0tLTtyZWMoY250LHNldHMsdGFhdHN1KzEscGFpcixpKTtjbnRbaV0rKztjbnRbaSsxXSsrO30KICAgIGlmKGk8MjcmJnRpbGVSYW5rKGkpPD03JiZjbnRbaSsyXT4wKXtjbnRbaV0tLTtjbnRbaSsyXS0tO3JlYyhjbnQsc2V0cyx0YWF0c3UrMSxwYWlyLGkpO2NudFtpXSsrO2NudFtpKzJdKys7fQogIH0KICByZWMoYy5zbGljZSgpLDAsMCxmYWxzZSwwKTsKICByZXR1cm4gYmVzdDsKfQoKCi8vID09PT09IOioiOeVqiA9PT09PQovLyBjdHg6IHtmbG93ZXJzOltdLCBzZWxmRHJhdywgd2luVGlsZSwgZGVhbGVyRmFuKDAgaWYgbm90IGRlYWxlciksIG1lbnFpbmcsCi8vICAgICAgIGRpbmc6J25vbmUnfCdkaW5nJ3wnZGluZ0ppJ3wndGlhbkRpbmcnfCdkaURpbmcnLCBkaW5nQ2hvbmc6Ym9vbCwKLy8gICAgICAgd2luS2luZDonbm9ybWFsJ3wnaHVhU2hhbmcnfCdnYW5nU2hhbmcnfCdoYWlEaSd8J2hlRGknfCdxaWFuZ0dhbmcnLAovLyAgICAgICBwb29sQ291bnQ6bnVtYmVyfG51bGwsIHRpYW5IdSxkaUh1LCBtdWx0aVdpbjowfDV8MTUsIHdhaXRPdmVycmlkZTpudWxsfCdub25lJ30KLy8gUmV0dXJucyB7dG90YWwsIGl0ZW1zOltbbmFtZSxmYW5dLC4uLl19IG9yIG51bGwgaWYgbm90IHdpbm5pbmcuCmZ1bmN0aW9uIGZsb3dlckZhbihmbG93ZXJzKXsgcmV0dXJuIGZsb3dlcnMubGVuZ3RoPjAgPyBmbG93ZXJzLmxlbmd0aCoyIDogMjsgfSAvLyDnhKHoirEyCgpmdW5jdGlvbiBzY29yZUhhbmQodGlsZXMsIG1lbGRzLCBjdHgpewogIHZhciBjPWNvdW50c09mKHRpbGVzKTsKICB2YXIgYWxsVGlsZXM9dGlsZXMuc2xpY2UoKTsKICBtZWxkcy5mb3JFYWNoKGZ1bmN0aW9uKG0pewogICAgaWYobS5raW5kPT09J3NlcScpIGFsbFRpbGVzLnB1c2gobS50aWxlLG0udGlsZSsxLG0udGlsZSsyKTsKICAgIGVsc2UgaWYobS5raW5kPT09J3RyaXAnKSBhbGxUaWxlcy5wdXNoKG0udGlsZSxtLnRpbGUsbS50aWxlKTsKICAgIGVsc2UgYWxsVGlsZXMucHVzaChtLnRpbGUsbS50aWxlLG0udGlsZSxtLnRpbGUpOwogIH0pOwogIHZhciBhbGxDb3VudHM9Y291bnRzT2YoYWxsVGlsZXMpOwogIHZhciBzaWRlcz1bXTsgLy8gY2FuZGlkYXRlIHNjb3JpbmdzOyBsaWtrdStub3JtYWwgPSBzdW0gaGFuZGxlZCBzcGVjaWFsbHkKCiAgdmFyIGxpa2t1ID0gbWVsZHMubGVuZ3RoPT09MCAmJiBpc0xpa0t1KGMpOwogIHZhciBub3JtYWwgPSBkZWNvbXBvc2UoYywgbWVsZHMubGVuZ3RoKTsKICB2YXIgc2FwU2FhbSA9IG1lbGRzLmxlbmd0aD09PTAgJiYgaXNTYXBTYWFtWWl1KGMpOwogIHZhciBzYXBMdWsgPSBtZWxkcy5sZW5ndGg9PT0wID8gc2FwTHVrQmF0RGFhcEluZm8oYykgOiBudWxsOwoKICBpZihsaWtrdSl7CiAgICBpZihub3JtYWwubGVuZ3RoPjApewogICAgICAvLyDlmqblkpXpm5npo586IOaal+mbmeiIrOmrmCArIOWwjeeisCArIOmWgOa4hSDlhYjoqIjlhanpgoo7IOWQpuWJh+WPquioiOS4gOiIrOeJjOWeiyAoNDbnlarkvospCiAgICAgIHZhciBiZXN0Tj1iZXN0Tm9ybWFsKG5vcm1hbCx0aWxlcyxtZWxkcyxjdHgsYWxsQ291bnRzKTsKICAgICAgdmFyIGlzRG91YmxlID0gY3R4Lm1lbnFpbmcgJiYgYmVzdE4uaXRlbXMuc29tZShmdW5jdGlvbih4KXtyZXR1cm4geFswXT09PSfmmpfpm5noiKzpq5gnO30pCiAgICAgICAgICAgICAgICAgICAgICYmIGJlc3ROLml0ZW1zLnNvbWUoZnVuY3Rpb24oeCl7cmV0dXJuIHhbMF09PT0n5bCN56KwJzt9KTsKICAgICAgaWYoaXNEb3VibGUpewogICAgICAgIC8vIDIzM+eVquS+izog5LiA6Iis6YKK5pyJ6ICB5bCRICgxMjMrNzg5KSDmmYIsIOWapuWSlemCiuWUlOWGjeioiOWtly/lsIfnnLwKICAgICAgICAvLyAoMTg555Wq5L6L5LiA6Iis6YKK54Sh6ICB5bCRLCDlmqblkpXpgornhafoqIjlrZcyK+Wwh+ecvDQpCiAgICAgICAgLy8g5LiA6Iis6YKKMTM25bey5ZCr6ZaA5riFNSwg5ZSU5Y+m6KiIOyDlmqblkpXpgoo5Nywg57i95pW4MjMzICjpo5/lh7opCiAgICAgICAgLy8g6ZuZ6aOf5b+F5a6a6ZaA5riFOiDoh6rmkbjll7DpmaPkuIDoiKzpgorllJToqIjploDmuIXoh6rmkbg3LCDmlLnoqIjoh6rmkbgyCiAgICAgICAgLy8gKOWapuWSlemCiuacrOi6q+W3suioiOiHquaRuDIsIOWFqemCiuWQhOioiOS4gOasoTsg6aOf5Ye66ZaA5riFNeeFp+iIiikKICAgICAgICBpZihjdHguc2VsZkRyYXcpewogICAgICAgICAgYmVzdE4uaXRlbXM9YmVzdE4uaXRlbXMubWFwKGZ1bmN0aW9uKHgpewogICAgICAgICAgICByZXR1cm4geFswXT09PSfploDmuIXoh6rmkbgnP1sn6Ieq5pG4JywyXTp4OwogICAgICAgICAgfSk7CiAgICAgICAgICBiZXN0Ti50b3RhbD1zdW1JdGVtcyhiZXN0Ti5pdGVtcyk7CiAgICAgICAgfQogICAgICAgIHZhciBoYXNMb3VTaXVJdGVtPWJlc3ROLml0ZW1zLnNvbWUoZnVuY3Rpb24oeCl7cmV0dXJuIHhbMF0uaW5kZXhPZign6ICB5bCRJyk9PT0wO30pOwogICAgICAgIHZhciBsa1NpZGU9c2NvcmVMaWtLdSh0aWxlcyxjLGFsbENvdW50cyxjdHgsdHJ1ZSxoYXNMb3VTaXVJdGVtKTsKICAgICAgICB2YXIgaXRlbXM9bGtTaWRlLml0ZW1zLm1hcChmdW5jdGlvbih4KXtyZXR1cm4gWyflmqblkpXpgorCtycreFswXSx4WzFdXTt9KQogICAgICAgICAgLmNvbmNhdChiZXN0Ti5pdGVtcy5tYXAoZnVuY3Rpb24oeCl7cmV0dXJuIFsn5LiA6Iis6YKKwrcnK3hbMF0seFsxXV07fSkpOwogICAgICAgIHJldHVybiB7dG90YWw6bGtTaWRlLnRvdGFsK2Jlc3ROLnRvdGFsLCBpdGVtczppdGVtcywgZG91YmxlOnRydWV9OwogICAgICB9CiAgICAgIHJldHVybiBiZXN0TjsKICAgIH0KICAgIHJldHVybiBzY29yZUxpa0t1KHRpbGVzLGMsYWxsQ291bnRzLGN0eCxmYWxzZSk7CiAgfQogIGlmKHNhcFNhYW0pIHJldHVybiBzY29yZVNhcFNhYW0odGlsZXMsYyxjdHgpOwogIGlmKHNhcEx1aykgcmV0dXJuIHNjb3JlU2FwTHVrKHRpbGVzLGMsY3R4LHNhcEx1ayk7CiAgaWYobm9ybWFsLmxlbmd0aD09PTApIHJldHVybiBudWxsOwogIHJldHVybiBiZXN0Tm9ybWFsKG5vcm1hbCx0aWxlcyxtZWxkcyxjdHgsYWxsQ291bnRzKTsKfQoKZnVuY3Rpb24gY29tbW9uQmFzZShjdHgsIG9wdHMpewogIC8vIG9wdHM6IHttZW5xaW5nTGltaXRlZDpib29sfQogIHZhciBpdGVtcz1bXTsKICBpdGVtcy5wdXNoKFsn5bqVJyw1XSk7CiAgaWYoY3R4LmRlYWxlckZhbj4wKSBpdGVtcy5wdXNoKFtjdHguZGVhbGVyRmFuPT09MT8n6I6K5a62Jzon6YCj6I6KJyxjdHguZGVhbGVyRmFuXSk7CiAgLy8g6ZaA5riFL+iHquaRuC/oirHkuIov5qeT5LiKCiAgdmFyIHdrPWN0eC53aW5LaW5kfHwnbm9ybWFsJzsKICAvLyDlv4XlrprploDmuIXlmIXniYzlnovllJToqIjploDmuIU1L+mWgOa4heiHquaRuDc6IOWNgeS4ieS5iC/ntJTmraPljYHkuInkuYgv5Z2O5Z2O57OKLwogIC8vIOWapuWSleWapuWSlS/ntJTmraPlmqblkpUv5Y2B5YWt5LiN5pCtL+e0lOato+WNgeWFreS4jeaQrS/ljYHlha3kuI3mkK3kuInnm7jpgKIKICAvLyAob3B0cy5tZW5xaW5nTGltaXRlZCwg6ZuZ6aOf5LiA6Iis6YKK5Za6IHNjb3JlSGFuZCDomZXnkIYpIOWQjAogIC8vIOWkqeezii/lnLDns4ov5aSp5Y+uL+WcsOWPruOAguiHquaRuOaUueioiOiHquaRuDLnlaosIOWUlOS/guW5s+W4uOWYhTHnlarjgIIKICB2YXIgbWVucWluZ0xpbWl0ZWQ9b3B0cy5tZW5xaW5nTGltaXRlZHx8Y3R4LnRpYW5IdXx8Y3R4LmRpSHV8fAogICAgICAgICAgICAgICAgICAgICBjdHguZGluZz09PSd0aWFuRGluZyd8fGN0eC5kaW5nPT09J2RpRGluZyc7CiAgaWYobWVucWluZ0xpbWl0ZWQpewogICAgaWYoY3R4LnNlbGZEcmF3KSBpdGVtcy5wdXNoKFsn6Ieq5pG4JywyXSk7CiAgfSBlbHNlIGlmKHdrPT09J2h1YVNoYW5nJ3x8d2s9PT0nZ2FuZ1NoYW5nJyl7CiAgICB2YXIgYmFzZUZhbiA9IHdrPT09J2h1YVNoYW5nJz8zOjU7CiAgICBpZihjdHgubWVucWluZykgaXRlbXMucHVzaChbKHdrPT09J2h1YVNoYW5nJz8n6ZaA5riF6Iqx5LiK6Ieq5pG4Jzon6ZaA5riF5qeT5LiK6Ieq5pG4JyksIGJhc2VGYW4rNl0pOwogICAgZWxzZSBpdGVtcy5wdXNoKFsod2s9PT0naHVhU2hhbmcnPyfoirHkuIroh6rmkbgnOifmp5PkuIroh6rmkbgnKSwgYmFzZUZhbl0pOwogIH0gZWxzZSBpZihjdHgubWVucWluZyYmY3R4LnNlbGZEcmF3KSBpdGVtcy5wdXNoKFsn6ZaA5riF6Ieq5pG4Jyw3XSk7CiAgZWxzZSBpZihjdHgubWVucWluZykgaXRlbXMucHVzaChbJ+mWgOa4hScsNV0pOwogIGVsc2UgaWYoY3R4LnNlbGZEcmF3KSBpdGVtcy5wdXNoKFsn6Ieq5pG4JywxXSk7CiAgLy8g5Y+uCiAgaWYoY3R4LmRpbmc9PT0nZGluZycpIGl0ZW1zLnB1c2goWyflj64nLDEwXSk7CiAgZWxzZSBpZihjdHguZGluZz09PSdkaW5nSmknKSBpdGVtcy5wdXNoKFsn5Y+u5Y2zJywyMF0pOwogIGVsc2UgaWYoY3R4LmRpbmc9PT0ndGlhbkRpbmcnKSBpdGVtcy5wdXNoKFsn5aSp5Y+uJyw2MF0pOwogIGVsc2UgaWYoY3R4LmRpbmc9PT0nZGlEaW5nJykgaXRlbXMucHVzaChbJ+WcsOWPricsNDBdKTsKICBpZihjdHguZGluZ0Nob25nKSBpdGVtcy5wdXNoKFsn5Y+u6YqDJyw1XSk7CiAgaWYod2s9PT0naGFpRGknKSBpdGVtcy5wdXNoKFsn5rW35bqV5pKI5pyIJywzMF0pOwogIGlmKHdrPT09J2hlRGknKSBpdGVtcy5wdXNoKFsn5rKz5bqV5pKI6a2aJywyMF0pOwogIGlmKHdrPT09J3FpYW5nR2FuZycpIGl0ZW1zLnB1c2goWyfmkLbmp5MnLDVdKTsKICAvLyDlpKnns4ov5Zyw57OKL+S6uuezii/kuIPpmrvlhacv5Y2B6Zq75YWnIChvbmx5IGhpZ2hlc3QpCiAgaWYoY3R4LnRpYW5IdSkgaXRlbXMucHVzaChbJ+WkqeeziicsMTYwXSk7CiAgZWxzZSBpZihjdHguZGlIdSkgaXRlbXMucHVzaChbJ+WcsOeziicsMTIwXSk7CiAgZWxzZSBpZihjdHgucG9vbENvdW50IT09bnVsbCYmY3R4LnBvb2xDb3VudCE9PXVuZGVmaW5lZCl7CiAgICBpZihjdHgucG9vbENvdW50PD00KSBpdGVtcy5wdXNoKFsn5Lq657OK77yP5Zub6Zq75YWnJyw4MF0pOwogICAgZWxzZSBpZihjdHgucG9vbENvdW50PD03KSBpdGVtcy5wdXNoKFsn5LiD6Zq75YWnJywyMF0pOwogICAgZWxzZSBpZihjdHgucG9vbENvdW50PD0xMCkgaXRlbXMucHVzaChbJ+WNgemau+WFpycsMTBdKTsKICB9CiAgaWYoY3R4Lm11bHRpV2luKSBpdGVtcy5wdXNoKFtjdHgubXVsdGlXaW49PT0xNT8n5LiA54Ku5LiJ6Z+/Jzon5LiA54Ku6ZuZ6Z+/JyxjdHgubXVsdGlXaW5dKTsKICByZXR1cm4gaXRlbXM7Cn0KZnVuY3Rpb24gc3VtSXRlbXMoaXRlbXMpeyByZXR1cm4gaXRlbXMucmVkdWNlKGZ1bmN0aW9uKGEseCl7cmV0dXJuIGEreFsxXTt9LDApOyB9CgovLyBzdWl0LWJhc2VkIHBhdHRlcm5zIHNoYXJlZDog5LiA6ImyL+e8uuS4gOmWgC/nvLrkupQv5pa35LmIL+Wkp+aWvOS6lC/lsI/mlrzkupQv5LqU6ZaA5LiD6ZaACmZ1bmN0aW9uIHN1aXRQYXR0ZXJucyhhbGxDb3VudHMsIGN0eCwgbm9NZW4pewogIHZhciBpdGVtcz1bXTsKICB2YXIgc3VpdENvdW50PXttOjAsdDowLHM6MCx3aW5kOjAsZHJhZ29uOjB9OwogIHZhciBoYXNIb25vcj1mYWxzZSwgaGFzRml2ZT1mYWxzZSwgaGFzWWFvPWZhbHNlLCBhbGxHdDU9dHJ1ZSwgYWxsTHQ1PXRydWUsIHN1aXRlZFByZXNlbnQ9W107CiAgZm9yKHZhciBpPTA7aTwzNDtpKyspewogICAgaWYoIWFsbENvdW50c1tpXSkgY29udGludWU7CiAgICBpZihpc1dpbmQoaSkpe3N1aXRDb3VudC53aW5kKz1hbGxDb3VudHNbaV07aGFzSG9ub3I9dHJ1ZTt9CiAgICBlbHNlIGlmKGlzRHJhZ29uKGkpKXtzdWl0Q291bnQuZHJhZ29uKz1hbGxDb3VudHNbaV07aGFzSG9ub3I9dHJ1ZTt9CiAgICBlbHNlewogICAgICBzdWl0Q291bnRbdGlsZVN1aXQoaSldKz1hbGxDb3VudHNbaV07CiAgICAgIGlmKHRpbGVSYW5rKGkpPT09NSloYXNGaXZlPXRydWU7CiAgICAgIGlmKGlzVGVybWluYWwoaSkpaGFzWWFvPXRydWU7CiAgICAgIGlmKHRpbGVSYW5rKGkpPD01KWFsbEd0NT1mYWxzZTsKICAgICAgaWYodGlsZVJhbmsoaSk+PTUpYWxsTHQ1PWZhbHNlOwogICAgfQogIH0KICBbJ20nLCd0JywncyddLmZvckVhY2goZnVuY3Rpb24ocyl7IGlmKHN1aXRDb3VudFtzXT4wKXN1aXRlZFByZXNlbnQucHVzaChzKTsgfSk7CiAgdmFyIHlpU2U9bnVsbDsKICBpZihzdWl0ZWRQcmVzZW50Lmxlbmd0aD09PTApIHlpU2U9WyflrZfkuIDoibInLDE0MF07CiAgZWxzZSBpZihzdWl0ZWRQcmVzZW50Lmxlbmd0aD09PTEmJmhhc0hvbm9yKSB5aVNlPVsn5re35LiA6ImyJyw0MF07CiAgZWxzZSBpZihzdWl0ZWRQcmVzZW50Lmxlbmd0aD09PTEmJiFoYXNIb25vcikgeWlTZT1bJ+a4heS4gOiJsicsMTAwXTsKICBpZih5aVNlKSBpdGVtcy5wdXNoKHlpU2UpOwogIC8vIOS6lOmWgOm9ii/kuIPploDpvYoKICB2YXIgZ3JvdXBzPVtzdWl0Q291bnQubSxzdWl0Q291bnQudCxzdWl0Q291bnQucyxzdWl0Q291bnQud2luZCxzdWl0Q291bnQuZHJhZ29uXTsKICBpZighbm9NZW4mJmdyb3Vwcy5ldmVyeShmdW5jdGlvbih4KXtyZXR1cm4geD4wO30pKXsKICAgIHZhciBzbWFsbD1ncm91cHMuc29tZShmdW5jdGlvbih4KXtyZXR1cm4geD09PTI7fSk7CiAgICB2YXIgaGFzRj1jdHguZmxvd2Vycy5zb21lKGZ1bmN0aW9uKGYpe3JldHVybiBmWzBdPT09J2YnO30pOwogICAgdmFyIGhhc0g9Y3R4LmZsb3dlcnMuc29tZShmdW5jdGlvbihmKXtyZXR1cm4gZlswXT09PSdoJzt9KTsKICAgIGlmKGhhc0YmJmhhc0gpIGl0ZW1zLnB1c2goW3NtYWxsPyflsI/kuIPploDpvYonOiflpKfkuIPploDpvYonLCBzbWFsbD8yMDoyNV0pOwogICAgZWxzZSBpdGVtcy5wdXNoKFtzbWFsbD8n5bCP5LqU6ZaA6b2KJzon5aSn5LqU6ZaA6b2KJywgc21hbGw/MTA6MTVdKTsKICB9CiAgaWYoIWhhc0hvbm9yKXsKICAgIC8vIOe8uuS4gOmWgC/nvLrkupQv5pa35LmI5Y+v5Lul55aK5YqgOyDlpKfmlrzkupQv5bCP5pa85LqU5ZSU5YaN6aGN5aSW6KiI57y65LqUCiAgICB2YXIgYmlnU21hbGw9bnVsbDsKICAgIGlmKGFsbEd0NSYmc3VpdGVkUHJlc2VudC5sZW5ndGg+MCkgYmlnU21hbGw9WyflpKfmlrzkupQnLDUwXTsKICAgIGVsc2UgaWYoYWxsTHQ1JiZzdWl0ZWRQcmVzZW50Lmxlbmd0aD4wKSBiaWdTbWFsbD1bJ+Wwj+aWvOS6lCcsNTBdOwogICAgaWYoc3VpdGVkUHJlc2VudC5sZW5ndGg9PT0yKSBpdGVtcy5wdXNoKFsn57y65LiA6ZaAJywxMF0pOwogICAgaWYoYmlnU21hbGwpIGl0ZW1zLnB1c2goYmlnU21hbGwpOwogICAgZWxzZSBpZighaGFzRml2ZSkgaXRlbXMucHVzaChbJ+e8uuS6lCcsMTBdKTsKICAgIGlmKCFoYXNZYW8pIGl0ZW1zLnB1c2goWyfmlrfkuYgnLDEwXSk7CiAgfQogIHJldHVybiB7aXRlbXM6aXRlbXMsIHlpU2U6eWlTZSwgaGFzSG9ub3I6aGFzSG9ub3J9Owp9CgpmdW5jdGlvbiBzY29yZUxpa0t1KHRpbGVzLGMsYWxsQ291bnRzLGN0eCxmb3JjZU5vdFB1cmUsc3VwcHJlc3NaaUppYW5nKXsKICB2YXIgdHJpcFRpbGU9LTE7IGZvcih2YXIgaT0wO2k8MzQ7aSsrKSBpZihjW2ldPT09Myl0cmlwVGlsZT1pOwogIHZhciBwdXJlID0gIWZvcmNlTm90UHVyZSAmJiBjdHgud2luVGlsZT09PXRyaXBUaWxlOyAvLyDlj6vlhavpo5sKICB2YXIgaXRlbXM9Y29tbW9uQmFzZShjdHgse21lbnFpbmdMaW1pdGVkOnRydWV9KTsKICBpdGVtcy5wdXNoKFtwdXJlPyfntJTmraPlmqblkpXvvIjlj6vlhavpo5vvvIknOiflmqblkpXlmqblkpUnLCBwdXJlPzcwOjUwXSk7CiAgLy8g54Sh5a2XL+eEoeWtl+iKseWQjOS4gOiIrOmCiuS4gOaooyAo6ZuZ6aOf5YWp6YKK5ZCE6KiI5LiA5qyhKTog5pyJ6Iqx5YaH55Wq5a2Q6KiI54Sh5a2XMjsKICAvLyDlhofoirHlhofnlarlrZDoqIjnhKHlrZfoirE4ICjlt7LljIXnhKHlrZcr54Sh6IqxKSwg5ZSU5YaN5YiG6ZaL6KiI54Sh6IqxMivnhKHlrZcyCiAgdmFyIGhhc0hvbm9yVGlsZXM9YWxsQ291bnRzLnNvbWUoZnVuY3Rpb24obixpKXtyZXR1cm4gbj4wJiZpc0hvbm9yKGkpO30pOwogIGlmKGN0eC5mbG93ZXJzLmxlbmd0aD09PTAmJiFoYXNIb25vclRpbGVzKSBpdGVtcy5wdXNoKFsn54Sh5a2X6IqxJyw4XSk7CiAgZWxzZXsKICAgIGl0ZW1zLnB1c2goW2N0eC5mbG93ZXJzLmxlbmd0aD8oJ+iKse+8iCcrY3R4LmZsb3dlcnMubGVuZ3RoKyfpmrvvvIknKTon54Sh6IqxJywgZmxvd2VyRmFuKGN0eC5mbG93ZXJzKV0pOwogICAgaWYoIWhhc0hvbm9yVGlsZXMpIGl0ZW1zLnB1c2goWyfnhKHlrZcnLDJdKTsKICB9CiAgdmFyIHNwPXN1aXRQYXR0ZXJucyhhbGxDb3VudHMsY3R4LHRydWUpOwogIC8vIOWapuWSlemCijog5LiA6Imy54Wn6KiIOyDnvLrkuIDploDnrYnnhafoqIggKOS6lOmWgC/kuIPploDkuqbnhacpCiAgc3AuaXRlbXMuZm9yRWFjaChmdW5jdGlvbih4KXtpdGVtcy5wdXNoKHgpO30pOwogIGlmKCFzdXBwcmVzc1ppSmlhbmcpewogICAgaWYoaXNIb25vcih0cmlwVGlsZSkpIGl0ZW1zLnB1c2goWyflrZcnLDJdKTsKICAgIHZhciBqeT0wOwogICAgZm9yKHZhciBqPTA7ajwyNztqKyspIGlmKGNbal09PT0yJiYodGlsZVJhbmsoaik9PT0yfHx0aWxlUmFuayhqKT09PTV8fHRpbGVSYW5rKGopPT09OCkpewogICAgICBpZighcHVyZSYmaj09PWN0eC53aW5UaWxlKSBjb250aW51ZTsgLy8g6aOf57OK54mM57WE5oiQ5ZiF5bCN5ZSU6KiI5bCH55y8CiAgICAgIGp5Kz0yOwogICAgfQogICAgaWYoankpIGl0ZW1zLnB1c2goWyflsIfnnLwnLGp5XSk7CiAgfQogIHJldHVybiB7dG90YWw6c3VtSXRlbXMoaXRlbXMpLCBpdGVtczppdGVtc307Cn0KCmZ1bmN0aW9uIHNjb3JlU2FwU2FhbSh0aWxlcyxjLGN0eCl7CiAgdmFyIHByZT1jLnNsaWNlKCk7IHByZVtjdHgud2luVGlsZV0tLTsKICAvLyDntJTmraMgPSDlj6vljYHkuInpo5s6IOmjn+eziuWJjTEz6Zq75LmI5Lmd55Wq5a2Q5YWo6YOo5Y+r5b6XICjlj6blpJbku7Llj6/lj6s26JCs562J6YeN5ouG54mMLAogIC8vIOS+iyA3ODnokKzlnKjmiYvlj6sxNOmauywg6aOfOeiQrDE5N+eVqi/po5826JCsMTU355Wq6YO95L+C57SU5q2jMTUwKQogIHZhciBwcmVUaWxlcz1bXTsgcHJlLmZvckVhY2goZnVuY3Rpb24obixpKXtmb3IodmFyIGs9MDtrPG47aysrKXByZVRpbGVzLnB1c2goaSk7fSk7CiAgdmFyIHByZVdhaXRzPXdhaXRpbmdUaWxlcyhwcmVUaWxlcyxbXSk7CiAgdmFyIHB1cmU9WUFPLmV2ZXJ5KGZ1bmN0aW9uKGkpe3JldHVybiBwcmVXYWl0cy5pbmRleE9mKGkpPj0wO30pOwogIHZhciBpdGVtcz1jb21tb25CYXNlKGN0eCx7bWVucWluZ0xpbWl0ZWQ6dHJ1ZX0pOwogIGl0ZW1zLnB1c2goW3B1cmU/J+e0lOato+WNgeS4ieS5iCc6J+WNgeS4ieS5iCcsIHB1cmU/MTUwOjEzMF0pOwogIGl0ZW1zLnB1c2goW2N0eC5mbG93ZXJzLmxlbmd0aD8oJ+iKse+8iCcrY3R4LmZsb3dlcnMubGVuZ3RoKyfpmrvvvIknKTon54Sh6IqxJywgZmxvd2VyRmFuKGN0eC5mbG93ZXJzKV0pOwogIC8vIOa3t+WFqOW4tuS5iDogZXh0cmEgc2V0IGNvbnRhaW5zIHRlcm1pbmFsL2hvbm9yCiAgdmFyIHJlc3Q9Yy5zbGljZSgpOyBZQU8uZm9yRWFjaChmdW5jdGlvbihpKXtyZXN0W2ldLS07fSk7CiAgdmFyIGV4dHJhSGFzWWFvPWZhbHNlOwogIGZvcih2YXIgaT0wO2k8MzQ7aSsrKSBpZihyZXN0W2ldPjAmJihpc1Rlcm1pbmFsKGkpfHxpc0hvbm9yKGkpKSkgZXh0cmFIYXNZYW89dHJ1ZTsKICAvLyBkdXBsaWNhdGUgZXllIHRpbGUgaXMgeWFvIGJ5IGNvbnN0cnVjdGlvbjsgcmVxdWlyZSBzZXQgcGFydCBjYXJyaWVzIHlhbzoKICAvLyByZXN0IGhhcyA0IHRpbGVzOiBzZXQrZHVwLiBJZiBhbnkgcmVzdCB0aWxlIGJleW9uZCBkdXAuLi4gYXBwcm94OiBjb3VudCB5YW8gaW4gcmVzdD49MgogIHZhciB5YW9JblJlc3Q9MDsgZm9yKHZhciBqPTA7ajwzNDtqKyspIGlmKGlzVGVybWluYWwoail8fGlzSG9ub3IoaikpIHlhb0luUmVzdCs9cmVzdFtqXTsKICBpZih5YW9JblJlc3Q+PTIpIGl0ZW1zLnB1c2goWyfmt7flhajluLbkuYgnLDQwXSk7CiAgcmV0dXJuIHt0b3RhbDpzdW1JdGVtcyhpdGVtcyksIGl0ZW1zOml0ZW1zfTsKfQpmdW5jdGlvbiBzY29yZVNhcEx1ayh0aWxlcyxjLGN0eCxpbmZvKXsKICB2YXIgaXRlbXM9Y29tbW9uQmFzZShjdHgse21lbnFpbmdMaW1pdGVkOnRydWV9KTsKICBpZihpbmZvLnB1cmUpIGl0ZW1zLnB1c2goWyfntJTmraPljYHlha3kuI3mkK0nLDcwXSk7CiAgZWxzZSBpZihpbmZvLnNhbVNldW5nKSBpdGVtcy5wdXNoKFsn5Y2B5YWt5LiN5pCt5LiJ55u46YCiJyw2NV0pOwogIGVsc2UgaXRlbXMucHVzaChbJ+WNgeWFreS4jeaQrScsNTBdKTsKICBpdGVtcy5wdXNoKFtjdHguZmxvd2Vycy5sZW5ndGg/KCfoirHvvIgnK2N0eC5mbG93ZXJzLmxlbmd0aCsn6Zq777yJJyk6J+eEoeiKsScsIGZsb3dlckZhbihjdHguZmxvd2VycyldKTsKICByZXR1cm4ge3RvdGFsOnN1bUl0ZW1zKGl0ZW1zKSwgaXRlbXM6aXRlbXN9Owp9CgoKZnVuY3Rpb24gYmVzdE5vcm1hbChkZWNvbXBzLCB0aWxlcywgbWVsZHMsIGN0eCwgYWxsQ291bnRzKXsKICB2YXIgcHJlVGlsZXM9dGlsZXMuc2xpY2UoKTsKICB2YXIgd2k9cHJlVGlsZXMuaW5kZXhPZihjdHgud2luVGlsZSk7IGlmKHdpPj0wKXByZVRpbGVzLnNwbGljZSh3aSwxKTsKICB2YXIgd2FpdHMgPSBjdHgud2FpdE92ZXJyaWRlPT09J25vbmUnID8gbnVsbCA6IHdhaXRpbmdUaWxlcyhwcmVUaWxlcywgbWVsZHMpOwogIHZhciBiZXN0PW51bGw7CiAgZGVjb21wcy5mb3JFYWNoKGZ1bmN0aW9uKGQpewogICAgLy8gcGxhY2VtZW50IG9wdGlvbnM6IC0xID0gZXllLCBlbHNlIGluZGV4IGludG8gY29uY2VhbGVkIHNldHMKICAgIHZhciBwbGFjZW1lbnRzPVtdOwogICAgaWYoZC5leWU9PT1jdHgud2luVGlsZSkgcGxhY2VtZW50cy5wdXNoKC0xKTsKICAgIGQuc2V0cy5mb3JFYWNoKGZ1bmN0aW9uKHMsaWR4KXsKICAgICAgaWYocy5raW5kPT09J3RyaXAnJiZzLnRpbGU9PT1jdHgud2luVGlsZSkgcGxhY2VtZW50cy5wdXNoKGlkeCk7CiAgICAgIGlmKHMua2luZD09PSdzZXEnJiZjdHgud2luVGlsZT49cy50aWxlJiZjdHgud2luVGlsZTw9cy50aWxlKzIpIHBsYWNlbWVudHMucHVzaChpZHgpOwogICAgfSk7CiAgICBpZihwbGFjZW1lbnRzLmxlbmd0aD09PTApIHBsYWNlbWVudHMucHVzaCgtMik7CiAgICBwbGFjZW1lbnRzLmZvckVhY2goZnVuY3Rpb24ocGwpewogICAgICB2YXIgcj1zY29yZU5vcm1hbE9uZShkLHBsLHRpbGVzLG1lbGRzLGN0eCxhbGxDb3VudHMsd2FpdHMscHJlVGlsZXMpOwogICAgICBpZighYmVzdHx8ci50b3RhbD5iZXN0LnRvdGFsKSBiZXN0PXI7CiAgICB9KTsKICB9KTsKICByZXR1cm4gYmVzdDsKfQoKZnVuY3Rpb24gc2NvcmVOb3JtYWxPbmUoZCwgcGxhY2VtZW50LCB0aWxlcywgbWVsZHMsIGN0eCwgYWxsQ291bnRzLCB3YWl0cywgcHJlVGlsZXMpewogIHZhciBzZXRzPVtdOwogIG1lbGRzLmZvckVhY2goZnVuY3Rpb24obSl7CiAgICBzZXRzLnB1c2goe2tpbmQ6bS5raW5kLHRpbGU6bS50aWxlLG9wZW46bS5raW5kIT09J2tvbmcnLGtvbmdUeXBlOm0ua29uZ1R5cGV8fG51bGwsCiAgICAgICAgICAgICAgIGRhcms6bS5raW5kPT09J2tvbmcnLCBmcm9tTWVsZDp0cnVlfSk7CiAgfSk7CiAgZC5zZXRzLmZvckVhY2goZnVuY3Rpb24ocyxpZHgpewogICAgdmFyIGlzV2luU2V0ID0gcGxhY2VtZW50PT09aWR4OwogICAgc2V0cy5wdXNoKHtraW5kOnMua2luZCx0aWxlOnMudGlsZSxvcGVuOmZhbHNlLAogICAgICBkYXJrOiBzLmtpbmQ9PT0ndHJpcCcgJiYgIShpc1dpblNldCYmIWN0eC5zZWxmRHJhdyksCiAgICAgIHdpblNldDppc1dpblNldH0pOwogIH0pOwogIHZhciBleWU9ZC5leWU7CiAgdmFyIHNlcXM9c2V0cy5maWx0ZXIoZnVuY3Rpb24ocyl7cmV0dXJuIHMua2luZD09PSdzZXEnO30pOwogIHZhciB0cmlwcz1zZXRzLmZpbHRlcihmdW5jdGlvbihzKXtyZXR1cm4gcy5raW5kIT09J3NlcSc7fSk7IC8vIHRyaXAgb3Iga29uZwogIHZhciBoYXNLb25nPXNldHMuc29tZShmdW5jdGlvbihzKXtyZXR1cm4gcy5raW5kPT09J2tvbmcnO30pOwogIHZhciBkYXJrQ291bnQ9dHJpcHMuZmlsdGVyKGZ1bmN0aW9uKHMpe3JldHVybiBzLmRhcms7fSkubGVuZ3RoOwogIHZhciBhbGxTZXE9c2Vxcy5sZW5ndGg9PT01LCBhbGxUcmlwPXRyaXBzLmxlbmd0aD09PTU7CiAgdmFyIGhhc0hvbm9yVGlsZXM9YWxsQ291bnRzLnNvbWUoZnVuY3Rpb24obixpKXtyZXR1cm4gbj4wJiZpc0hvbm9yKGkpO30pOwogIHZhciBkYWlZaXU9ZGFpWWl1UGF0dGVybihzZXRzLGV5ZSxoYXNIb25vclRpbGVzKTsKICB2YXIgZGFpWD1kYWlYUGF0dGVybihzZXRzLGV5ZSxoYXNIb25vclRpbGVzKTsKICAvLyAyMzPnlarkvos6IOa4heS5iOS5nSvlhajluLY5IOWQjOaZguaIkOeri+aZgiwg5aSn5pa85LqUL+Wwj+S4ieWFhOW8ny/lsI3norDllJTlj6boqIgKICB2YXIgcWluZ1lhb0RhaVggPSAhIShkYWlZaXUmJmRhaVlpdVswXT09PSfmuIXkuYjkuZ0nJiZkYWlYJiZkYWlYWzBdLmluZGV4T2YoJ+WFqOW4ticpPT09MCk7CgogIC8vIHdhaXQgYm9udXM6IOeNqOeNqC/lgYfnjajnnYfmiJDlia/niYzlj6vlub7lpJrpo5ssIOWUlOS/guedh+mjn+WXsOmau+WYheW9oueLgAogIC8vIOS+iyAzMzM06JCs5Y+rMi80LzXkuInpo5ssIOmjnzTokKzkv4LlgYfnjag7IDMzMznokKzlj6rlj6s56JCsLCDpo5856JCs5L+C542o542oCiAgdmFyIHdhaXRJdGVtPW51bGwsIHdhaXRLaW5kPW51bGw7CiAgaWYod2FpdHMhPT1udWxsKXsKICAgIGlmKHBsYWNlbWVudD49MCYmZC5zZXRzW3BsYWNlbWVudF0mJmQuc2V0c1twbGFjZW1lbnRdLmtpbmQ9PT0ndHJpcCcmJmV5ZSE9PWN0eC53aW5UaWxlKXsKICAgICAgd2FpdEtpbmQ9J2R1aVBlbmcnOyB3YWl0SXRlbT1bJ+WwjeeisCcsMl07CiAgICB9IGVsc2UgaWYocGxhY2VtZW50PT09LTEpewogICAgICBpZih3YWl0cy5sZW5ndGg8PTEpe3dhaXRLaW5kPSdkdWtEdWsnO3dhaXRJdGVtPVsn542o542oJywyXTt9CiAgICAgIGVsc2Uge3dhaXRLaW5kPSdnYUR1ayc7d2FpdEl0ZW09WyflgYfnjagnLDFdO30KICAgIH0gZWxzZSBpZihwbGFjZW1lbnQ+PTAmJmQuc2V0c1twbGFjZW1lbnRdJiZkLnNldHNbcGxhY2VtZW50XS5raW5kPT09J3NlcScpewogICAgICB2YXIgcj10aWxlUmFuayhkLnNldHNbcGxhY2VtZW50XS50aWxlKSwgdz10aWxlUmFuayhjdHgud2luVGlsZSk7CiAgICAgIHZhciBmb3JtID0gKHc9PT1yKzEpfHwodz09PXImJnI9PT03KXx8KHc9PT1yKzImJnI9PT0xKTsKICAgICAgaWYoZm9ybSl7CiAgICAgICAgaWYod2FpdHMubGVuZ3RoPD0xKXt3YWl0S2luZD0nZHVrRHVrJzt3YWl0SXRlbT1bJ+eNqOeNqCcsMl07fQogICAgICAgIGVsc2Uge3dhaXRLaW5kPSdnYUR1ayc7d2FpdEl0ZW09WyflgYfnjagnLDFdO30KICAgICAgfQogICAgfQogIH0KCiAgaWYocWluZ1lhb0RhaVgmJndhaXRLaW5kPT09J2R1aVBlbmcnKSB3YWl0SXRlbT1udWxsOwoKICAvLyDlnY7lnY7ns4oKICB2YXIga2FtS2FtID0gYWxsVHJpcCYmZGFya0NvdW50PT09NSYmIWhhc0tvbmcmJmN0eC5tZW5xaW5nJiYKICAgICAgICAgICAgICAgISh3YWl0S2luZD09PSdkdWlQZW5nJyYmIWN0eC5zZWxmRHJhdyk7CiAgdmFyIGl0ZW1zPWNvbW1vbkJhc2UoY3R4LHttZW5xaW5nTGltaXRlZDprYW1LYW19KTsKICBpZihrYW1LYW0pewogICAgLy8gcmVtb3ZlIOmWgOa4hSBpZiBwcmVzZW50IChjb21tb25CYXNlIG1lbnFpbmdMaW1pdGVkIGFscmVhZHkgZXhjbHVkZXMpCiAgICBpdGVtcy5wdXNoKFsn5Z2O5Z2O57OKJywxNjBdKTsKICB9CiAgLy8gZmxvd2VyIC8g54Sh5a2XIC8g54Sh5a2X6IqxIC8g54Sh5a2X6Iqx5aSn5bmzICjmuIXkuYjkuZ3kuIvnhKHlrZfoirHnhafoqIgsIDIzM+eVquS+iykKICAvLyDnhKHlrZcgPSDmiJDlia/niYzlhofku7vkvZXnlarlrZAsIDLnlaosIOacieiKseeFp+ioiDsg5YaH6Iqx5Zew6Zmj54Sh5a2X6IqxOC/nhKHlrZfoirHlpKflubMxNQogIC8vIOW3suWMheeEoeWtlyAo5ZCM54Sh6IqxKSwg5ZSU5YaN5Y+m6KiI54Sh5a2XCiAgdmFyIHd1WmlIdWEgPSBjdHguZmxvd2Vycy5sZW5ndGg9PT0wJiYhaGFzSG9ub3JUaWxlczsKICB2YXIgcGluZ0h1PWFsbFNlcTsKICBpZih3dVppSHVhJiZwaW5nSHUpIGl0ZW1zLnB1c2goWyfnhKHlrZfoirHlpKflubMnLDE1XSk7CiAgZWxzZSBpZih3dVppSHVhKSBpdGVtcy5wdXNoKFsn54Sh5a2X6IqxJyw4XSk7CiAgZWxzZXsKICAgIGl0ZW1zLnB1c2goW2N0eC5mbG93ZXJzLmxlbmd0aD8oJ+iKse+8iCcrY3R4LmZsb3dlcnMubGVuZ3RoKyfpmrvvvIknKTon54Sh6IqxJywgZmxvd2VyRmFuKGN0eC5mbG93ZXJzKV0pOwogICAgaWYoIWhhc0hvbm9yVGlsZXMpIGl0ZW1zLnB1c2goWyfnhKHlrZcnLDJdKTsKICB9CgogIHZhciBzcD1zdWl0UGF0dGVybnMoYWxsQ291bnRzLGN0eCk7CiAgdmFyIHN1cHByZXNzWWlTZT1mYWxzZTsKCiAgLy8gLS0tIOWniuWmuS/lhYTlvJ8gLS0tCiAgdmFyIHNpc0Jybz1zaXN0ZXJCcm90aGVyKHNldHMsZXllKTsKICBzaXNCcm8uaXRlbXMuZm9yRWFjaChmdW5jdGlvbih4KXsKICAgIGlmKHFpbmdZYW9EYWlYJiZ4WzBdPT09J+Wwj+S4ieWFhOW8nycpcmV0dXJuOwogICAgaXRlbXMucHVzaCh4KTsKICB9KTsKICBpZihzaXNCcm8uc3VwcHJlc3NEdWlEdWkpIHZhciBzdXBwcmVzc0R1aUR1aT10cnVlOwogIGlmKHNpc0Jyby5zdXBwcmVzc1lpU2UpIHN1cHByZXNzWWlTZT10cnVlOwoKICAvLyAtLS0g5LiJ5YWDL+S4iemiqC/lm5vllpwgLS0tCiAgdmFyIGRyYWdvblRyaXBzPXRyaXBzLmZpbHRlcihmdW5jdGlvbihzKXtyZXR1cm4gaXNEcmFnb24ocy50aWxlKTt9KS5sZW5ndGg7CiAgdmFyIHdpbmRUcmlwcz10cmlwcy5maWx0ZXIoZnVuY3Rpb24ocyl7cmV0dXJuIGlzV2luZChzLnRpbGUpO30pLmxlbmd0aDsKICB2YXIgc2FtWXVuPW51bGwsc2FtRnVuZz1udWxsLHNlaUhlaT1udWxsOwogIGlmKGRyYWdvblRyaXBzPT09Mykgc2FtWXVuPVsn5aSn5LiJ5YWDJyw4MF07CiAgZWxzZSBpZihkcmFnb25Ucmlwcz09PTImJmlzRHJhZ29uKGV5ZSkpIHNhbVl1bj1bJ+Wwj+S4ieWFgycsNDBdOwogIGlmKHdpbmRUcmlwcz09PTQpIHNlaUhlaT1bJ+Wkp+Wbm+WWnCcsMTYwXTsKICBlbHNlIGlmKHdpbmRUcmlwcz09PTMmJmlzV2luZChleWUpKSBzZWlIZWk9WyflsI/lm5vllpwnLDgwXTsKICBlbHNlIGlmKHdpbmRUcmlwcz09PTMpIHNhbUZ1bmc9WyflpKfkuInpoqgnLDQwXTsKICBlbHNlIGlmKHdpbmRUcmlwcz09PTImJmlzV2luZChleWUpKSBzYW1GdW5nPVsn5bCP5LiJ6aKoJywyMF07CiAgaWYoc2FtWXVuKWl0ZW1zLnB1c2goc2FtWXVuKTsKICBpZihzZWlIZWkpaXRlbXMucHVzaChzZWlIZWkpOwogIGlmKHNhbUZ1bmcpaXRlbXMucHVzaChzYW1GdW5nKTsKCiAgLy8gLS0tIOWtlyAtLS0KICBpZigha2FtS2FtKXsKICAgIHZhciB6aT0wOwogICAgdHJpcHMuZm9yRWFjaChmdW5jdGlvbihzKXsKICAgICAgaWYoIWlzSG9ub3Iocy50aWxlKSlyZXR1cm47CiAgICAgIGlmKHNwLnlpU2UmJnNwLnlpU2VbMF09PT0n5a2X5LiA6ImyJylyZXR1cm47CiAgICAgIGlmKGlzRHJhZ29uKHMudGlsZSkmJnNhbVl1bilyZXR1cm47CiAgICAgIGlmKGlzV2luZChzLnRpbGUpJiYoc2FtRnVuZ3x8c2VpSGVpKSlyZXR1cm47CiAgICAgIHppKz0yOwogICAgfSk7CiAgICBpZih6aSlpdGVtcy5wdXNoKFsn5a2XJyx6aV0pOwogIH0KCiAgLy8gLS0tIOWwh+ecvCAtLS0KICBpZihleWU8MjcmJih0aWxlUmFuayhleWUpPT09Mnx8dGlsZVJhbmsoZXllKT09PTV8fHRpbGVSYW5rKGV5ZSk9PT04KSYmcGxhY2VtZW50IT09LTEpCiAgICBpdGVtcy5wdXNoKFsn5bCH55y8JywyXSk7CgogIGlmKHdhaXRJdGVtKWl0ZW1zLnB1c2god2FpdEl0ZW0pOwoKICAvLyAtLS0g5qeTIC0tLQogIHNldHMuZm9yRWFjaChmdW5jdGlvbihzKXsKICAgIGlmKHMua2luZD09PSdrb25nJykgaXRlbXMucHVzaChbcy5rb25nVHlwZT09PSdkYXJrJz8n5pqX5qeTJzon5qeTJywgcy5rb25nVHlwZT09PSdkYXJrJz8yOjFdKTsKICB9KTsKCiAgLy8gLS0tIOaal+WIuy/lsI3lsI3ns4ov5bmz57OKIC0tLQogIHZhciBzZXFGYW1pbHk9c2VxUGF0dGVybnMoc2VxcyxjdHgpOyAvLyDnm7jpgKIv6Iis6auYL+Wbm+WQjOmghi/kupTlkIzpoIYv5YWo5aeK5aa5L+atpemrmC/pvo0KICBpZigha2FtS2FtKXsKICAgIGlmKGRhcmtDb3VudD49MikgaXRlbXMucHVzaChbWycnLCcgJywn5YWp5pqX5Yi7Jywn5LiJ5pqX5Yi7Jywn5Zub5pqX5Yi7Jywn5LqU5pqX5Yi7J11bZGFya0NvdW50XSwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgWzAsMCw1LDE1LDQwLDEyMF1bZGFya0NvdW50XV0pOwogICAgaWYoYWxsVHJpcCYmIXN1cHByZXNzRHVpRHVpKSBpdGVtcy5wdXNoKFsn5bCN5bCN57OKJyw0MF0pOwogIH0KICBpZihwaW5nSHUmJiF3dVppSHVhJiYhc2VxRmFtaWx5LnN1cHByZXNzUGluZ0h1KSBpdGVtcy5wdXNoKFsn5bmz57OKJyw1XSk7CiAgLy8g5Zub5ZCM6aCGL+S6lOWQjOmghivmt7fluLYv5YWo5bi2WCDnhaflrprnvqnnlormmI4v5pqX5LiJ55u46YCiCiAgLy8gKDM0Nee0ongyKzM0NeetkiszNDXokKwr5p2x5Yi7K+ilv+ilvywg6ZaA5riF6Ieq5pG45p2xKzLoirE9MTMw55Wq56K66KqN5L6LKQogIHNlcUZhbWlseS5pdGVtcy5mb3JFYWNoKGZ1bmN0aW9uKHgpe2l0ZW1zLnB1c2goeCk7fSk7CgogIC8vIC0tLSDogIHlsJEgKOWPr+ioiOWkmuasoTogMTIzeDIrNzg5eDIg5ZCM6ZaAID0g6ICB5bCReDIg5YWxMTDnlaosIDIzM+eVqumbmemjn+S+iykgLS0tCiAgdmFyIGxvdVNpdT1sb3VTaXVDb3VudChzZXRzKTsKICBpZihsb3VTaXU+MCkgaXRlbXMucHVzaChbbG91U2l1PjE/KCfogIHlsJHDlycrbG91U2l1KTon6ICB5bCRJyxsb3VTaXUqNV0pOwoKICAvLyAtLS0g5bi25LmIL+S5iOS5nSAtLS0KICBpZihkYWlZaXUpaXRlbXMucHVzaChkYWlZaXUpOwoKICAvLyAtLS0g5re35bi2WC/lhajluLZYIC0tLQogIGlmKGRhaVgpaXRlbXMucHVzaChkYWlYKTsKCiAgLy8gLS0tIOWbm+atuCAtLS0KICBzaUd3YWkoc2V0cyxleWUsYWxsQ291bnRzLGN0eCkuZm9yRWFjaChmdW5jdGlvbih4KXtpdGVtcy5wdXNoKHgpO30pOwoKICAvLyAtLS0g5LiA6ImyL+S6lOmWgC/nvLrploDnrYkgLS0tCiAgc3AuaXRlbXMuZm9yRWFjaChmdW5jdGlvbih4KXsKICAgIGlmKHN1cHByZXNzWWlTZSYmc3AueWlTZSYmeFswXT09PXNwLnlpU2VbMF0pcmV0dXJuOwogICAgaWYocWluZ1lhb0RhaVgmJih4WzBdPT09J+Wkp+aWvOS6lCd8fHhbMF09PT0n5bCP5pa85LqUJykpcmV0dXJuOwogICAgaXRlbXMucHVzaCh4KTsKICB9KTsKCiAgLy8gLS0tIOWNiuaxguS6ui/lhajmsYLkurogLS0tCiAgdmFyIGFsbE9wZW5NZWxkID0gbWVsZHMubGVuZ3RoPT09NSYmbWVsZHMuZXZlcnkoZnVuY3Rpb24obSl7cmV0dXJuIG0ua2luZCE9PSdrb25nJ3x8bS5rb25nVHlwZSE9PSdkYXJrJzt9KTsKICBpZihhbGxPcGVuTWVsZCkgaXRlbXMucHVzaChjdHguc2VsZkRyYXc/WyfljYrmsYLkuronLDIwXTpbJ+WFqOaxguS6uicsNDBdKTsKCiAgdmFyIHRvdGFsPXN1bUl0ZW1zKGl0ZW1zKTsKCiAgLy8gLS0tIOe0sOmbnuezii/lpKfpm57ns4o6IOWUlOioiOW6lTXnlarlj4rojorlrrbnlaosIOWFtumkmOWGh+eVqiAtLS0KICAvLyDlhofoirHntLDpm57ns4orMzAsIOS4gOmau+iKseWkp+mbnueziis1MCwg5aSa6YGO5LiA6Zq76Iqx5ZSU566X6Zue57OKCiAgdmFyIG90aGVyRmFuPWl0ZW1zLmZpbHRlcihmdW5jdGlvbih4KXsKICAgIHJldHVybiBbJ+W6lScsJ+iOiuWuticsJ+mAo+iOiicsJ+eEoeiKsSddLmluZGV4T2YoeFswXSk8MCYmeFswXS5pbmRleE9mKCfoirHvvIgnKSE9PTA7CiAgfSkucmVkdWNlKGZ1bmN0aW9uKGEseCl7cmV0dXJuIGEreFsxXTt9LDApOwogIGlmKG90aGVyRmFuPT09MCYmY3R4LmZsb3dlcnMubGVuZ3RoPD0xJiYoIWN0eC5kaW5nfHxjdHguZGluZz09PSdub25lJykpewogICAgdmFyIGNoaWNrZW49Y3R4LmZsb3dlcnMubGVuZ3RoPT09MD9bJ+e0sOmbnueziicsMzBdOlsn5aSn6Zue57OKJyw1MF07CiAgICB2YXIgY0l0ZW1zPVtbJ+W6lScsNV1dOwogICAgaWYoY3R4LmRlYWxlckZhbj4wKWNJdGVtcy5wdXNoKFtjdHguZGVhbGVyRmFuPT09MT8n6I6K5a62Jzon6YCj6I6KJyxjdHguZGVhbGVyRmFuXSk7CiAgICBjSXRlbXMucHVzaChjaGlja2VuKTsKICAgIGlmKGN0eC5tdWx0aVdpbiljSXRlbXMucHVzaChbY3R4Lm11bHRpV2luPT09MTU/J+S4gOeCruS4iemfvyc6J+S4gOeCrumbmemfvycsY3R4Lm11bHRpV2luXSk7CiAgICByZXR1cm4ge3RvdGFsOnN1bUl0ZW1zKGNJdGVtcyksaXRlbXM6Y0l0ZW1zfTsKICB9CiAgcmV0dXJuIHt0b3RhbDp0b3RhbCxpdGVtczppdGVtc307Cn0KCmZ1bmN0aW9uIHNpc3RlckJyb3RoZXIoc2V0cyxleWUpewogIHZhciBpdGVtcz1bXSxzdXBwcmVzc0R1aUR1aT1mYWxzZSxzdXBwcmVzc1lpU2U9ZmFsc2U7CiAgdmFyIHRyaXBzPXNldHMuZmlsdGVyKGZ1bmN0aW9uKHMpe3JldHVybiBzLmtpbmQhPT0nc2VxJyYmcy50aWxlPDI3O30pOwogIC8vIOWniuWmuSBwZXIgc3VpdDogRFAgb3ZlciByYW5rcyAxLi45LCBzZWdtZW50cyBvZiBjb25zZWN1dGl2ZSB0cmlwIHJhbmtzLCBleWUgbWF5IGV4dGVuZCBvbmUgc2VnbWVudAogIFsnbScsJ3QnLCdzJ10uZm9yRWFjaChmdW5jdGlvbihzdWl0KXsKICAgIHZhciBoYXM9bmV3IEFycmF5KDEwKS5maWxsKGZhbHNlKTsKICAgIHRyaXBzLmZvckVhY2goZnVuY3Rpb24ocyl7aWYodGlsZVN1aXQocy50aWxlKT09PXN1aXQpaGFzW3RpbGVSYW5rKHMudGlsZSldPXRydWU7fSk7CiAgICB2YXIgZXllSGVyZSA9IGV5ZTwyNyYmdGlsZVN1aXQoZXllKT09PXN1aXQgPyB0aWxlUmFuayhleWUpIDogLTE7CiAgICB2YXIgYmVzdD17ZmFuOjAsaXRlbXM6W119OwogICAgLy8gdHJ5IGFsbCBzZWdtZW50YXRpb25zIHZpYSByZWN1cnNpb24KICAgIGZ1bmN0aW9uIGF3YXJkKGxlbix3aXRoRXllKXsKICAgICAgaWYod2l0aEV5ZSl7CiAgICAgICAgaWYobGVuPT09MylyZXR1cm5bJ+Wwj+S4ieWniuWmuScsMTVdOwogICAgICAgIGlmKGxlbj09PTQpcmV0dXJuWyflsI/lm5vlp4rlprknLDM1XTsKICAgICAgICBpZihsZW49PT01KXJldHVyblsn5bCP5LqU5aeK5aa5Jyw3MF07CiAgICAgICAgaWYobGVuPT09NilyZXR1cm5bJ+WFreWniuWmuScsMjgwXTsKICAgICAgICByZXR1cm4gbnVsbDsKICAgICAgfQogICAgICBpZihsZW49PT0yKXJldHVyblsn5YWp5aeK5aa5Jyw1XTsKICAgICAgaWYobGVuPT09MylyZXR1cm5bJ+Wkp+S4ieWniuWmuScsMjVdOwogICAgICBpZihsZW49PT00KXJldHVyblsn5aSn5Zub5aeK5aa5Jyw1MF07CiAgICAgIGlmKGxlbj09PTUpcmV0dXJuWyflpKfkupTlp4rlprknLDE0MF07CiAgICAgIHJldHVybiBudWxsOwogICAgfQogICAgZnVuY3Rpb24gcmVjKHIsZXllVXNlZCxhY2MpewogICAgICBpZihyPjkpewogICAgICAgIHZhciBmYW49YWNjLnJlZHVjZShmdW5jdGlvbihhLHgpe3JldHVybiBhK3hbMV07fSwwKTsKICAgICAgICBpZihmYW4+YmVzdC5mYW4pYmVzdD17ZmFuOmZhbixpdGVtczphY2Muc2xpY2UoKX07CiAgICAgICAgcmV0dXJuOwogICAgICB9CiAgICAgIHJlYyhyKzEsZXllVXNlZCxhY2MpOwogICAgICAvLyBzZWdtZW50IG9mIHRyaXBzIHN0YXJ0aW5nIHIKICAgICAgdmFyIGxlbj0wOwogICAgICB3aGlsZShyK2xlbjw9OSYmaGFzW3IrbGVuXSl7CiAgICAgICAgbGVuKys7CiAgICAgICAgdmFyIGE9YXdhcmQobGVuLGZhbHNlKTsKICAgICAgICBpZihhKXJlYyhyK2xlbixleWVVc2VkLGFjYy5jb25jYXQoW2FdKSk7CiAgICAgICAgLy8gZXh0ZW5kIHdpdGggZXllIGF0IGVpdGhlciBlbmQKICAgICAgICBpZighZXllVXNlZCYmZXllSGVyZT4wKXsKICAgICAgICAgIGlmKGV5ZUhlcmU9PT1yK2xlbnx8ZXllSGVyZT09PXItMSl7CiAgICAgICAgICAgIHZhciBhMj1hd2FyZChsZW4rMSx0cnVlKTsKICAgICAgICAgICAgaWYoYTIpcmVjKHIrbGVuLHRydWUsYWNjLmNvbmNhdChbYTJdKSk7CiAgICAgICAgICB9CiAgICAgICAgfQogICAgICB9CiAgICB9CiAgICByZWMoMSxmYWxzZSxbXSk7CiAgICBiZXN0Lml0ZW1zLmZvckVhY2goZnVuY3Rpb24oeCl7CiAgICAgIGl0ZW1zLnB1c2goeCk7CiAgICAgIGlmKHhbMF09PT0n5aSn5LqU5aeK5aa5J3x8eFswXT09PSflha3lp4rlprknKXN1cHByZXNzRHVpRHVpPXRydWU7CiAgICAgIGlmKHhbMF09PT0n5YWt5aeK5aa5JylzdXBwcmVzc1lpU2U9dHJ1ZTsKICAgIH0pOwogIH0pOwogIC8vIOWFhOW8nyBwZXIgcmFuawogIGZvcih2YXIgcmFuaz0xO3Jhbms8PTk7cmFuaysrKXsKICAgIHZhciBzdWl0c1dpdGhUcmlwPW5ldyBTZXQoKTsKICAgIHRyaXBzLmZvckVhY2goZnVuY3Rpb24ocyl7aWYodGlsZVJhbmsocy50aWxlKT09PXJhbmspc3VpdHNXaXRoVHJpcC5hZGQodGlsZVN1aXQocy50aWxlKSk7fSk7CiAgICB2YXIgZXllSGVyZT1leWU8MjcmJnRpbGVSYW5rKGV5ZSk9PT1yYW5rOwogICAgaWYoc3VpdHNXaXRoVHJpcC5zaXplPT09MylpdGVtcy5wdXNoKFsn5aSn5LiJ5YWE5byfJywyNV0pOwogICAgZWxzZSBpZihzdWl0c1dpdGhUcmlwLnNpemU9PT0yJiZleWVIZXJlJiYhc3VpdHNXaXRoVHJpcC5oYXModGlsZVN1aXQoZXllKSkpaXRlbXMucHVzaChbJ+Wwj+S4ieWFhOW8nycsMTVdKTsKICAgIGVsc2UgaWYoc3VpdHNXaXRoVHJpcC5zaXplPT09MilpdGVtcy5wdXNoKFsn5YWp5YWE5byfJyw1XSk7CiAgfQogIHJldHVybiB7aXRlbXM6aXRlbXMsc3VwcHJlc3NEdWlEdWk6c3VwcHJlc3NEdWlEdWksc3VwcHJlc3NZaVNlOnN1cHByZXNzWWlTZX07Cn0KCi8vIOaYji/mmpc6IOmjn+WHuuWXsOe1hOmghuWtkC/liLvlrZDoqIjmmI4gKOiHquaRuOioiOaalyksIOatpemrmC/nm7jpgKIv6Iis6auYL+WFqOWniuWmuS/pvo3lkIzkuIDljp/liYc6Ci8vIOe1hOaIkOeJjOWei+WYheS7u+S9leS4gOe1hOS/guWJr+mcsuaIluiAhemjn+WHuuWXsOe1hCwg5oiQ5YCL54mM5Z6L6KiI5piOCmZ1bmN0aW9uIHNlcUlzRGFyayhzLGN0eCl7IHJldHVybiAhcy5vcGVuJiYhKHMud2luU2V0JiYhY3R4LnNlbGZEcmF3KTsgfQpmdW5jdGlvbiBzZXFQYXR0ZXJucyhzZXFzLGN0eCl7CiAgdmFyIGl0ZW1zPVtdLHN1cHByZXNzUGluZ0h1PWZhbHNlOwogIGlmKHNlcXMubGVuZ3RoPT09MClyZXR1cm57aXRlbXM6aXRlbXMsc3VwcHJlc3NQaW5nSHU6ZmFsc2V9OwogIHZhciBieVJhbms9e307CiAgc2Vxcy5mb3JFYWNoKGZ1bmN0aW9uKHMpe3ZhciByPXRpbGVSYW5rKHMudGlsZSk7KGJ5UmFua1tyXT1ieVJhbmtbcl18fFtdKS5wdXNoKHMpO30pOwogIHZhciByYW5rcz1PYmplY3Qua2V5cyhieVJhbmspLm1hcChOdW1iZXIpOwogIHZhciBtYXhTYW1lUmFuaz1NYXRoLm1heC5hcHBseShudWxsLHJhbmtzLm1hcChmdW5jdGlvbihyKXtyZXR1cm4gYnlSYW5rW3JdLmxlbmd0aDt9KSk7CiAgdmFyIHRvbmdTZXVuPW51bGw7CiAgaWYobWF4U2FtZVJhbms9PT01KXRvbmdTZXVuPVsn5LqU5ZCM6aCGJyw1MF07CiAgZWxzZSBpZihtYXhTYW1lUmFuaz09PTQpdG9uZ1NldW49Wyflm5vlkIzpoIYnLDMwXTsKCiAgLy8g6Iis6auYIGdyb3VwcyAoaWRlbnRpY2FsIHN1aXQrcmFuaykKICB2YXIgYnlLZXk9e307CiAgc2Vxcy5mb3JFYWNoKGZ1bmN0aW9uKHMpe3ZhciBrPXMudGlsZTsoYnlLZXlba109YnlLZXlba118fFtdKS5wdXNoKHMpO30pOwogIHZhciBncm91cHM9T2JqZWN0LmtleXMoYnlLZXkpLm1hcChmdW5jdGlvbihrKXtyZXR1cm4gYnlLZXlba107fSkuZmlsdGVyKGZ1bmN0aW9uKGcpe3JldHVybiBnLmxlbmd0aD49Mjt9KTsKICBmdW5jdGlvbiBkYXJrT2YobGlzdCl7cmV0dXJuIGxpc3QuZXZlcnkoZnVuY3Rpb24ocyl7cmV0dXJuIHNlcUlzRGFyayhzLGN0eCk7fSk7fQogIHZhciBidW5JdGVtcz1bXTsKICBpZihncm91cHMubGVuZ3RoPT09MiYmZ3JvdXBzLmV2ZXJ5KGZ1bmN0aW9uKGcpe3JldHVybiBnLmxlbmd0aD09PTI7fSkpewogICAgdmFyIGFsbD1ncm91cHNbMF0uY29uY2F0KGdyb3Vwc1sxXSk7CiAgICBidW5JdGVtcy5wdXNoKFtkYXJrT2YoYWxsKT8n5pqX6ZuZ6Iis6auYJzon5piO6ZuZ6Iis6auYJyxkYXJrT2YoYWxsKT8zMDoxNV0pOwogIH1lbHNlewogICAgZ3JvdXBzLmZvckVhY2goZnVuY3Rpb24oZyl7CiAgICAgIHZhciBkaz1kYXJrT2YoZyk7CiAgICAgIGlmKGcubGVuZ3RoPT09MilidW5JdGVtcy5wdXNoKFtkaz8n5pqX6Iis6auYJzon5piO6Iis6auYJyxkaz8xMDo1XSk7CiAgICAgIGVsc2UgaWYoZy5sZW5ndGg9PT0zKWJ1bkl0ZW1zLnB1c2goW2RrPyfmmpfkuInoiKzpq5gnOifmmI7kuInoiKzpq5gnLGRrPzMwOjE1XSk7CiAgICAgIGVsc2UgaWYoZy5sZW5ndGg9PT00KWJ1bkl0ZW1zLnB1c2goW2RrPyfmmpflm5voiKzpq5gnOifmmI7lm5voiKzpq5gnLGRrPzYwOjQwXSk7CiAgICB9KTsKICB9CiAgLy8g55u46YCiOiBwZXIgcmFuaywgZGlzdGluY3Qgc3VpdHMKICB2YXIgc2V1bmdJdGVtcz1bXSxzZXVuZ1JhbmtzPVtdOwogIHJhbmtzLmZvckVhY2goZnVuY3Rpb24ocil7CiAgICB2YXIgc3VpdHM9bmV3IFNldChieVJhbmtbcl0ubWFwKGZ1bmN0aW9uKHMpe3JldHVybiB0aWxlU3VpdChzLnRpbGUpO30pKTsKICAgIGlmKHN1aXRzLnNpemU+PTIpc2V1bmdSYW5rcy5wdXNoKHtyYW5rOnIsc3VpdHM6c3VpdHMuc2l6ZSxzZXFzOmJ5UmFua1tyXX0pOwogIH0pOwogIHZhciB0d29TdWl0PXNldW5nUmFua3MuZmlsdGVyKGZ1bmN0aW9uKHgpe3JldHVybiB4LnN1aXRzPT09Mjt9KTsKICB2YXIgdGhyZWVTdWl0PXNldW5nUmFua3MuZmlsdGVyKGZ1bmN0aW9uKHgpe3JldHVybiB4LnN1aXRzPT09Mzt9KTsKICB0aHJlZVN1aXQuZm9yRWFjaChmdW5jdGlvbih4KXsKICAgIC8vIG9uZSBzZXEgcGVyIHN1aXQKICAgIHZhciBwaWNrPVtdLHNlZW49e307CiAgICB4LnNlcXMuZm9yRWFjaChmdW5jdGlvbihzKXt2YXIgc3U9dGlsZVN1aXQocy50aWxlKTtpZighc2VlbltzdV0pe3NlZW5bc3VdPTE7cGljay5wdXNoKHMpO319KTsKICAgIHZhciBkaz1kYXJrT2YocGljayk7CiAgICBzZXVuZ0l0ZW1zLnB1c2goW2RrPyfmmpfkuInnm7jpgKInOifmmI7kuInnm7jpgKInLGRrPzIwOjEwXSk7CiAgfSk7CiAgaWYodHdvU3VpdC5sZW5ndGg9PT0yJiZ0aHJlZVN1aXQubGVuZ3RoPT09MCl7CiAgICB2YXIgYWxsMj1bXTsKICAgIHR3b1N1aXQuZm9yRWFjaChmdW5jdGlvbih4KXsKICAgICAgdmFyIHBpY2s9W10sc2Vlbj17fTsKICAgICAgeC5zZXFzLmZvckVhY2goZnVuY3Rpb24ocyl7dmFyIHN1PXRpbGVTdWl0KHMudGlsZSk7aWYoIXNlZW5bc3VdKXtzZWVuW3N1XT0xO3BpY2sucHVzaChzKTt9fSk7CiAgICAgIGFsbDI9YWxsMi5jb25jYXQocGljayk7CiAgICB9KTsKICAgIHZhciBkazI9ZGFya09mKGFsbDIpOwogICAgc2V1bmdJdGVtcy5wdXNoKFtkazI/J+aal+mbmeebuOmAoic6J+aYjumbmeebuOmAoicsZGsyPzIwOjEwXSk7CiAgfWVsc2V7CiAgICB0d29TdWl0LmZvckVhY2goZnVuY3Rpb24oeCl7CiAgICAgIHZhciBwaWNrPVtdLHNlZW49e307CiAgICAgIHguc2Vxcy5mb3JFYWNoKGZ1bmN0aW9uKHMpe3ZhciBzdT10aWxlU3VpdChzLnRpbGUpO2lmKCFzZWVuW3N1XSl7c2VlbltzdV09MTtwaWNrLnB1c2gocyk7fX0pOwogICAgICB2YXIgZGs9ZGFya09mKHBpY2spOwogICAgICBzZXVuZ0l0ZW1zLnB1c2goW2RrPyfmmpfnm7jpgKInOifmmI7nm7jpgKInLGRrPzY6M10pOwogICAgfSk7CiAgfQoKICAvLyDlhajlp4rlprk6IDUgc2VxcywgZXZlcnkgc2VxIGluIGEg55u46YCiL+iIrOmrmCByZWxhdGlvbiwgbm8g5ZCM6aCGCiAgdmFyIGlzQ2h1ZW5KaU11aT1mYWxzZTsKICBpZihzZXFzLmxlbmd0aD09PTUmJiF0b25nU2V1bil7CiAgICB2YXIgY292ZXJlZD1zZXFzLmV2ZXJ5KGZ1bmN0aW9uKHMpewogICAgICB2YXIgc2FtZUtleT1ieUtleVtzLnRpbGVdLmxlbmd0aD49MjsKICAgICAgdmFyIHN1aXRzPW5ldyBTZXQoYnlSYW5rW3RpbGVSYW5rKHMudGlsZSldLm1hcChmdW5jdGlvbih4KXtyZXR1cm4gdGlsZVN1aXQoeC50aWxlKTt9KSk7CiAgICAgIHJldHVybiBzYW1lS2V5fHxzdWl0cy5zaXplPj0yOwogICAgfSk7CiAgICB2YXIgaGFzVHJpcGxlPWdyb3Vwcy5zb21lKGZ1bmN0aW9uKGcpe3JldHVybiBnLmxlbmd0aD49Mzt9KXx8dGhyZWVTdWl0Lmxlbmd0aD4wOwogICAgaWYoY292ZXJlZCYmKGhhc1RyaXBsZXx8Z3JvdXBzLmxlbmd0aCtzZXVuZ1JhbmtzLmxlbmd0aD49MikpaXNDaHVlbkppTXVpPXRydWU7CiAgfQogIC8vIOWbm+iIrOmrmCAo5Zub57WE5ZCM6Iqx6Imy55u45ZCM6aCG5a2QKSDopobok4vlm5vlkIzpoIY6IOWHuuWbm+iIrOmrmCwg5ZSU5Ye65Zub5ZCM6aCGCiAgdmFyIGhhc1NlaUJ1bj1ncm91cHMuc29tZShmdW5jdGlvbihnKXtyZXR1cm4gZy5sZW5ndGg9PT00O30pOwogIGlmKHRvbmdTZXVuJiZ0b25nU2V1blswXT09PSflm5vlkIzpoIYnJiZoYXNTZWlCdW4pdG9uZ1NldW49bnVsbDsKICBpZih0b25nU2V1bil7CiAgICBpdGVtcy5wdXNoKHRvbmdTZXVuKTsKICAgIC8vIOWbm+WQjOmghi/kupTlkIzpoIbnhaflrprnvqnnloroqIg6IOS4ieebuOmAouOAgembmeiIrOmrmOOAgeS4ieiIrOmrmCAo5LqU5ZCM6aCG5Y+m5Y+v6KiI5bmz57OKLCDoposgc2NvcmVOb3JtYWxPbmUpCiAgICAvLyDllJTlj6boqIjmma7pgJrnm7jpgKIv6Iis6auYOiDkvovlm5vlkIzpoIYgNTY36JCseDIrNTY357SiKzU2N+etkiDlj6rnlorkuInnm7jpgKIKICAgIHZhciB0b25nUmFuaz1yYW5rcy5maWx0ZXIoZnVuY3Rpb24ocil7cmV0dXJuIGJ5UmFua1tyXS5sZW5ndGg+PTQ7fSlbMF07CiAgICB2YXIgdG9uZ1NlcXM9YnlSYW5rW3RvbmdSYW5rXTsKICAgIHZhciB0b25nU3VpdHM9bmV3IFNldCh0b25nU2Vxcy5tYXAoZnVuY3Rpb24ocyl7cmV0dXJuIHRpbGVTdWl0KHMudGlsZSk7fSkpOwogICAgaWYodG9uZ1N1aXRzLnNpemU9PT0zKXsKICAgICAgdmFyIHBpY2szPVtdLHNlZW4zPXt9OwogICAgICB0b25nU2Vxcy5mb3JFYWNoKGZ1bmN0aW9uKHMpe3ZhciBzdT10aWxlU3VpdChzLnRpbGUpO2lmKCFzZWVuM1tzdV0pe3NlZW4zW3N1XT0xO3BpY2szLnB1c2gocyk7fX0pOwogICAgICB2YXIgZGszPWRhcmtPZihwaWNrMyk7CiAgICAgIGl0ZW1zLnB1c2goW2RrMz8n5pqX5LiJ55u46YCiJzon5piO5LiJ55u46YCiJyxkazM/MjA6MTBdKTsKICAgIH0KICAgIHZhciB0b25nR3JvdXBzPWdyb3Vwcy5maWx0ZXIoZnVuY3Rpb24oZyl7cmV0dXJuIHRpbGVSYW5rKGdbMF0udGlsZSk9PT10b25nUmFuazt9KTsKICAgIGlmKHRvbmdHcm91cHMuc29tZShmdW5jdGlvbihnKXtyZXR1cm4gZy5sZW5ndGg9PT0zO30pKXsKICAgICAgdmFyIGczPXRvbmdHcm91cHMuZmlsdGVyKGZ1bmN0aW9uKGcpe3JldHVybiBnLmxlbmd0aD09PTM7fSlbMF07CiAgICAgIHZhciBka0I9ZGFya09mKGczKTsKICAgICAgaXRlbXMucHVzaChbZGtCPyfmmpfkuInoiKzpq5gnOifmmI7kuInoiKzpq5gnLGRrQj8zMDoxNV0pOwogICAgfWVsc2UgaWYodG9uZ0dyb3Vwcy5maWx0ZXIoZnVuY3Rpb24oZyl7cmV0dXJuIGcubGVuZ3RoPT09Mjt9KS5sZW5ndGg9PT0yKXsKICAgICAgdmFyIHBhaXJHcm91cHM9dG9uZ0dyb3Vwcy5maWx0ZXIoZnVuY3Rpb24oZyl7cmV0dXJuIGcubGVuZ3RoPT09Mjt9KTsKICAgICAgdmFyIGRrRD1kYXJrT2YocGFpckdyb3Vwc1swXS5jb25jYXQocGFpckdyb3Vwc1sxXSkpOwogICAgICBpdGVtcy5wdXNoKFtka0Q/J+aal+mbmeiIrOmrmCc6J+aYjumbmeiIrOmrmCcsZGtEPzMwOjE1XSk7CiAgICB9CiAgfWVsc2UgaWYoaXNDaHVlbkppTXVpKXsKICAgIHZhciBka0FsbD1kYXJrT2Yoc2Vxcyk7CiAgICBpdGVtcy5wdXNoKFtka0FsbD8n5pqX5YWo5aeK5aa5Jzon5piO5YWo5aeK5aa5Jyxka0FsbD8xMDA6NjBdKTsKICAgIHN1cHByZXNzUGluZ0h1PXRydWU7CiAgfWVsc2V7CiAgICBidW5JdGVtcy5mb3JFYWNoKGZ1bmN0aW9uKHgpe2l0ZW1zLnB1c2goeCk7fSk7CiAgICBzZXVuZ0l0ZW1zLmZvckVhY2goZnVuY3Rpb24oeCl7aXRlbXMucHVzaCh4KTt9KTsKICB9CgogIC8vIOatpemrmCAoYmVzdCBzaW5nbGUpCiAgdmFyIGJvdT1ib3VHb3Uoc2VxcyxjdHgpOwogIGlmKGJvdSl7aXRlbXMucHVzaChib3UuaXRlbSk7aWYoYm91LnN1cHByZXNzUGluZ0h1KXN1cHByZXNzUGluZ0h1PXRydWU7fQogIC8vIOm+jQogIHZhciBsdW5nPWx1bmdQYXR0ZXJuKHNlcXMsY3R4KTsKICBpZihsdW5nKWl0ZW1zLnB1c2gobHVuZyk7CiAgcmV0dXJuIHtpdGVtczppdGVtcyxzdXBwcmVzc1BpbmdIdTpzdXBwcmVzc1BpbmdIdX07Cn0KCmZ1bmN0aW9uIGJvdUdvdShzZXFzLGN0eCl7CiAgdmFyIGJlc3Q9bnVsbDsKICBmdW5jdGlvbiBjb25zaWRlcihpdGVtLHN1cHByZXNzKXsKICAgIGlmKCFiZXN0fHxpdGVtWzFdPmJlc3QuaXRlbVsxXSliZXN0PXtpdGVtOml0ZW0sc3VwcHJlc3NQaW5nSHU6ISFzdXBwcmVzc307CiAgfQogIGZ1bmN0aW9uIGRhcmtPZihsaXN0KXtyZXR1cm4gbGlzdC5ldmVyeShmdW5jdGlvbihzKXtyZXR1cm4gc2VxSXNEYXJrKHMsY3R4KTt9KTt9CiAgLy8g5LiA6Imy5q2l6auYCiAgWydtJywndCcsJ3MnXS5mb3JFYWNoKGZ1bmN0aW9uKHN1aXQpewogICAgdmFyIHNzPXNlcXMuZmlsdGVyKGZ1bmN0aW9uKHMpe3JldHVybiB0aWxlU3VpdChzLnRpbGUpPT09c3VpdDt9KTsKICAgIGZvcih2YXIgbGVuPTM7bGVuPD01O2xlbisrKXsKICAgICAgZm9yKHZhciBzdGFydD0xO3N0YXJ0K2xlbi0xPD03O3N0YXJ0KyspewogICAgICAgIHZhciBwaWNrPVtdOwogICAgICAgIGZvcih2YXIgaz0wO2s8bGVuO2srKyl7CiAgICAgICAgICB2YXIgZj1zcy5maW5kKGZ1bmN0aW9uKHMpe3JldHVybiB0aWxlUmFuayhzLnRpbGUpPT09c3RhcnQrayYmcGljay5pbmRleE9mKHMpPDA7fSk7CiAgICAgICAgICBpZighZil7cGljaz1udWxsO2JyZWFrO30KICAgICAgICAgIHBpY2sucHVzaChmKTsKICAgICAgICB9CiAgICAgICAgaWYocGljayl7CiAgICAgICAgICB2YXIgZGs9ZGFya09mKHBpY2spOwogICAgICAgICAgdmFyIHRhYmxlPXszOlsxNSwzMF0sNDpbNDAsODBdLDU6WzgwLDE2MF19OwogICAgICAgICAgY29uc2lkZXIoWyhkaz8n5pqXJzon5piOJykrJ+S4gOiJsicrWycnLCcnLCcnLCfkuIknLCflm5snLCfkupQnXVtsZW5dKyfmraXpq5gnLHRhYmxlW2xlbl1bZGs/MTowXV0sbGVuPT09NSk7CiAgICAgICAgfQogICAgICB9CiAgICB9CiAgfSk7CiAgLy8g5LiJ6Imy5q2l6auYCiAgZm9yKHZhciBsZW4yPTM7bGVuMjw9NTtsZW4yKyspewogICAgZm9yKHZhciBzdGFydDI9MTtzdGFydDIrbGVuMi0xPD03O3N0YXJ0MisrKXsKICAgICAgLy8gY2hvb3NlIG9uZSBzZXEgcGVyIHJhbmssIHN1aXRzIGN5Y2xlIHdpdGggcGVyaW9kMywgYWxsIGRpc3RpbmN0IGluIGZpcnN0MwogICAgICB2YXIgcGVyUmFuaz1bXTsKICAgICAgdmFyIG9rPXRydWU7CiAgICAgIGZvcih2YXIgazI9MDtrMjxsZW4yO2syKyspewogICAgICAgIHZhciBjYW5kPXNlcXMuZmlsdGVyKGZ1bmN0aW9uKHMpe3JldHVybiB0aWxlUmFuayhzLnRpbGUpPT09c3RhcnQyK2syO30pOwogICAgICAgIGlmKCFjYW5kLmxlbmd0aCl7b2s9ZmFsc2U7YnJlYWs7fQogICAgICAgIHBlclJhbmsucHVzaChjYW5kKTsKICAgICAgfQogICAgICBpZighb2spY29udGludWU7CiAgICAgIC8vIHRyeSBzdWl0IGFzc2lnbm1lbnRzCiAgICAgIHZhciBhc3NpZ25zPVtbXV07CiAgICAgIHBlclJhbmsuZm9yRWFjaChmdW5jdGlvbihjYW5kKXsKICAgICAgICB2YXIgbmV4dD1bXTsKICAgICAgICBhc3NpZ25zLmZvckVhY2goZnVuY3Rpb24oYSl7CiAgICAgICAgICBjYW5kLmZvckVhY2goZnVuY3Rpb24ocyl7IGlmKGEuaW5kZXhPZihzKTwwKW5leHQucHVzaChhLmNvbmNhdChbc10pKTsgfSk7CiAgICAgICAgfSk7CiAgICAgICAgYXNzaWducz1uZXh0LnNsaWNlKDAsMjAwKTsKICAgICAgfSk7CiAgICAgIGFzc2lnbnMuZm9yRWFjaChmdW5jdGlvbihwaWNrKXsKICAgICAgICB2YXIgc3VpdHM9cGljay5tYXAoZnVuY3Rpb24ocyl7cmV0dXJuIHRpbGVTdWl0KHMudGlsZSk7fSk7CiAgICAgICAgaWYobmV3IFNldChzdWl0cy5zbGljZSgwLDMpKS5zaXplIT09MylyZXR1cm47CiAgICAgICAgZm9yKHZhciBpPTM7aTxzdWl0cy5sZW5ndGg7aSsrKWlmKHN1aXRzW2ldIT09c3VpdHNbaS0zXSlyZXR1cm47CiAgICAgICAgdmFyIGRrPWRhcmtPZihwaWNrKTsKICAgICAgICB2YXIgdGFibGU9ezM6WzgsMTZdLDQ6WzIwLDQwXSw1Ols2MCwxMjBdfTsKICAgICAgICBjb25zaWRlcihbKGRrPyfmmpcnOifmmI4nKSsn5LiJ6ImyJytbJycsJycsJycsJ+S4iScsJ+WbmycsJ+S6lCddW2xlbjJdKyfmraXpq5gnLHRhYmxlW2xlbjJdW2RrPzE6MF1dLGxlbjI9PT01KTsKICAgICAgfSk7CiAgICB9CiAgfQogIHJldHVybiBiZXN0Owp9CmZ1bmN0aW9uIGx1bmdQYXR0ZXJuKHNlcXMsY3R4KXsKICBmdW5jdGlvbiBkYXJrT2YobGlzdCl7cmV0dXJuIGxpc3QuZXZlcnkoZnVuY3Rpb24ocyl7cmV0dXJuIHNlcUlzRGFyayhzLGN0eCk7fSk7fQogIHZhciBiZXN0PW51bGw7CiAgWydtJywndCcsJ3MnXS5mb3JFYWNoKGZ1bmN0aW9uKHN1aXQpewogICAgdmFyIHBpY2s9WzEsNCw3XS5tYXAoZnVuY3Rpb24ocil7CiAgICAgIHJldHVybiBzZXFzLmZpbmQoZnVuY3Rpb24ocyl7cmV0dXJuIHRpbGVTdWl0KHMudGlsZSk9PT1zdWl0JiZ0aWxlUmFuayhzLnRpbGUpPT09cjt9KTsKICAgIH0pOwogICAgaWYocGljay5ldmVyeShCb29sZWFuKSl7CiAgICAgIHZhciBkaz1kYXJrT2YocGljayk7CiAgICAgIHZhciBpdGVtPVtkaz8n5pqX5riF6b6NJzon5piO5riF6b6NJyxkaz8yNToxNV07CiAgICAgIGlmKCFiZXN0fHxpdGVtWzFdPmJlc3RbMV0pYmVzdD1pdGVtOwogICAgfQogIH0pOwogIGlmKGJlc3QpcmV0dXJuIGJlc3Q7CiAgdmFyIHBpY2syPVsxLDQsN10ubWFwKGZ1bmN0aW9uKHIpewogICAgcmV0dXJuIHNlcXMuZmlsdGVyKGZ1bmN0aW9uKHMpe3JldHVybiB0aWxlUmFuayhzLnRpbGUpPT09cjt9KTsKICB9KTsKICBpZihwaWNrMi5ldmVyeShmdW5jdGlvbih4KXtyZXR1cm4geC5sZW5ndGg+MDt9KSl7CiAgICAvLyBuZWVkID49MiBzdWl0cyBhY3Jvc3MKICAgIHZhciBjb21ib3M9W1tdXTsKICAgIHBpY2syLmZvckVhY2goZnVuY3Rpb24oY2FuZCl7CiAgICAgIHZhciBuZXh0PVtdOwogICAgICBjb21ib3MuZm9yRWFjaChmdW5jdGlvbihhKXtjYW5kLmZvckVhY2goZnVuY3Rpb24ocyl7aWYoYS5pbmRleE9mKHMpPDApbmV4dC5wdXNoKGEuY29uY2F0KFtzXSkpO30pO30pOwogICAgICBjb21ib3M9bmV4dDsKICAgIH0pOwogICAgY29tYm9zLmZvckVhY2goZnVuY3Rpb24ocGljayl7CiAgICAgIHZhciBzdWl0cz1uZXcgU2V0KHBpY2subWFwKGZ1bmN0aW9uKHMpe3JldHVybiB0aWxlU3VpdChzLnRpbGUpO30pKTsKICAgICAgaWYoc3VpdHMuc2l6ZTwyKXJldHVybjsKICAgICAgdmFyIGRrPWRhcmtPZihwaWNrKTsKICAgICAgdmFyIGl0ZW09W2RrPyfmmpfpm5zpvo0nOifmmI7pm5zpvo0nLGRrPzEwOjVdOwogICAgICBpZighYmVzdHx8aXRlbVsxXT5iZXN0WzFdKWJlc3Q9aXRlbTsKICAgIH0pOwogIH0KICByZXR1cm4gYmVzdDsKfQpmdW5jdGlvbiBsb3VTaXVDb3VudChzZXRzKXsKICAvLyDmr4/ploDkuIDntYQxMjPphY3kuIDntYQ3ODkgKOaIljExMemFjTk5OSkg6KiI5LiA5qyh6ICB5bCRNeeVqiwg5Y+v6YeN6KSH6KiICiAgdmFyIGNvdW50PTAsIHN1aXRzPVsnbScsJ3QnLCdzJ107CiAgZm9yKHZhciBpPTA7aTwzO2krKyl7CiAgICB2YXIgc3VpdD1zdWl0c1tpXTsKICAgIGZ1bmN0aW9uIG4oa2luZCxyYW5rKXtyZXR1cm4gc2V0cy5maWx0ZXIoZnVuY3Rpb24ocyl7CiAgICAgIHJldHVybiAoa2luZD09PSdzZXEnP3Mua2luZD09PSdzZXEnOnMua2luZCE9PSdzZXEnKSYmCiAgICAgICAgICAgICB0aWxlU3VpdChzLnRpbGUpPT09c3VpdCYmdGlsZVJhbmsocy50aWxlKT09PXJhbms7CiAgICB9KS5sZW5ndGg7fQogICAgY291bnQrPU1hdGgubWluKG4oJ3NlcScsMSksbignc2VxJyw3KSkrTWF0aC5taW4obigndHJpcCcsMSksbigndHJpcCcsOSkpOwogIH0KICByZXR1cm4gY291bnQ7Cn0KZnVuY3Rpb24gc2V0VGlsZXMocyl7CiAgaWYocy5raW5kPT09J3NlcScpcmV0dXJuW3MudGlsZSxzLnRpbGUrMSxzLnRpbGUrMl07CiAgaWYocy5raW5kPT09J3RyaXAnKXJldHVybltzLnRpbGUscy50aWxlLHMudGlsZV07CiAgcmV0dXJuW3MudGlsZSxzLnRpbGUscy50aWxlLHMudGlsZV07Cn0KZnVuY3Rpb24gZGFpWWl1UGF0dGVybihzZXRzLGV5ZSxoYXNIb25vclRpbGVzKXsKICB2YXIgZXZlcnlZYW89c2V0cy5ldmVyeShmdW5jdGlvbihzKXsKICAgIHJldHVybiBzZXRUaWxlcyhzKS5zb21lKGZ1bmN0aW9uKHQpe3JldHVybiBpc1Rlcm1pbmFsKHQpfHxpc0hvbm9yKHQpO30pOwogIH0pJiYoaXNUZXJtaW5hbChleWUpfHxpc0hvbm9yKGV5ZSkpOwogIHZhciBhbGxUcmlwWWFvPXNldHMuZXZlcnkoZnVuY3Rpb24ocyl7CiAgICByZXR1cm4gcy5raW5kIT09J3NlcScmJihpc1Rlcm1pbmFsKHMudGlsZSl8fGlzSG9ub3Iocy50aWxlKSk7CiAgfSkmJihpc1Rlcm1pbmFsKGV5ZSl8fGlzSG9ub3IoZXllKSk7CiAgLy8g5riF5LmI5Lmd5YyF5pyJ6aCG5a2QICgyMzPnlarkvospOiDnhKHnlarlrZAsIOavj+e1hOWQjOecvOmDveW4tuWQjOS4gOWAi+S5iOS5neaVuOWtlwogIC8vICjlhajluLYxL+WFqOW4tjkpLCDkvosgNzg5eDMrOTk5eDIrOTnnnLw7IOWFqOW4tuS5iOWUlOWPpuioiAogIHZhciBjb21tb25UZXJtaW5hbD1bMSw5XS5zb21lKGZ1bmN0aW9uKGQpewogICAgcmV0dXJuIGV5ZTwyNyYmdGlsZVJhbmsoZXllKT09PWQmJnNldHMuZXZlcnkoZnVuY3Rpb24ocyl7CiAgICAgIHJldHVybiBzZXRUaWxlcyhzKS5zb21lKGZ1bmN0aW9uKHQpe3JldHVybiB0PDI3JiZ0aWxlUmFuayh0KT09PWQ7fSk7CiAgICB9KTsKICB9KTsKICBpZighaGFzSG9ub3JUaWxlcyYmKGFsbFRyaXBZYW98fGNvbW1vblRlcm1pbmFsKSlyZXR1cm5bJ+a4heS5iOS5nScsMTIwXTsKICBpZihhbGxUcmlwWWFvJiZoYXNIb25vclRpbGVzKXJldHVyblsn5re35LmI5LmdJyw0MF07CiAgaWYoZXZlcnlZYW8mJiFoYXNIb25vclRpbGVzKXJldHVyblsn5YWo5bi25LmIJyw4MF07CiAgaWYoZXZlcnlZYW8mJmhhc0hvbm9yVGlsZXMpcmV0dXJuWyfmt7flhajluLbkuYgnLDQwXTsKICByZXR1cm4gbnVsbDsKfQpmdW5jdGlvbiBkYWlYUGF0dGVybihzZXRzLGV5ZSxoYXNIb25vclRpbGVzKXsKICB2YXIgc3VpdGVkU2V0cz1zZXRzLmZpbHRlcihmdW5jdGlvbihzKXtyZXR1cm4gcy50aWxlPDI3O30pOwogIGlmKHN1aXRlZFNldHMubGVuZ3RoPT09MClyZXR1cm4gbnVsbDsKICB2YXIgZGlnaXRzPVtdOwogIGZvcih2YXIgZD0xO2Q8PTk7ZCsrKXsKICAgIHZhciBvaz1zdWl0ZWRTZXRzLmV2ZXJ5KGZ1bmN0aW9uKHMpewogICAgICByZXR1cm4gc2V0VGlsZXMocykuc29tZShmdW5jdGlvbih0KXtyZXR1cm4gdGlsZVJhbmsodCk9PT1kO30pOwogICAgfSk7CiAgICBpZihvayYmZXllPDI3JiZ0aWxlUmFuayhleWUpIT09ZClvaz1mYWxzZTsKICAgIGlmKG9rKWRpZ2l0cy5wdXNoKGQpOwogIH0KICBpZihkaWdpdHMubGVuZ3RoPT09MClyZXR1cm4gbnVsbDsKICBpZihoYXNIb25vclRpbGVzKXJldHVyblsn5re35bi2JytkaWdpdHMuam9pbignJyksTWF0aC5taW4oZGlnaXRzLmxlbmd0aCwzKSoyMF07CiAgcmV0dXJuWyflhajluLYnK2RpZ2l0cy5qb2luKCcnKSw4MF07Cn0KZnVuY3Rpb24gc2lHd2FpKHNldHMsZXllLGFsbENvdW50cyxjdHgpewogIHZhciBpdGVtcz1bXTsKICBmb3IodmFyIHQ9MDt0PDM0O3QrKyl7CiAgICBpZihhbGxDb3VudHNbdF0hPT00KWNvbnRpbnVlOwogICAgaWYoc2V0cy5zb21lKGZ1bmN0aW9uKHMpe3JldHVybiBzLmtpbmQ9PT0na29uZycmJnMudGlsZT09PXQ7fSkpY29udGludWU7CiAgICB2YXIgaW5TZXE9MCxpblRyaXA9MCxpbkV5ZT1leWU9PT10PzI6MCxpbnZvbHZlZD1bXTsKICAgIHNldHMuZm9yRWFjaChmdW5jdGlvbihzKXsKICAgICAgdmFyIG49c2V0VGlsZXMocykuZmlsdGVyKGZ1bmN0aW9uKHgpe3JldHVybiB4PT09dDt9KS5sZW5ndGg7CiAgICAgIGlmKG4+MClpbnZvbHZlZC5wdXNoKHMpOwogICAgICBpZihzLmtpbmQ9PT0nc2VxJylpblNlcSs9bjsgZWxzZSBpblRyaXArPW47CiAgICB9KTsKICAgIHZhciBkaz1pbnZvbHZlZC5ldmVyeShmdW5jdGlvbihzKXsKICAgICAgcmV0dXJuICFzLm9wZW4mJiEocy53aW5TZXQmJiFjdHguc2VsZkRyYXcpOwogICAgfSkmJiEoaW5FeWUmJmN0eC53aW5UaWxlPT09dCYmIWN0eC5zZWxmRHJhdyk7CiAgICBpZihpblNlcT09PTEmJmluVHJpcD09PTMpaXRlbXMucHVzaChbZGs/J+aal+Wbm+atuOS4gCc6J+aYjuWbm+atuOS4gCcsZGs/MTA6NV0pOwogICAgZWxzZSBpZihpblNlcT09PTImJmluRXllPT09MilpdGVtcy5wdXNoKFtkaz8n5pqX5Zub5q245LqMJzon5piO5Zub5q245LqMJyxkaz8yMDoxMF0pOwogICAgZWxzZSBpZihpblNlcT09PTQpaXRlbXMucHVzaChbZGs/J+aal+Wbm+atuOWbmyc6J+aYjuWbm+atuOWbmycsZGs/NDA6MjBdKTsKICB9CiAgcmV0dXJuIGl0ZW1zOwp9CgovLyA9PT09PSDniYznorzop6PmnpAgKOaJi+WLlS/oh6rli5XmuKzoqabnlKgpID09PT09Ci8vIOeJjOeivDogNDU2bT3lm5vkupTlha3okKwsIDEyM3Q95LiA5LqM5LiJ562SLCA3ODlzPeS4g+WFq+S5nee0oiwKLy8gZWFzdC9zb3V0aC93ZXN0L25vcnRoL3JlZC9ncmVlbi93aGl0ZSDmiJYg5p2x5Y2X6KW/5YyX5Lit55m855m9LCBmMS1mNC9oMS1oND3oirEKdmFyIEhPTk9SX1dPUkRTPXtlYXN0OjI3LHNvdXRoOjI4LHdlc3Q6Mjksbm9ydGg6MzAscmVkOjMxLGdyZWVuOjMyLHdoaXRlOjMzLAogICfmnbEnOjI3LCfljZcnOjI4LCfopb8nOjI5LCfljJcnOjMwLCfkuK0nOjMxLCfnmbwnOjMyLCfnmb0nOjMzfTsKZnVuY3Rpb24gcGFyc2VUaWxlcyhzdHIpewogIHZhciB0aWxlcz1bXSxmbG93ZXJzPVtdOwogIFN0cmluZyhzdHIpLnNwbGl0KC9bXHMs77yM44CBXSsvKS5maWx0ZXIoQm9vbGVhbikuZm9yRWFjaChmdW5jdGlvbih0b2spewogICAgaWYoL15bZmhdWzEtNF0kLy50ZXN0KHRvaykpe2Zsb3dlcnMucHVzaCh0b2spO3JldHVybjt9CiAgICBpZihPYmplY3QucHJvdG90eXBlLmhhc093blByb3BlcnR5LmNhbGwoSE9OT1JfV09SRFMsdG9rKSl7dGlsZXMucHVzaChIT05PUl9XT1JEU1t0b2tdKTtyZXR1cm47fQogICAgdmFyIG09dG9rLm1hdGNoKC9eKFsxLTldKykoW210c10pJC8pOwogICAgaWYobSl7Zm9yKHZhciBpPTA7aTxtWzFdLmxlbmd0aDtpKyspdGlsZXMucHVzaChUKG1bMl0sK21bMV1baV0pKTtyZXR1cm47fQogICAgaWYoL15b5p2x5Y2X6KW/5YyX5Lit55m855m9XSskLy50ZXN0KHRvaykpewogICAgICBmb3IodmFyIGo9MDtqPHRvay5sZW5ndGg7aisrKXRpbGVzLnB1c2goSE9OT1JfV09SRFNbdG9rW2pdXSk7CiAgICAgIHJldHVybjsKICAgIH0KICAgIHRocm93IG5ldyBFcnJvcigncGFyc2VUaWxlczog552H5ZSU5piO44CMJyt0b2srJ+OAjScpOwogIH0pOwogIHJldHVybiB7dGlsZXM6dGlsZXMsZmxvd2VyczpmbG93ZXJzfTsKfQpmdW5jdGlvbiB0aWxlQ29kZShpZCl7CiAgcmV0dXJuIGlkPj0yNz9bJ2Vhc3QnLCdzb3V0aCcsJ3dlc3QnLCdub3J0aCcsJ3JlZCcsJ2dyZWVuJywnd2hpdGUnXVtpZC0yN10KICAgICAgICAgICAgICAgOih0aWxlUmFuayhpZCkrdGlsZVN1aXQoaWQpKTsKfQpmdW5jdGlvbiBmb3JtYXRUaWxlcyh0aWxlcyl7IHJldHVybiB0aWxlcy5tYXAodGlsZUNvZGUpLmpvaW4oJyAnKTsgfQovLyDlia/pnLLlr6vms5U6ICcyMzRtJ+mghuWtkCAvICc0NDRtJ+WIu+WtkCAvICc0NDQ0bSfmmI7mp5MgLyAnNDQ0NG06ZGFyayfmmpfmp5MgLyAnNDQ0NG06YWRkJ+ijnOankwpmdW5jdGlvbiBwYXJzZU1lbGQoc3BlYyl7CiAgdmFyIHBhcnRzPVN0cmluZyhzcGVjKS5zcGxpdCgnOicpOwogIHZhciB0cz1wYXJzZVRpbGVzKHBhcnRzWzBdKS50aWxlcy5zbGljZSgpLnNvcnQoZnVuY3Rpb24oYSxiKXtyZXR1cm4gYS1iO30pOwogIGlmKHRzLmxlbmd0aD09PTQmJnRzLmV2ZXJ5KGZ1bmN0aW9uKHQpe3JldHVybiB0PT09dHNbMF07fSkpCiAgICByZXR1cm4ge2tpbmQ6J2tvbmcnLHRpbGU6dHNbMF0sa29uZ1R5cGU6cGFydHNbMV18fCdvcGVuJ307CiAgaWYodHMubGVuZ3RoPT09MyYmdHMuZXZlcnkoZnVuY3Rpb24odCl7cmV0dXJuIHQ9PT10c1swXTt9KSkKICAgIHJldHVybiB7a2luZDondHJpcCcsdGlsZTp0c1swXX07CiAgaWYodHMubGVuZ3RoPT09MyYmdHNbMF08MjcmJnRzWzFdPT09dHNbMF0rMSYmdHNbMl09PT10c1swXSsyJiZ0aWxlU3VpdCh0c1swXSk9PT10aWxlU3VpdCh0c1syXSkpCiAgICByZXR1cm4ge2tpbmQ6J3NlcScsdGlsZTp0c1swXX07CiAgdGhyb3cgbmV3IEVycm9yKCdwYXJzZU1lbGQ6IOedh+WUlOaYjuOAjCcrc3BlYysn44CNJyk7Cn0KLy8g5omL5YuV5ris6Kmm5o235b6RLCDkvos6Ci8vIHNjb3JlTm90YXRpb24oJzEyM20gNzg5bSAxMjN0IDc4OXQgNDU2cyA1NXMgZjEnLCBbXSwge3dpblRpbGU6JzVzJyxzZWxmRHJhdzp0cnVlLGRpbmc6J2RpbmcnfSkKLy8gY3R4IOWUlOWvq+WYheashOS9jeeUqOmgkOiorTog5YaH6I6K5a6255Wq44CB5ZSU6Ieq5pG444CB5YaH5Y+u44CBcG9vbENvdW50IDIwOwovLyBmbG93ZXJzIOWUlOWvq+WwseeUqOaJi+eJjOWtl+S4suWFpemdouWYheiKsTsgd2luVGlsZSDllJTlr6vlsLHnlbbmnIDlvozkuIDpmrvkv4Lpo5/ns4rniYwKZnVuY3Rpb24gc2NvcmVOb3RhdGlvbihoYW5kU3RyLG1lbGRTcGVjcyxjdHgpewogIHZhciBwYXJzZWQ9cGFyc2VUaWxlcyhoYW5kU3RyKTsKICB2YXIgbWVsZHM9KG1lbGRTcGVjc3x8W10pLm1hcChwYXJzZU1lbGQpOwogIHZhciBjPXtmbG93ZXJzOnBhcnNlZC5mbG93ZXJzLHNlbGZEcmF3OmZhbHNlLGRlYWxlckZhbjowLAogICAgICAgICBtZW5xaW5nOmlzTWVucWluZyhtZWxkcyksZGluZzonbm9uZScsd2luS2luZDonbm9ybWFsJyxwb29sQ291bnQ6MjB9OwogIGlmKGN0eClPYmplY3Qua2V5cyhjdHgpLmZvckVhY2goZnVuY3Rpb24oayl7Y1trXT1jdHhba107fSk7CiAgaWYodHlwZW9mIGMud2luVGlsZT09PSdzdHJpbmcnKWMud2luVGlsZT1wYXJzZVRpbGVzKGMud2luVGlsZSkudGlsZXNbMF07CiAgaWYoYy53aW5UaWxlPT09dW5kZWZpbmVkfHxjLndpblRpbGU9PT1udWxsKQogICAgYy53aW5UaWxlPXBhcnNlZC50aWxlc1twYXJzZWQudGlsZXMubGVuZ3RoLTFdOwogIHJldHVybiBzY29yZUhhbmQocGFyc2VkLnRpbGVzLG1lbGRzLGMpOwp9CgovLyA9PT09PSDmtYHnqIvopo/liYcgKOe0lOWHveaVuCwg5ZSU5o6C6YGK5oiy54uA5oWLOyDpgYrmiLLlsaTlgrPlhaXnjqnlrrbos4fmlpkpID09PT09CmZ1bmN0aW9uIGlzTWVucWluZyhtZWxkcyl7CiAgcmV0dXJuIG1lbGRzLmV2ZXJ5KGZ1bmN0aW9uKG0pe3JldHVybiBtLmtpbmQ9PT0na29uZyc7fSk7Cn0KZnVuY3Rpb24gZGVhbGVyRmFuRm9yU3RyZWFrKHN0cmVhayl7IHJldHVybiAyKnN0cmVhay0xOyB9IC8vIOmAo+iOijEsMyw1LDcKLy8g5Y+u5ZSU5Y+u5b6XOiDmiZPlrozkuIDpmrvkuYvlvozkv4Llkqrlj6vns4rjgILlj6rnnYflj6vns4osIOWUlOWKoOWQkeiBvT0w6ZaA5qq7OgovLyDljYHkuInkuYgv5Y2B5YWt5LiN5pCt5ZCR6IG95ZSU5L+CMCwg5Yqg5ZKX5pyD5piO5piO5Y+r57OK6YO95YaH5Y+u5o+ACmZ1bmN0aW9uIGNhbkRpbmdIYW5kKGhhbmQsbWVsZHMscWlIdSl7CiAgaWYocWlIdSlyZXR1cm4gZmFsc2U7CiAgdmFyIHVuaXE9QXJyYXkuZnJvbShuZXcgU2V0KGhhbmQpKTsKICByZXR1cm4gdW5pcS5zb21lKGZ1bmN0aW9uKHQpewogICAgdmFyIGg9aGFuZC5zbGljZSgpO2guc3BsaWNlKGguaW5kZXhPZih0KSwxKTsKICAgIHJldHVybiB3YWl0aW5nVGlsZXMoaCxtZWxkcykubGVuZ3RoPjA7CiAgfSk7Cn0KLy8g6Ieq5bex5Zue5ZCI5pyJ5ZKp5qeT5o+AOiDmiYvniYzlm5vpmrvkuIDmqKM95pqX5qeTLCDnorDlkpfkuYvlvozmiYvniYzku7LmnInll7Dpmrs96KOc5qeT44CCCi8vIGJsb2NrZWQ95Y+u5ZKXL+S8geeziiAo5LyB57OK5LiN6IO95o+b5omL54mMLCDllJTlj6/ku6Xmp5MpCmZ1bmN0aW9uIGtvbmdPcHRpb25zRm9yKGhhbmQsbWVsZHMsYmxvY2tlZCl7CiAgdmFyIG9wdHM9W107CiAgaWYoYmxvY2tlZClyZXR1cm4gb3B0czsKICB2YXIgYz1jb3VudHNPZihoYW5kKTsKICBmb3IodmFyIGk9MDtpPDM0O2krKylpZihjW2ldPT09NClvcHRzLnB1c2goe3R5cGU6J2RhcmsnLHRpbGU6aX0pOwogIG1lbGRzLmZvckVhY2goZnVuY3Rpb24obSl7CiAgICBpZihtLmtpbmQ9PT0ndHJpcCcmJmNbbS50aWxlXT49MSlvcHRzLnB1c2goe3R5cGU6J2FkZCcsdGlsZTptLnRpbGV9KTsKICB9KTsKICByZXR1cm4gb3B0czsKfQovLyDmnInkurrmiZPlh7ogdGlsZSwgc2VhdCDll7DlrrbmnInlkqnmj4DjgIJwbGF5ZXI9e2hhbmQsbWVsZHMsZGluZyxwYXNzV2luLHBhc3NQdW5nLHFpSHV9Ci8vIOmBjuawtDogcGFzc1dpbj3po5/ns4rpgY7msLQgKOWUlOmjn+W+lywg55u05Yiw5omT6Z2e6aOf57OK54mM6Kej6ZmkKTsKLy8gcGFzc1B1bmc95LuK5beh5ZSU56Kw6YGO5ZiF54mMICjmt6jkv4Lll7DpmrvllJTnorAv5ZSU5qeT5b6XLCDlhbbku5bnhafluLgsIOmjn+ezii/kuIrkuI3lj5flvbHpn78pOwovLyDkuIrniYzlj6rlj6/ku6XkuIrkuIrlrrYsIOavj+W3oeW+l+S4gOasoeapn+acgywg5YaH6YGO5rC05ZWP6aGMCmZ1bmN0aW9uIGNsYWltT3B0aW9uc0ZvcihwbGF5ZXIsdGlsZSxmcm9tLHNlYXQpewogIHZhciBvcHRzPXt3aW46ZmFsc2UscHVuZzpmYWxzZSxrb25nOmZhbHNlLGNob3c6W119OwogIGlmKHBsYXllci5xaUh1KXJldHVybiBvcHRzOyAvLyDkvIHns4rkuI3og73po5/ns4ov5LiKL+eisC/mp5MKICBvcHRzLndpbj0hcGxheWVyLnBhc3NXaW4mJmlzV2lubmluZyhwbGF5ZXIuaGFuZC5jb25jYXQoW3RpbGVdKSxwbGF5ZXIubWVsZHMpOwogIGlmKHBsYXllci5kaW5nKXJldHVybiBvcHRzOyAvLyDlj67lvozpjpbniYwsIOWPquWPr+S7pemjn+ezigogIHZhciBjPWNvdW50c09mKHBsYXllci5oYW5kKTsKICBpZihjW3RpbGVdPj0yKW9wdHMucHVuZz10cnVlOwogIGlmKGNbdGlsZV0+PTMpb3B0cy5rb25nPXRydWU7CiAgaWYocGxheWVyLnBhc3NQdW5nJiZwbGF5ZXIucGFzc1B1bmcuaW5kZXhPZih0aWxlKT49MCl7CiAgICBvcHRzLnB1bmc9ZmFsc2U7b3B0cy5rb25nPWZhbHNlOwogIH0KICBpZigoZnJvbSsxKSU0PT09c2VhdCYmdGlsZTwyNyl7CiAgICB2YXIgcj10aWxlUmFuayh0aWxlKTsKICAgIFtbLTIsLTFdLFstMSwxXSxbMSwyXV0uZm9yRWFjaChmdW5jdGlvbihvZmYpewogICAgICB2YXIgYT10aWxlK29mZlswXSxiPXRpbGUrb2ZmWzFdOwogICAgICBpZihyK29mZlswXT49MSYmcitvZmZbMV08PTkmJnRpbGVTdWl0KGEpPT09dGlsZVN1aXQodGlsZSkmJmNbYV0+MCYmY1tiXT4wKQogICAgICAgIG9wdHMuY2hvdy5wdXNoKFthLGJdKTsKICAgIH0pOwogIH0KICByZXR1cm4gb3B0czsKfQovLyDpo5/ns4rpgY7msLTop6PpmaQ6IOiHquW3seaJk+WHuuS4gOmau+mdnumjn+eziueJjCAo5ZSU5L+C5Ymp5L2O5omL54mM5ZiF5Y+r57OK54mMKSDljbPmmYLop6PpmaQ7Ci8vIOaJk+mjn+eziueJjOWUlOino+mZpOOAgmhhbmRBZnRlckRpc2NhcmQ95omT5a6M5LmL5b6M5Ymp5L2O5ZiF5omL54mMCmZ1bmN0aW9uIHBhc3NXaW5DbGVhcnNPbkRpc2NhcmQoaGFuZEFmdGVyRGlzY2FyZCxtZWxkcyx0aWxlKXsKICByZXR1cm4gd2FpdGluZ1RpbGVzKGhhbmRBZnRlckRpc2NhcmQsbWVsZHMpLmluZGV4T2YodGlsZSk8MDsKfQovLyDntZDnrpfmmYLlj67lmIXnqK7poZ46IOWkqeWPri/lnLDlj67nhafoiIo7IOaZrumAmuWPruWWuuWPruW+jOS4gOW3oeWFpyAoNOmau+eJjOWFpykg6aOf57OKPeWPruWNswpmdW5jdGlvbiBkaW5nS2luZEZvcihkaW5nLGRpc2NhcmRDb3VudCxkaW5nQXQpewogIGlmKGRpbmc9PT0ndGlhbkRpbmcnfHxkaW5nPT09J2RpRGluZycpcmV0dXJuIGRpbmc7CiAgaWYoZGluZylyZXR1cm4gKGRpc2NhcmRDb3VudC1kaW5nQXQ8PTQpPydkaW5nSmknOidkaW5nJzsKICByZXR1cm4gJ25vbmUnOwp9Ci8vIOaLieWKiOe1kOeul+aguOW/gzogZGVidFthXVtiXT1h5qygYiwgc2NvcmVzPeWbm+WutuWIhuaVuCwgcGF5bWVudHM9W3twYXllcixwYXllZSxmYW59XSwKLy8gd2lubmVycz3otI/lrrbluqfkvY3jgILllJTmlLnovLjlhaUsIOWbnuWCs+aWsCBkZWJ0L3Njb3JlcyDlkIzkuovku7bmuIXllq7kv77pgYrmiLLlsaTlr6voqJjpjIQ6Ci8vIHt0eXBlOidzZXR0bGUnLGRlYnRvcixjcmVkaXRvcixhbXR9IOe1kOa4heiIiuWCtQovLyB7dHlwZTonbGEnLHBheWVyLHBheWVlLG9sZERlYnQsZmFuLG5ld0RlYnR9IOaLiTog6IiK5YK1w5cxLjUr5paw55Wq57Sv56mNCi8vIHt0eXBlOidwaScscGF5ZXIscGF5ZWUsaGFsZixmYW59IOWKiDog6LSP5a625Y2z5L++5LiA5Y2K6IiK5YK1LCDmlrDnlarorormlrDlgrXntK/nqY0KLy8ge3R5cGU6J2RlYnQnLHBheWVyLHBheWVlLGZhbn0g5paw5qyg5YK157Sv56mNCmZ1bmN0aW9uIGFwcGx5TGFQaUNvcmUoZGVidEluLHNjb3Jlc0luLHBheW1lbnRzLHdpbm5lcnMpewogIHZhciBkZWJ0PWRlYnRJbi5tYXAoZnVuY3Rpb24ocm93KXtyZXR1cm4gcm93LnNsaWNlKCk7fSk7CiAgdmFyIHNjb3Jlcz1zY29yZXNJbi5zbGljZSgpOwogIHZhciBldmVudHM9W107CiAgLy8g5YWI6JmV55CG5ZCM6LSP5a6254Sh6ZecL+WCteS7lOi0j+WFtuS7luS6uuWYhee1kOa4hSAo5Lul6LSP5a626ZuG5ZCI5Yik5pa3KQogIGZvcih2YXIgYT0wO2E8NDthKyspZm9yKHZhciBiPTA7Yjw0O2IrKyl7CiAgICBpZihhPT09Ynx8ZGVidFthXVtiXTw9MCljb250aW51ZTsKICAgIHZhciBjcmVkaXRvcj1iLGRlYnRvcj1hLGFtdD1kZWJ0W2FdW2JdOwogICAgdmFyIGRlYnRvcldvbj13aW5uZXJzLmluZGV4T2YoZGVidG9yKT49MDsKICAgIHZhciBjcmVkaXRvcldvbj13aW5uZXJzLmluZGV4T2YoY3JlZGl0b3IpPj0wOwogICAgdmFyIHBhaXJQYXltZW50PXBheW1lbnRzLnNvbWUoZnVuY3Rpb24ocGF5KXsKICAgICAgcmV0dXJuIChwYXkucGF5ZXI9PT1kZWJ0b3ImJnBheS5wYXllZT09PWNyZWRpdG9yKXx8CiAgICAgICAgICAgICAocGF5LnBheWVyPT09Y3JlZGl0b3ImJnBheS5wYXllZT09PWRlYnRvcik7CiAgICB9KTsKICAgIGlmKHBhaXJQYXltZW50KWNvbnRpbnVlOyAvLyDmi4kv5YqI5Za65LiL6Z2i6JmV55CGCiAgICBpZihkZWJ0b3JXb258fCFjcmVkaXRvcldvbil7CiAgICAgIC8vIOWCteS7lOi0j+WFtuS7luS6uiwg5oiW56ys5LiJ6ICF6aOf57OKOiDntZDmuIUKICAgICAgc2NvcmVzW2RlYnRvcl0tPWFtdDtzY29yZXNbY3JlZGl0b3JdKz1hbXQ7CiAgICAgIGRlYnRbYV1bYl09MDsKICAgICAgZXZlbnRzLnB1c2goe3R5cGU6J3NldHRsZScsZGVidG9yOmRlYnRvcixjcmVkaXRvcjpjcmVkaXRvcixhbXQ6YW10fSk7CiAgICB9CiAgICAvLyDlgrXkuLvotI/lhbbku5bkuro6IOe0r+epjeS4jeiuigogIH0KICBwYXltZW50cy5mb3JFYWNoKGZ1bmN0aW9uKHBheSl7CiAgICB2YXIgb3dlZEJ5UGF5ZXI9ZGVidFtwYXkucGF5ZXJdW3BheS5wYXllZV07IC8vIOWHuumKg+iAheasoOi0j+WutiAo5ouJKQogICAgdmFyIG93ZWRCeVdpbm5lcj1kZWJ0W3BheS5wYXllZV1bcGF5LnBheWVyXTsgLy8g6LSP5a625qyg5Ye66YqD6ICFICjliogpCiAgICBpZihvd2VkQnlQYXllcj4wKXsKICAgICAgdmFyIG5kPW93ZWRCeVBheWVyKjEuNStwYXkuZmFuOwogICAgICBkZWJ0W3BheS5wYXllcl1bcGF5LnBheWVlXT1uZDsKICAgICAgZXZlbnRzLnB1c2goe3R5cGU6J2xhJyxwYXllcjpwYXkucGF5ZXIscGF5ZWU6cGF5LnBheWVlLAogICAgICAgICAgICAgICAgICAgb2xkRGVidDpvd2VkQnlQYXllcixmYW46cGF5LmZhbixuZXdEZWJ0Om5kfSk7CiAgICB9ZWxzZSBpZihvd2VkQnlXaW5uZXI+MCl7CiAgICAgIHZhciBoYWxmPW93ZWRCeVdpbm5lci8yOwogICAgICBzY29yZXNbcGF5LnBheWVlXS09aGFsZjtzY29yZXNbcGF5LnBheWVyXSs9aGFsZjsKICAgICAgZGVidFtwYXkucGF5ZWVdW3BheS5wYXllcl09MDsKICAgICAgZGVidFtwYXkucGF5ZXJdW3BheS5wYXllZV09cGF5LmZhbjsKICAgICAgZXZlbnRzLnB1c2goe3R5cGU6J3BpJyxwYXllcjpwYXkucGF5ZXIscGF5ZWU6cGF5LnBheWVlLGhhbGY6aGFsZixmYW46cGF5LmZhbn0pOwogICAgfWVsc2V7CiAgICAgIGRlYnRbcGF5LnBheWVyXVtwYXkucGF5ZWVdPXBheS5mYW47CiAgICAgIGV2ZW50cy5wdXNoKHt0eXBlOidkZWJ0JyxwYXllcjpwYXkucGF5ZXIscGF5ZWU6cGF5LnBheWVlLGZhbjpwYXkuZmFufSk7CiAgICB9CiAgfSk7CiAgcmV0dXJuIHtkZWJ0OmRlYnQsc2NvcmVzOnNjb3JlcyxldmVudHM6ZXZlbnRzfTsKfQoKCnZhciBhcGk9ewogIFQ6VCxIT05PUjpIT05PUix0aWxlU3VpdDp0aWxlU3VpdCx0aWxlUmFuazp0aWxlUmFuayxpc0hvbm9yOmlzSG9ub3IsCiAgaXNXaW5kOmlzV2luZCxpc0RyYWdvbjppc0RyYWdvbixpc1Rlcm1pbmFsOmlzVGVybWluYWwsY291bnRzT2Y6Y291bnRzT2YsCiAgZGVjb21wb3NlOmRlY29tcG9zZSxpc0xpa0t1OmlzTGlrS3UsaXNTYXBTYWFtWWl1OmlzU2FwU2FhbVlpdSwKICBzYXBMdWtCYXREYWFwSW5mbzpzYXBMdWtCYXREYWFwSW5mbyxpc1dpbm5pbmc6aXNXaW5uaW5nLAogIHdhaXRpbmdUaWxlczp3YWl0aW5nVGlsZXMsc2hhbnRlbjpzaGFudGVuLGZsb3dlckZhbjpmbG93ZXJGYW4sCiAgc2NvcmVIYW5kOnNjb3JlSGFuZCxwYXJzZVRpbGVzOnBhcnNlVGlsZXMscGFyc2VNZWxkOnBhcnNlTWVsZCwKICB0aWxlQ29kZTp0aWxlQ29kZSxmb3JtYXRUaWxlczpmb3JtYXRUaWxlcyxzY29yZU5vdGF0aW9uOnNjb3JlTm90YXRpb24sCiAgaXNNZW5xaW5nOmlzTWVucWluZyxkZWFsZXJGYW5Gb3JTdHJlYWs6ZGVhbGVyRmFuRm9yU3RyZWFrLAogIGNhbkRpbmdIYW5kOmNhbkRpbmdIYW5kLGtvbmdPcHRpb25zRm9yOmtvbmdPcHRpb25zRm9yLAogIGNsYWltT3B0aW9uc0ZvcjpjbGFpbU9wdGlvbnNGb3IsCiAgcGFzc1dpbkNsZWFyc09uRGlzY2FyZDpwYXNzV2luQ2xlYXJzT25EaXNjYXJkLGRpbmdLaW5kRm9yOmRpbmdLaW5kRm9yLAogIGFwcGx5TGFQaUNvcmU6YXBwbHlMYVBpQ29yZQp9OwppZih0eXBlb2YgbW9kdWxlIT09J3VuZGVmaW5lZCcmJm1vZHVsZS5leHBvcnRzKW1vZHVsZS5leHBvcnRzPWFwaTsKZ2xvYmFsLk1haGpvbmdFbmdpbmU9YXBpOwovLyDpgYrmiLLlsaTmsr/nlKjlhajln5/lh73mlbjlkI0gKGluZGV4Lmh0bWwg55u05o6l5Y+rIHNjb3JlSGFuZOOAgXdhaXRpbmdUaWxlcyDnrYkpCk9iamVjdC5rZXlzKGFwaSkuZm9yRWFjaChmdW5jdGlvbihrKXtnbG9iYWxba109YXBpW2tdO30pOwp9KSh0eXBlb2Ygd2luZG93IT09J3VuZGVmaW5lZCc/d2luZG93Omdsb2JhbFRoaXMpOwo="></script>
 <script>
-// ===== 港式台牌規則引擎 (pure, no DOM) =====
-// Tile ids: 0-8 萬1-9, 9-17 筒1-9, 18-26 索1-9, 27東28南29西30北31中32發33白
-// Flowers: 'f1'..'f4' 春夏秋冬, 'h1'..'h4' 梅蘭菊竹
-function T(suit, rank){ // suit m/t/s, rank1-9
-  var base = suit==='m'?0:(suit==='t'?9:18); return base+rank-1;
-}
-var HONOR = {east:27,south:28,west:29,north:30,red:31,green:32,white:33};
-function tileSuit(id){ return id<9?'m':(id<18?'t':(id<27?'s':'z')); }
-function tileRank(id){ return id<27 ? (id%9)+1 : 0; }
-function isHonor(id){ return id>=27; }
-function isWind(id){ return id>=27&&id<=30; }
-function isDragon(id){ return id>=31; }
-function isTerminal(id){ return id<27 && (tileRank(id)===1||tileRank(id)===9); }
-function countsOf(tiles){ var c=new Array(34).fill(0); tiles.forEach(function(t){c[t]++;}); return c; }
-
-// Decompose concealed counts into sets+pair. melds: [{kind:'seq'|'trip'|'kong', tile, open, kongType}]
-// Returns list of {sets:[{kind,tile,open,dark}], eye}
-function decompose(counts, meldCount){
-  var needSets = 5 - meldCount;
-  var results=[];
-  function rec(c, sets, eye){
-    if(results.length>400) return;
-    if(eye!==null && sets.length===needSets){
-      if(c.every(function(x){return x===0;})) results.push({sets:sets.slice(), eye:eye});
-      return;
-    }
-    var i=0; while(i<34 && c[i]===0) i++;
-    if(i>=34) return;
-    // eye
-    if(eye===null && c[i]>=2){
-      c[i]-=2; rec(c, sets, i); c[i]+=2;
-    }
-    if(sets.length<needSets){
-      if(c[i]>=3){ c[i]-=3; sets.push({kind:'trip',tile:i,open:false}); rec(c,sets,eye); sets.pop(); c[i]+=3; }
-      if(i<27 && tileRank(i)<=7 && c[i+1]>0 && c[i+2]>0){
-        c[i]--;c[i+1]--;c[i+2]--; sets.push({kind:'seq',tile:i,open:false}); rec(c,sets,eye); sets.pop(); c[i]++;c[i+1]++;c[i+2]++;
-      }
-    }
-  }
-  rec(counts.slice(), [], null);
-  // dedupe
-  var seen={}, out=[];
-  results.forEach(function(r){
-    var k=r.eye+'|'+r.sets.map(function(s){return s.kind[0]+s.tile;}).sort().join(',');
-    if(!seen[k]){seen[k]=1;out.push(r);}
-  });
-  return out;
-}
-
-function isLikKu(counts){ // 7 pairs + 1 trip, no melds
-  var pairs=0,trips=0;
-  for(var i=0;i<34;i++){ if(counts[i]===2)pairs++; else if(counts[i]===3)trips++; else if(counts[i]!==0)return false; }
-  return pairs===7&&trips===1;
-}
-var YAO=[0,8,9,17,18,26,27,28,29,30,31,32,33];
-function isSapSaamYiu(counts){
-  for(var k=0;k<YAO.length;k++) if(counts[YAO[k]]<1) return false;
-  var rest=counts.slice(); YAO.forEach(function(i){rest[i]--;});
-  var total=rest.reduce(function(a,b){return a+b;},0);
-  if(total!==4) return false;
-  // rest = one set (seq/trip) + one duplicate of a yao tile (eye extra) OR set includes...
-  // try removing a set, remaining 1 tile must be a yao type
-  for(var i=0;i<34;i++){
-    if(rest[i]>=3){ var r=rest.slice(); r[i]-=3; var idx=r.findIndex(function(x){return x>0;});
-      if(r.reduce(function(a,b){return a+b;},0)===1 && YAO.indexOf(idx)>=0) return true; }
-    if(i<27&&tileRank(i)<=7&&rest[i]>0&&rest[i+1]>0&&rest[i+2]>0){
-      var r2=rest.slice(); r2[i]--;r2[i+1]--;r2[i+2]--;
-      var idx2=r2.findIndex(function(x){return x>0;});
-      if(r2.reduce(function(a,b){return a+b;},0)===1 && YAO.indexOf(idx2)>=0) return true; }
-  }
-  return false;
-}
-function sapLukBatDaapInfo(counts){
-  // 7 honors x1, each suit 3 ranks diff>=3, one duplicate
-  var types=0,dup=-1;
-  for(var i=0;i<34;i++){ if(counts[i]>0)types++; if(counts[i]===2)dup=i; else if(counts[i]>2)return null; }
-  if(types!==16) return null;
-  for(var h=27;h<34;h++) if(counts[h]<1) return null;
-  var suitRanks={m:[],t:[],s:[]};
-  for(var j=0;j<27;j++) if(counts[j]>0) suitRanks[tileSuit(j)].push(tileRank(j));
-  var suits=['m','t','s'];
-  for(var s=0;s<3;s++){
-    var r=suitRanks[suits[s]];
-    if(r.length!==3) return null;
-    if(r[1]-r[0]<3||r[2]-r[1]<3) return null;
-  }
-  var pureSets=['147','258','369'];
-  var keys=suits.map(function(x){return suitRanks[x].join('');});
-  var isPure = keys.every(function(k){return pureSets.indexOf(k)>=0;}) &&
-               new Set(keys).size===3;
-  var isSamSeung = keys[0]===keys[1]&&keys[1]===keys[2];
-  return {pure:isPure, samSeung:isSamSeung};
-}
-
-// Is this a winning hand? tiles = concealed incl winning tile; melds array
-function isWinning(tiles, melds){
-  var c=countsOf(tiles);
-  if(melds.length===0){
-    if(isLikKu(c)) return true;
-    if(isSapSaamYiu(c)) return true;
-    if(sapLukBatDaapInfo(c)) return true;
-  }
-  return decompose(c, melds.length).length>0;
-}
-// Waits for a pre-win concealed hand (16 tiles in game; shorter 3n+1
-// partial hands, e.g. 7888萬, are judged as the remaining sets+eye)
-function waitingTiles(tiles, melds){
-  var c=countsOf(tiles), out=[];
-  // 完整手牌暗牌數 = 16-3×副露數 (門清16、一副露13、兩副露10…);
-  // 短過完整嘅係牌例片段 (如7888萬), 按剩低組數判。
-  // (舊寫法用16-暗牌數推片段組數再加副露數, 有副露就重複計, 永遠判唔到叫糊)
-  var full = tiles.length===16-3*melds.length;
-  if(!full && (tiles.length%3!==1 || tiles.length>16)) return out;
-  for(var i=0;i<34;i++){
-    if(c[i]>=4) continue;
-    // 34種牌逐隻試, 唔可以用「已有/相鄰」篩走候選牌:
-    // 十六不搭叫嘅中間數字同手牌相距最少3 (如1索7索叫4索),
-    // 唔係已有牌、唔係么九番子、亦唔相鄰, 用相鄰判斷會漏叫。
-    // canDing/叫糊顯示/過水解除/獨獨假獨全部共用呢度嘅結果。
-    // count in melds
-    var inMeld=0; melds.forEach(function(m){ if(m.kind==='seq'){ if(i>=m.tile&&i<=m.tile+2)inMeld++; } else if(m.tile===i) inMeld+= (m.kind==='kong'?4:3); });
-    if(c[i]+inMeld>=4) continue;
-    var wins = full
-      ? isWinning(tiles.concat([i]), melds)
-      : decompose(countsOf(tiles.concat([i])), 5-(tiles.length-1)/3).length>0;
-    if(wins) out.push(i);
-  }
-  return out;
-}
-
-// Shanten (standard + likku approx) for AI
-function shanten(tiles, melds){
-  var c=countsOf(tiles);
-  var best=8;
-  // likku shanten
-  if(melds.length===0){
-    var pairs=0,types=0;
-    for(var i=0;i<34;i++){ if(c[i]>=2)pairs++; if(c[i]>0)types++; }
-    var lk = 7-pairs + Math.max(0, 8-types);
-    // likku needs 7 pairs+trip: approx
-    best=Math.min(best, lk);
-  }
-  var needSets=5-melds.length;
-  function rec(cnt, sets, taatsu, pair, start){
-    if(sets>needSets) return;
-    var sh = (needSets-sets)*2 - taatsu - (pair?1:0);
-    if(sets+taatsu>needSets) sh += (sets+taatsu-needSets);
-    if(sh<best) best=sh;
-    var i=start; while(i<34&&cnt[i]===0)i++;
-    if(i>=34) return;
-    // skip one
-    cnt[i]--; rec(cnt,sets,taatsu,pair,i); cnt[i]++;
-    if(cnt[i]>=3){cnt[i]-=3;rec(cnt,sets+1,taatsu,pair,i);cnt[i]+=3;}
-    if(i<27&&tileRank(i)<=7&&cnt[i+1]>0&&cnt[i+2]>0){cnt[i]--;cnt[i+1]--;cnt[i+2]--;rec(cnt,sets+1,taatsu,pair,i);cnt[i]++;cnt[i+1]++;cnt[i+2]++;}
-    if(!pair&&cnt[i]>=2){cnt[i]-=2;rec(cnt,sets,taatsu,true,i);cnt[i]+=2;}
-    if(cnt[i]>=2){cnt[i]-=2;rec(cnt,sets,taatsu+1,pair,i);cnt[i]+=2;}
-    if(i<27&&tileRank(i)<=8&&cnt[i+1]>0){cnt[i]--;cnt[i+1]--;rec(cnt,sets,taatsu+1,pair,i);cnt[i]++;cnt[i+1]++;}
-    if(i<27&&tileRank(i)<=7&&cnt[i+2]>0){cnt[i]--;cnt[i+2]--;rec(cnt,sets,taatsu+1,pair,i);cnt[i]++;cnt[i+2]++;}
-  }
-  rec(c.slice(),0,0,false,0);
-  return best;
-}
-
-
-// ===== 計番 =====
-// ctx: {flowers:[], selfDraw, winTile, dealerFan(0 if not dealer), menqing,
-//       ding:'none'|'ding'|'dingJi'|'tianDing'|'diDing', dingChong:bool,
-//       winKind:'normal'|'huaShang'|'gangShang'|'haiDi'|'heDi'|'qiangGang',
-//       poolCount:number|null, tianHu,diHu, multiWin:0|5|15, waitOverride:null|'none'}
-// Returns {total, items:[[name,fan],...]} or null if not winning.
-function flowerFan(flowers){ return flowers.length>0 ? flowers.length*2 : 2; } // 無花2
-
-function scoreHand(tiles, melds, ctx){
-  var c=countsOf(tiles);
-  var allTiles=tiles.slice();
-  melds.forEach(function(m){
-    if(m.kind==='seq') allTiles.push(m.tile,m.tile+1,m.tile+2);
-    else if(m.kind==='trip') allTiles.push(m.tile,m.tile,m.tile);
-    else allTiles.push(m.tile,m.tile,m.tile,m.tile);
-  });
-  var allCounts=countsOf(allTiles);
-  var sides=[]; // candidate scorings; likku+normal = sum handled specially
-
-  var likku = melds.length===0 && isLikKu(c);
-  var normal = decompose(c, melds.length);
-  var sapSaam = melds.length===0 && isSapSaamYiu(c);
-  var sapLuk = melds.length===0 ? sapLukBatDaapInfo(c) : null;
-
-  if(likku){
-    if(normal.length>0){
-      // 嚦咕雙食: 暗雙般高 + 對碰 + 門清 先計兩邊; 否則只計一般牌型 (46番例)
-      var bestN=bestNormal(normal,tiles,melds,ctx,allCounts);
-      var isDouble = ctx.menqing && bestN.items.some(function(x){return x[0]==='暗雙般高';})
-                     && bestN.items.some(function(x){return x[0]==='對碰';});
-      if(isDouble){
-        // 233番例: 一般邊有老少 (123+789) 時, 嚦咕邊唔再計字/將眼
-        // (189番例一般邊無老少, 嚦咕邊照計字2+將眼4)
-        // 一般邊136已含門清5, 唔另計; 嚦咕邊97, 總數233
-        var hasLouSiuItem=bestN.items.some(function(x){return x[0].indexOf('老少')===0;});
-        var lkSide=scoreLikKu(tiles,c,allCounts,ctx,true,hasLouSiuItem);
-        var items=lkSide.items.map(function(x){return ['嚦咕邊·'+x[0],x[1]];})
-          .concat(bestN.items.map(function(x){return ['一般邊·'+x[0],x[1]];}));
-        return {total:lkSide.total+bestN.total, items:items, double:true};
-      }
-      return bestN;
-    }
-    return scoreLikKu(tiles,c,allCounts,ctx,false);
-  }
-  if(sapSaam) return scoreSapSaam(tiles,c,ctx);
-  if(sapLuk) return scoreSapLuk(tiles,c,ctx,sapLuk);
-  if(normal.length===0) return null;
-  return bestNormal(normal,tiles,melds,ctx,allCounts);
-}
-
-function commonBase(ctx, opts){
-  // opts: {menqingLimited:bool, suppressMenqing:bool}
-  var items=[];
-  items.push(['底',5]);
-  if(ctx.dealerFan>0) items.push([ctx.dealerFan===1?'莊家':'連莊',ctx.dealerFan]);
-  // 門清/自摸/花上/槓上
-  var wk=ctx.winKind||'normal';
-  if(opts.menqingLimited){
-    if(ctx.selfDraw) items.push(['自摸（門清限定 7−5）',2]);
-  } else if(opts.suppressMenqing){
-    if(ctx.selfDraw) items.push(['自摸',1]);
-  } else if(wk==='huaShang'||wk==='gangShang'){
-    var baseFan = wk==='huaShang'?3:5;
-    if(ctx.menqing) items.push([(wk==='huaShang'?'門清花上自摸':'門清槓上自摸'), baseFan+6]);
-    else items.push([(wk==='huaShang'?'花上自摸':'槓上自摸'), baseFan]);
-  } else if(ctx.menqing&&ctx.selfDraw) items.push(['門清自摸',7]);
-  else if(ctx.menqing) items.push(['門清',5]);
-  else if(ctx.selfDraw) items.push(['自摸',1]);
-  // 叮
-  if(ctx.ding==='ding') items.push(['叮',10]);
-  else if(ctx.ding==='dingJi') items.push(['叮即',20]);
-  else if(ctx.ding==='tianDing') items.push(['天叮',60]);
-  else if(ctx.ding==='diDing') items.push(['地叮',40]);
-  if(ctx.dingChong) items.push(['叮銃',5]);
-  if(wk==='haiDi') items.push(['海底撈月',30]);
-  if(wk==='heDi') items.push(['河底撈魚',20]);
-  if(wk==='qiangGang') items.push(['搶槓',5]);
-  // 天糊/地糊/人糊/七隻內/十隻內 (only highest)
-  if(ctx.tianHu) items.push(['天糊',160]);
-  else if(ctx.diHu) items.push(['地糊',120]);
-  else if(ctx.poolCount!==null&&ctx.poolCount!==undefined){
-    if(ctx.poolCount<=4) items.push(['人糊／四隻內',80]);
-    else if(ctx.poolCount<=7) items.push(['七隻內',20]);
-    else if(ctx.poolCount<=10) items.push(['十隻內',10]);
-  }
-  if(ctx.multiWin) items.push([ctx.multiWin===15?'一炮三響':'一炮雙響',ctx.multiWin]);
-  return items;
-}
-function sumItems(items){ return items.reduce(function(a,x){return a+x[1];},0); }
-
-// suit-based patterns shared: 一色/缺一門/缺五/斷么/大於五/小於五/五門七門
-function suitPatterns(allCounts, ctx, noMen){
-  var items=[];
-  var suitCount={m:0,t:0,s:0,wind:0,dragon:0};
-  var hasHonor=false, hasFive=false, hasYao=false, allGt5=true, allLt5=true, suitedPresent=[];
-  for(var i=0;i<34;i++){
-    if(!allCounts[i]) continue;
-    if(isWind(i)){suitCount.wind+=allCounts[i];hasHonor=true;}
-    else if(isDragon(i)){suitCount.dragon+=allCounts[i];hasHonor=true;}
-    else{
-      suitCount[tileSuit(i)]+=allCounts[i];
-      if(tileRank(i)===5)hasFive=true;
-      if(isTerminal(i))hasYao=true;
-      if(tileRank(i)<=5)allGt5=false;
-      if(tileRank(i)>=5)allLt5=false;
-    }
-  }
-  ['m','t','s'].forEach(function(s){ if(suitCount[s]>0)suitedPresent.push(s); });
-  var yiSe=null;
-  if(suitedPresent.length===0) yiSe=['字一色',140];
-  else if(suitedPresent.length===1&&hasHonor) yiSe=['混一色',40];
-  else if(suitedPresent.length===1&&!hasHonor) yiSe=['清一色',100];
-  if(yiSe) items.push(yiSe);
-  // 五門齊/七門齊
-  var groups=[suitCount.m,suitCount.t,suitCount.s,suitCount.wind,suitCount.dragon];
-  if(!noMen&&groups.every(function(x){return x>0;})){
-    var small=groups.some(function(x){return x===2;});
-    var hasF=ctx.flowers.some(function(f){return f[0]==='f';});
-    var hasH=ctx.flowers.some(function(f){return f[0]==='h';});
-    if(hasF&&hasH) items.push([small?'小七門齊':'大七門齊', small?20:25]);
-    else items.push([small?'小五門齊':'大五門齊', small?10:15]);
-  }
-  if(!hasHonor){
-    // 缺一門/缺五/斷么可以疊加; 大於五/小於五唔再額外計缺五
-    var bigSmall=null;
-    if(allGt5&&suitedPresent.length>0) bigSmall=['大於五',50];
-    else if(allLt5&&suitedPresent.length>0) bigSmall=['小於五',50];
-    if(suitedPresent.length===2) items.push(['缺一門',10]);
-    if(bigSmall) items.push(bigSmall);
-    else if(!hasFive) items.push(['缺五',10]);
-    if(!hasYao) items.push(['斷么',10]);
-  }
-  return {items:items, yiSe:yiSe, hasHonor:hasHonor};
-}
-
-function scoreLikKu(tiles,c,allCounts,ctx,forceNotPure,suppressZiJiang){
-  var tripTile=-1; for(var i=0;i<34;i++) if(c[i]===3)tripTile=i;
-  var pure = !forceNotPure && ctx.winTile===tripTile; // 叫八飛
-  var items=commonBase(ctx,{menqingLimited:true});
-  items.push([pure?'純正嚦咕（叫八飛）':'嚦咕嚦咕', pure?70:50]);
-  items.push([ctx.flowers.length?('花（'+ctx.flowers.length+'隻）'):'無花', flowerFan(ctx.flowers)]);
-  var sp=suitPatterns(allCounts,ctx,true);
-  // 嚦咕邊: 一色照計; 缺一門等照計 (五門/七門亦照)
-  sp.items.forEach(function(x){items.push(x);});
-  if(!suppressZiJiang){
-    if(isHonor(tripTile)) items.push(['字',2]);
-    var jy=0;
-    for(var j=0;j<27;j++) if(c[j]===2&&(tileRank(j)===2||tileRank(j)===5||tileRank(j)===8)){
-      if(!pure&&j===ctx.winTile) continue; // 食糊牌組成嘅對唔計將眼
-      jy+=2;
-    }
-    if(jy) items.push(['將眼',jy]);
-  }
-  return {total:sumItems(items), items:items};
-}
-
-function scoreSapSaam(tiles,c,ctx){
-  var pre=c.slice(); pre[ctx.winTile]--;
-  // 純正 = 叫十三飛: 食糊前13隻么九番子全部叫得 (另外仲可叫6萬等重拆牌,
-  // 例 789萬在手叫14隻, 食9萬197番/食6萬157番都係純正150)
-  var preTiles=[]; pre.forEach(function(n,i){for(var k=0;k<n;k++)preTiles.push(i);});
-  var preWaits=waitingTiles(preTiles,[]);
-  var pure=YAO.every(function(i){return preWaits.indexOf(i)>=0;});
-  var items=commonBase(ctx,{menqingLimited:true});
-  items.push([pure?'純正十三么':'十三么', pure?150:130]);
-  items.push([ctx.flowers.length?('花（'+ctx.flowers.length+'隻）'):'無花', flowerFan(ctx.flowers)]);
-  // 混全帶么: extra set contains terminal/honor
-  var rest=c.slice(); YAO.forEach(function(i){rest[i]--;});
-  var extraHasYao=false;
-  for(var i=0;i<34;i++) if(rest[i]>0&&(isTerminal(i)||isHonor(i))) extraHasYao=true;
-  // duplicate eye tile is yao by construction; require set part carries yao:
-  // rest has 4 tiles: set+dup. If any rest tile beyond dup... approx: count yao in rest>=2
-  var yaoInRest=0; for(var j=0;j<34;j++) if(isTerminal(j)||isHonor(j)) yaoInRest+=rest[j];
-  if(yaoInRest>=2) items.push(['混全帶么',40]);
-  return {total:sumItems(items), items:items};
-}
-function scoreSapLuk(tiles,c,ctx,info){
-  var items=commonBase(ctx,{menqingLimited:true});
-  if(info.pure) items.push(['純正十六不搭',70]);
-  else if(info.samSeung) items.push(['十六不搭三相逢',65]);
-  else items.push(['十六不搭',50]);
-  items.push([ctx.flowers.length?('花（'+ctx.flowers.length+'隻）'):'無花', flowerFan(ctx.flowers)]);
-  return {total:sumItems(items), items:items};
-}
-
-
-function bestNormal(decomps, tiles, melds, ctx, allCounts){
-  var preTiles=tiles.slice();
-  var wi=preTiles.indexOf(ctx.winTile); if(wi>=0)preTiles.splice(wi,1);
-  var waits = ctx.waitOverride==='none' ? null : waitingTiles(preTiles, melds);
-  var best=null;
-  decomps.forEach(function(d){
-    // placement options: -1 = eye, else index into concealed sets
-    var placements=[];
-    if(d.eye===ctx.winTile) placements.push(-1);
-    d.sets.forEach(function(s,idx){
-      if(s.kind==='trip'&&s.tile===ctx.winTile) placements.push(idx);
-      if(s.kind==='seq'&&ctx.winTile>=s.tile&&ctx.winTile<=s.tile+2) placements.push(idx);
-    });
-    if(placements.length===0) placements.push(-2);
-    placements.forEach(function(pl){
-      var r=scoreNormalOne(d,pl,tiles,melds,ctx,allCounts,waits,preTiles);
-      if(!best||r.total>best.total) best=r;
-    });
-  });
-  return best;
-}
-
-function scoreNormalOne(d, placement, tiles, melds, ctx, allCounts, waits, preTiles){
-  var sets=[];
-  melds.forEach(function(m){
-    sets.push({kind:m.kind,tile:m.tile,open:m.kind!=='kong',kongType:m.kongType||null,
-               dark:m.kind==='kong', fromMeld:true});
-  });
-  d.sets.forEach(function(s,idx){
-    var isWinSet = placement===idx;
-    sets.push({kind:s.kind,tile:s.tile,open:false,
-      dark: s.kind==='trip' && !(isWinSet&&!ctx.selfDraw),
-      winSet:isWinSet});
-  });
-  var eye=d.eye;
-  var seqs=sets.filter(function(s){return s.kind==='seq';});
-  var trips=sets.filter(function(s){return s.kind!=='seq';}); // trip or kong
-  var hasKong=sets.some(function(s){return s.kind==='kong';});
-  var darkCount=trips.filter(function(s){return s.dark;}).length;
-  var allSeq=seqs.length===5, allTrip=trips.length===5;
-  var hasHonorTiles=allCounts.some(function(n,i){return n>0&&isHonor(i);});
-  var daiYiu=daiYiuPattern(sets,eye,hasHonorTiles);
-  var daiX=daiXPattern(sets,eye,hasHonorTiles);
-  // 233番例: 清么九+全帶9 同時成立時, 大於五/小三兄弟/對碰唔另計
-  var qingYaoDaiX = !!(daiYiu&&daiYiu[0]==='清么九'&&daiX&&daiX[0].indexOf('全帶')===0);
-
-  // wait bonus: 獨獨/假獨睇成副牌叫幾多飛, 唔係睇食嗰隻嘅形狀
-  // 例 3334萬叫2/4/5三飛, 食4萬係假獨; 3339萬只叫9萬, 食9萬係獨獨
-  var waitItem=null, waitKind=null;
-  if(waits!==null){
-    if(placement>=0&&d.sets[placement]&&d.sets[placement].kind==='trip'&&eye!==ctx.winTile){
-      waitKind='duiPeng'; waitItem=['對碰',2];
-    } else if(placement===-1){
-      if(waits.length<=1){waitKind='dukDuk';waitItem=['獨獨',2];}
-      else {waitKind='gaDuk';waitItem=['假獨',1];}
-    } else if(placement>=0&&d.sets[placement]&&d.sets[placement].kind==='seq'){
-      var r=tileRank(d.sets[placement].tile), w=tileRank(ctx.winTile);
-      var form = (w===r+1)||(w===r&&r===7)||(w===r+2&&r===1);
-      if(form){
-        if(waits.length<=1){waitKind='dukDuk';waitItem=['獨獨',2];}
-        else {waitKind='gaDuk';waitItem=['假獨',1];}
-      }
-    }
-  }
-
-  if(qingYaoDaiX&&waitKind==='duiPeng') waitItem=null;
-
-  // 坎坎糊
-  var kamKam = allTrip&&darkCount===5&&!hasKong&&ctx.menqing&&
-               !(waitKind==='duiPeng'&&!ctx.selfDraw);
-  var tianDiDing = ctx.ding==='tianDing'||ctx.ding==='diDing';
-  var items=commonBase(ctx,{menqingLimited:kamKam, suppressMenqing:tianDiDing&&!kamKam});
-  if(kamKam){
-    // remove 門清 if present (commonBase menqingLimited already excludes)
-    items.push(['坎坎糊',160]);
-  }
-  // flower / 無字花 / 無字花大平 (清么九下無字花照計, 233番例)
-  var wuZiHua = ctx.flowers.length===0&&!hasHonorTiles;
-  var pingHu=allSeq;
-  if(wuZiHua&&pingHu) items.push(['無字花大平',15]);
-  else if(wuZiHua) items.push(['無字花',8]);
-  else items.push([ctx.flowers.length?('花（'+ctx.flowers.length+'隻）'):'無花', flowerFan(ctx.flowers)]);
-
-  var sp=suitPatterns(allCounts,ctx);
-  var suppressYiSe=false;
-
-  // --- 姊妹/兄弟 ---
-  var sisBro=sisterBrother(sets,eye);
-  sisBro.items.forEach(function(x){
-    if(qingYaoDaiX&&x[0]==='小三兄弟')return;
-    items.push(x);
-  });
-  if(sisBro.suppressDuiDui) var suppressDuiDui=true;
-  if(sisBro.suppressYiSe) suppressYiSe=true;
-
-  // --- 三元/三風/四喜 ---
-  var dragonTrips=trips.filter(function(s){return isDragon(s.tile);}).length;
-  var windTrips=trips.filter(function(s){return isWind(s.tile);}).length;
-  var samYun=null,samFung=null,seiHei=null;
-  if(dragonTrips===3) samYun=['大三元',80];
-  else if(dragonTrips===2&&isDragon(eye)) samYun=['小三元',40];
-  if(windTrips===4) seiHei=['大四喜',160];
-  else if(windTrips===3&&isWind(eye)) seiHei=['小四喜',80];
-  else if(windTrips===3) samFung=['大三風',40];
-  else if(windTrips===2&&isWind(eye)) samFung=['小三風',20];
-  if(samYun)items.push(samYun);
-  if(seiHei)items.push(seiHei);
-  if(samFung)items.push(samFung);
-
-  // --- 字 ---
-  if(!kamKam){
-    var zi=0;
-    trips.forEach(function(s){
-      if(!isHonor(s.tile))return;
-      if(sp.yiSe&&sp.yiSe[0]==='字一色')return;
-      if(isDragon(s.tile)&&samYun)return;
-      if(isWind(s.tile)&&(samFung||seiHei))return;
-      zi+=2;
-    });
-    if(zi)items.push(['字',zi]);
-  }
-
-  // --- 將眼 ---
-  if(eye<27&&(tileRank(eye)===2||tileRank(eye)===5||tileRank(eye)===8)&&placement!==-1)
-    items.push(['將眼',2]);
-
-  if(waitItem)items.push(waitItem);
-
-  // --- 槓 ---
-  sets.forEach(function(s){
-    if(s.kind==='kong') items.push([s.kongType==='dark'?'暗槓':'槓', s.kongType==='dark'?2:1]);
-  });
-
-  // --- 暗刻/對對糊/平糊 ---
-  var seqFamily=seqPatterns(seqs,ctx); // 相逢/般高/四同順/五同順/全姊妹/步高/龍
-  if(!kamKam){
-    if(darkCount>=2) items.push([['',' ','兩暗刻','三暗刻','四暗刻','五暗刻'][darkCount],
-                                 [0,0,5,15,40,120][darkCount]]);
-    if(allTrip&&!suppressDuiDui) items.push(['對對糊',40]);
-  }
-  if(pingHu&&!wuZiHua&&!seqFamily.suppressPingHu) items.push(['平糊',5]);
-  // 四同順/五同順+混帶/全帶X 照定義疊明/暗三相逢
-  // (345索x2+345筒+345萬+東刻+西西, 門清自摸東+2花=130番確認例)
-  seqFamily.items.forEach(function(x){items.push(x);});
-
-  // --- 老少 (可計多次: 123x2+789x2 同門 = 老少x2 共10番, 233番雙食例) ---
-  var louSiu=louSiuCount(sets);
-  if(louSiu>0) items.push([louSiu>1?('老少×'+louSiu):'老少',louSiu*5]);
-
-  // --- 帶么/么九 ---
-  if(daiYiu)items.push(daiYiu);
-
-  // --- 混帶X/全帶X ---
-  if(daiX)items.push(daiX);
-
-  // --- 四歸 ---
-  siGwai(sets,eye,allCounts,ctx).forEach(function(x){items.push(x);});
-
-  // --- 一色/五門/缺門等 ---
-  sp.items.forEach(function(x){
-    if(suppressYiSe&&sp.yiSe&&x[0]===sp.yiSe[0])return;
-    if(qingYaoDaiX&&(x[0]==='大於五'||x[0]==='小於五'))return;
-    items.push(x);
-  });
-
-  // --- 半求人/全求人 ---
-  var allOpenMeld = melds.length===5&&melds.every(function(m){return m.kind!=='kong'||m.kongType!=='dark';});
-  if(allOpenMeld) items.push(ctx.selfDraw?['半求人',20]:['全求人',40]);
-
-  var total=sumItems(items);
-
-  // --- 細雞糊/大雞糊: 唔計底5番及莊家番, 其餘冇番 ---
-  // 冇花細雞糊+30, 一隻花大雞糊+50, 多過一隻花唔算雞糊
-  var otherFan=items.filter(function(x){
-    return ['底','莊家','連莊','無花'].indexOf(x[0])<0&&x[0].indexOf('花（')!==0;
-  }).reduce(function(a,x){return a+x[1];},0);
-  if(otherFan===0&&ctx.flowers.length<=1&&(!ctx.ding||ctx.ding==='none')){
-    var chicken=ctx.flowers.length===0?['細雞糊',30]:['大雞糊',50];
-    var cItems=[['底',5]];
-    if(ctx.dealerFan>0)cItems.push([ctx.dealerFan===1?'莊家':'連莊',ctx.dealerFan]);
-    cItems.push(chicken);
-    if(ctx.multiWin)cItems.push([ctx.multiWin===15?'一炮三響':'一炮雙響',ctx.multiWin]);
-    return {total:sumItems(cItems),items:cItems};
-  }
-  return {total:total,items:items};
-}
-
-function sisterBrother(sets,eye){
-  var items=[],suppressDuiDui=false,suppressYiSe=false;
-  var trips=sets.filter(function(s){return s.kind!=='seq'&&s.tile<27;});
-  // 姊妹 per suit: DP over ranks 1..9, segments of consecutive trip ranks, eye may extend one segment
-  ['m','t','s'].forEach(function(suit){
-    var has=new Array(10).fill(false);
-    trips.forEach(function(s){if(tileSuit(s.tile)===suit)has[tileRank(s.tile)]=true;});
-    var eyeHere = eye<27&&tileSuit(eye)===suit ? tileRank(eye) : -1;
-    var best={fan:0,items:[]};
-    // try all segmentations via recursion
-    function award(len,withEye){
-      if(withEye){
-        if(len===3)return['小三姊妹',15];
-        if(len===4)return['小四姊妹',35];
-        if(len===5)return['小五姊妹',70];
-        if(len===6)return['六姊妹',280];
-        return null;
-      }
-      if(len===2)return['兩姊妹',5];
-      if(len===3)return['大三姊妹',25];
-      if(len===4)return['大四姊妹',50];
-      if(len===5)return['大五姊妹',140];
-      return null;
-    }
-    function rec(r,eyeUsed,acc){
-      if(r>9){
-        var fan=acc.reduce(function(a,x){return a+x[1];},0);
-        if(fan>best.fan)best={fan:fan,items:acc.slice()};
-        return;
-      }
-      rec(r+1,eyeUsed,acc);
-      // segment of trips starting r
-      var len=0;
-      while(r+len<=9&&has[r+len]){
-        len++;
-        var a=award(len,false);
-        if(a)rec(r+len,eyeUsed,acc.concat([a]));
-        // extend with eye at either end
-        if(!eyeUsed&&eyeHere>0){
-          if(eyeHere===r+len||eyeHere===r-1){
-            var a2=award(len+1,true);
-            if(a2)rec(r+len,true,acc.concat([a2]));
-          }
-        }
-      }
-    }
-    rec(1,false,[]);
-    best.items.forEach(function(x){
-      items.push(x);
-      if(x[0]==='大五姊妹'||x[0]==='六姊妹')suppressDuiDui=true;
-      if(x[0]==='六姊妹')suppressYiSe=true;
-    });
-  });
-  // 兄弟 per rank
-  for(var rank=1;rank<=9;rank++){
-    var suitsWithTrip=new Set();
-    trips.forEach(function(s){if(tileRank(s.tile)===rank)suitsWithTrip.add(tileSuit(s.tile));});
-    var eyeHere=eye<27&&tileRank(eye)===rank;
-    if(suitsWithTrip.size===3)items.push(['大三兄弟',25]);
-    else if(suitsWithTrip.size===2&&eyeHere&&!suitsWithTrip.has(tileSuit(eye)))items.push(['小三兄弟',15]);
-    else if(suitsWithTrip.size===2)items.push(['兩兄弟',5]);
-  }
-  return {items:items,suppressDuiDui:suppressDuiDui,suppressYiSe:suppressYiSe};
-}
-
-// 明/暗: 食出嗰組順子/刻子計明 (自摸計暗), 步高/相逢/般高/全姊妹/龍同一原則:
-// 組成牌型嘅任何一組係副露或者食出嗰組, 成個牌型計明
-function seqIsDark(s,ctx){ return !s.open&&!(s.winSet&&!ctx.selfDraw); }
-function seqPatterns(seqs,ctx){
-  var items=[],suppressPingHu=false;
-  if(seqs.length===0)return{items:items,suppressPingHu:false};
-  var byRank={};
-  seqs.forEach(function(s){var r=tileRank(s.tile);(byRank[r]=byRank[r]||[]).push(s);});
-  var ranks=Object.keys(byRank).map(Number);
-  var maxSameRank=Math.max.apply(null,ranks.map(function(r){return byRank[r].length;}));
-  var tongSeun=null;
-  if(maxSameRank===5)tongSeun=['五同順',50];
-  else if(maxSameRank===4)tongSeun=['四同順',30];
-
-  // 般高 groups (identical suit+rank)
-  var byKey={};
-  seqs.forEach(function(s){var k=s.tile;(byKey[k]=byKey[k]||[]).push(s);});
-  var groups=Object.keys(byKey).map(function(k){return byKey[k];}).filter(function(g){return g.length>=2;});
-  function darkOf(list){return list.every(function(s){return seqIsDark(s,ctx);});}
-  var bunItems=[];
-  if(groups.length===2&&groups.every(function(g){return g.length===2;})){
-    var all=groups[0].concat(groups[1]);
-    bunItems.push([darkOf(all)?'暗雙般高':'明雙般高',darkOf(all)?30:15]);
-  }else{
-    groups.forEach(function(g){
-      var dk=darkOf(g);
-      if(g.length===2)bunItems.push([dk?'暗般高':'明般高',dk?10:5]);
-      else if(g.length===3)bunItems.push([dk?'暗三般高':'明三般高',dk?30:15]);
-      else if(g.length===4)bunItems.push([dk?'暗四般高':'明四般高',dk?60:40]);
-    });
-  }
-  // 相逢: per rank, distinct suits
-  var seungItems=[],seungRanks=[];
-  ranks.forEach(function(r){
-    var suits=new Set(byRank[r].map(function(s){return tileSuit(s.tile);}));
-    if(suits.size>=2)seungRanks.push({rank:r,suits:suits.size,seqs:byRank[r]});
-  });
-  var twoSuit=seungRanks.filter(function(x){return x.suits===2;});
-  var threeSuit=seungRanks.filter(function(x){return x.suits===3;});
-  threeSuit.forEach(function(x){
-    // one seq per suit
-    var pick=[],seen={};
-    x.seqs.forEach(function(s){var su=tileSuit(s.tile);if(!seen[su]){seen[su]=1;pick.push(s);}});
-    var dk=darkOf(pick);
-    seungItems.push([dk?'暗三相逢':'明三相逢',dk?20:10]);
-  });
-  if(twoSuit.length===2&&threeSuit.length===0){
-    var all2=[];
-    twoSuit.forEach(function(x){
-      var pick=[],seen={};
-      x.seqs.forEach(function(s){var su=tileSuit(s.tile);if(!seen[su]){seen[su]=1;pick.push(s);}});
-      all2=all2.concat(pick);
-    });
-    var dk2=darkOf(all2);
-    seungItems.push([dk2?'暗雙相逢':'明雙相逢',dk2?20:10]);
-  }else{
-    twoSuit.forEach(function(x){
-      var pick=[],seen={};
-      x.seqs.forEach(function(s){var su=tileSuit(s.tile);if(!seen[su]){seen[su]=1;pick.push(s);}});
-      var dk=darkOf(pick);
-      seungItems.push([dk?'暗相逢':'明相逢',dk?6:3]);
-    });
-  }
-
-  // 全姊妹: 5 seqs, every seq in a 相逢/般高 relation, no 同順
-  var isChuenJiMui=false;
-  if(seqs.length===5&&!tongSeun){
-    var covered=seqs.every(function(s){
-      var sameKey=byKey[s.tile].length>=2;
-      var suits=new Set(byRank[tileRank(s.tile)].map(function(x){return tileSuit(x.tile);}));
-      return sameKey||suits.size>=2;
-    });
-    var hasTriple=groups.some(function(g){return g.length>=3;})||threeSuit.length>0;
-    if(covered&&(hasTriple||groups.length+seungRanks.length>=2))isChuenJiMui=true;
-  }
-  // 四般高 (四組同花色相同順子) 覆蓋四同順: 出四般高, 唔出四同順
-  var hasSeiBun=groups.some(function(g){return g.length===4;});
-  if(tongSeun&&tongSeun[0]==='四同順'&&hasSeiBun)tongSeun=null;
-  if(tongSeun){
-    items.push(tongSeun);
-    // 四同順/五同順照定義疊計: 三相逢、雙般高、三般高 (五同順另可計平糊, 見 scoreNormalOne)
-    // 唔另計普通相逢/般高: 例四同順 567萬x2+567索+567筒 只疊三相逢
-    var tongRank=ranks.filter(function(r){return byRank[r].length>=4;})[0];
-    var tongSeqs=byRank[tongRank];
-    var tongSuits=new Set(tongSeqs.map(function(s){return tileSuit(s.tile);}));
-    if(tongSuits.size===3){
-      var pick3=[],seen3={};
-      tongSeqs.forEach(function(s){var su=tileSuit(s.tile);if(!seen3[su]){seen3[su]=1;pick3.push(s);}});
-      var dk3=darkOf(pick3);
-      items.push([dk3?'暗三相逢':'明三相逢',dk3?20:10]);
-    }
-    var tongGroups=groups.filter(function(g){return tileRank(g[0].tile)===tongRank;});
-    if(tongGroups.some(function(g){return g.length===3;})){
-      var g3=tongGroups.filter(function(g){return g.length===3;})[0];
-      var dkB=darkOf(g3);
-      items.push([dkB?'暗三般高':'明三般高',dkB?30:15]);
-    }else if(tongGroups.filter(function(g){return g.length===2;}).length===2){
-      var pairGroups=tongGroups.filter(function(g){return g.length===2;});
-      var dkD=darkOf(pairGroups[0].concat(pairGroups[1]));
-      items.push([dkD?'暗雙般高':'明雙般高',dkD?30:15]);
-    }
-  }else if(isChuenJiMui){
-    var dkAll=darkOf(seqs);
-    items.push([dkAll?'暗全姊妹':'明全姊妹',dkAll?100:60]);
-    suppressPingHu=true;
-  }else{
-    bunItems.forEach(function(x){items.push(x);});
-    seungItems.forEach(function(x){items.push(x);});
-  }
-
-  // 步高 (best single)
-  var bou=bouGou(seqs,ctx);
-  if(bou){items.push(bou.item);if(bou.suppressPingHu)suppressPingHu=true;}
-  // 龍
-  var lung=lungPattern(seqs,ctx);
-  if(lung)items.push(lung);
-  return {items:items,suppressPingHu:suppressPingHu};
-}
-
-function bouGou(seqs,ctx){
-  var best=null;
-  function consider(item,suppress){
-    if(!best||item[1]>best.item[1])best={item:item,suppressPingHu:!!suppress};
-  }
-  function darkOf(list){return list.every(function(s){return seqIsDark(s,ctx);});}
-  // 一色步高
-  ['m','t','s'].forEach(function(suit){
-    var ss=seqs.filter(function(s){return tileSuit(s.tile)===suit;});
-    for(var len=3;len<=5;len++){
-      for(var start=1;start+len-1<=7;start++){
-        var pick=[];
-        for(var k=0;k<len;k++){
-          var f=ss.find(function(s){return tileRank(s.tile)===start+k&&pick.indexOf(s)<0;});
-          if(!f){pick=null;break;}
-          pick.push(f);
-        }
-        if(pick){
-          var dk=darkOf(pick);
-          var table={3:[15,30],4:[40,80],5:[80,160]};
-          consider([(dk?'暗':'明')+'一色'+['','','','三','四','五'][len]+'步高',table[len][dk?1:0]],len===5);
-        }
-      }
-    }
-  });
-  // 三色步高
-  for(var len2=3;len2<=5;len2++){
-    for(var start2=1;start2+len2-1<=7;start2++){
-      // choose one seq per rank, suits cycle with period3, all distinct in first3
-      var perRank=[];
-      var ok=true;
-      for(var k2=0;k2<len2;k2++){
-        var cand=seqs.filter(function(s){return tileRank(s.tile)===start2+k2;});
-        if(!cand.length){ok=false;break;}
-        perRank.push(cand);
-      }
-      if(!ok)continue;
-      // try suit assignments
-      var assigns=[[]];
-      perRank.forEach(function(cand){
-        var next=[];
-        assigns.forEach(function(a){
-          cand.forEach(function(s){ if(a.indexOf(s)<0)next.push(a.concat([s])); });
-        });
-        assigns=next.slice(0,200);
-      });
-      assigns.forEach(function(pick){
-        var suits=pick.map(function(s){return tileSuit(s.tile);});
-        if(new Set(suits.slice(0,3)).size!==3)return;
-        for(var i=3;i<suits.length;i++)if(suits[i]!==suits[i-3])return;
-        var dk=darkOf(pick);
-        var table={3:[8,16],4:[20,40],5:[60,120]};
-        consider([(dk?'暗':'明')+'三色'+['','','','三','四','五'][len2]+'步高',table[len2][dk?1:0]],len2===5);
-      });
-    }
-  }
-  return best;
-}
-function lungPattern(seqs,ctx){
-  function darkOf(list){return list.every(function(s){return seqIsDark(s,ctx);});}
-  var best=null;
-  ['m','t','s'].forEach(function(suit){
-    var pick=[1,4,7].map(function(r){
-      return seqs.find(function(s){return tileSuit(s.tile)===suit&&tileRank(s.tile)===r;});
-    });
-    if(pick.every(Boolean)){
-      var dk=darkOf(pick);
-      var item=[dk?'暗清龍':'明清龍',dk?25:15];
-      if(!best||item[1]>best[1])best=item;
-    }
-  });
-  if(best)return best;
-  var pick2=[1,4,7].map(function(r){
-    return seqs.filter(function(s){return tileRank(s.tile)===r;});
-  });
-  if(pick2.every(function(x){return x.length>0;})){
-    // need >=2 suits across
-    var combos=[[]];
-    pick2.forEach(function(cand){
-      var next=[];
-      combos.forEach(function(a){cand.forEach(function(s){if(a.indexOf(s)<0)next.push(a.concat([s]));});});
-      combos=next;
-    });
-    combos.forEach(function(pick){
-      var suits=new Set(pick.map(function(s){return tileSuit(s.tile);}));
-      if(suits.size<2)return;
-      var dk=darkOf(pick);
-      var item=[dk?'暗雜龍':'明雜龍',dk?10:5];
-      if(!best||item[1]>best[1])best=item;
-    });
-  }
-  return best;
-}
-function louSiuCount(sets){
-  // 每門一組123配一組789 (或111配999) 計一次老少5番, 可重複計
-  var count=0, suits=['m','t','s'];
-  for(var i=0;i<3;i++){
-    var suit=suits[i];
-    function n(kind,rank){return sets.filter(function(s){
-      return (kind==='seq'?s.kind==='seq':s.kind!=='seq')&&
-             tileSuit(s.tile)===suit&&tileRank(s.tile)===rank;
-    }).length;}
-    count+=Math.min(n('seq',1),n('seq',7))+Math.min(n('trip',1),n('trip',9));
-  }
-  return count;
-}
-function setTiles(s){
-  if(s.kind==='seq')return[s.tile,s.tile+1,s.tile+2];
-  if(s.kind==='trip')return[s.tile,s.tile,s.tile];
-  return[s.tile,s.tile,s.tile,s.tile];
-}
-function daiYiuPattern(sets,eye,hasHonorTiles){
-  var everyYao=sets.every(function(s){
-    return setTiles(s).some(function(t){return isTerminal(t)||isHonor(t);});
-  })&&(isTerminal(eye)||isHonor(eye));
-  var allTripYao=sets.every(function(s){
-    return s.kind!=='seq'&&(isTerminal(s.tile)||isHonor(s.tile));
-  })&&(isTerminal(eye)||isHonor(eye));
-  // 清么九包有順子 (233番例): 無番子, 每組同眼都帶同一個么九數字
-  // (全帶1/全帶9), 例 789x3+999x2+99眼; 全帶么唔另計
-  var commonTerminal=[1,9].some(function(d){
-    return eye<27&&tileRank(eye)===d&&sets.every(function(s){
-      return setTiles(s).some(function(t){return t<27&&tileRank(t)===d;});
-    });
-  });
-  if(!hasHonorTiles&&(allTripYao||commonTerminal))return['清么九',120];
-  if(allTripYao&&hasHonorTiles)return['混么九',40];
-  if(everyYao&&!hasHonorTiles)return['全帶么',80];
-  if(everyYao&&hasHonorTiles)return['混全帶么',40];
-  return null;
-}
-function daiXPattern(sets,eye,hasHonorTiles){
-  var suitedSets=sets.filter(function(s){return s.tile<27;});
-  if(suitedSets.length===0)return null;
-  var digits=[];
-  for(var d=1;d<=9;d++){
-    var ok=suitedSets.every(function(s){
-      return setTiles(s).some(function(t){return tileRank(t)===d;});
-    });
-    if(ok&&eye<27&&tileRank(eye)!==d)ok=false;
-    if(ok)digits.push(d);
-  }
-  if(digits.length===0)return null;
-  if(hasHonorTiles)return['混帶'+digits.join(''),Math.min(digits.length,3)*20];
-  return['全帶'+digits.join(''),80];
-}
-function siGwai(sets,eye,allCounts,ctx){
-  var items=[];
-  for(var t=0;t<34;t++){
-    if(allCounts[t]!==4)continue;
-    if(sets.some(function(s){return s.kind==='kong'&&s.tile===t;}))continue;
-    var inSeq=0,inTrip=0,inEye=eye===t?2:0,involved=[];
-    sets.forEach(function(s){
-      var n=setTiles(s).filter(function(x){return x===t;}).length;
-      if(n>0)involved.push(s);
-      if(s.kind==='seq')inSeq+=n; else inTrip+=n;
-    });
-    var dk=involved.every(function(s){
-      return !s.open&&!(s.winSet&&!ctx.selfDraw);
-    })&&!(inEye&&ctx.winTile===t&&!ctx.selfDraw);
-    if(inSeq===1&&inTrip===3)items.push([dk?'暗四歸一':'明四歸一',dk?10:5]);
-    else if(inSeq===2&&inEye===2)items.push([dk?'暗四歸二':'明四歸二',dk?20:10]);
-    else if(inSeq===4)items.push([dk?'暗四歸四':'明四歸四',dk?40:20]);
-  }
-  return items;
-}
-
-
 // ===== 遊戲流程 (單機版: 你 + 三家自動) =====
 var NAMES=['你','下家','對家','上家'];
 var WINDCH=['東','南','西','北'];
@@ -1810,8 +989,8 @@ function setLogDrawer(open){
   // 只喺啱啱打開嗰陣捲返頂; 之後有新事件唔好打斷緊睇緊上一局嘅人
   if(open&&!wasOpen){var el=document.getElementById('log'); if(el)el.scrollTop=0;}
 }
-function dealerFan(){ return 2*G.streak-1; } // 1,3,5,7
-function menqingOf(p){ return p.melds.every(function(m){return m.kind==='kong';}); }
+function dealerFan(){ return dealerFanForStreak(G.streak); } // 1,3,5,7
+function menqingOf(p){ return isMenqing(p.melds); }
 
 function startHand(){
   G.handNo++;
@@ -1999,24 +1178,14 @@ function humanTurn(){
 }
 function canDing(pIdx){
   var p=G.players[pIdx];
-  if(p.qiHu)return false;
-  var uniq=[...new Set(p.hand)];
-  // 只睇打完係咪叫糊; 唔加向聽=0門檻: 十三么/十六不搭向聽唔係0,
-  // 加咗會明明叫糊都冇叮揀 (同AI叮、㩒叮後揀牌嘅判斷一致)
-  return uniq.some(function(t){
-    var h=p.hand.slice();h.splice(h.indexOf(t),1);
-    return waitingTiles(h,p.melds).length>0;
-  });
+  return canDingHand(p.hand,p.melds,p.qiHu);
 }
 function kongOptions(pIdx){
-  var p=G.players[pIdx],opts=[];
-  if(p.ding||p.qiHu)return opts; // 企糊不能換手牌, 唔可以槓
-  var c=countsOf(p.hand);
-  for(var i=0;i<34;i++)if(c[i]===4)opts.push({type:'dark',tile:i,label:'暗槓 '+tileName(i)});
-  p.melds.forEach(function(m){
-    if(m.kind==='trip'&&c[m.tile]>=1)opts.push({type:'add',tile:m.tile,label:'補槓 '+tileName(m.tile)});
+  var p=G.players[pIdx];
+  return kongOptionsFor(p.hand,p.melds,!!(p.ding||p.qiHu)).map(function(opt){
+    opt.label=(opt.type==='dark'?'暗槓 ':'補槓 ')+tileName(opt.tile);
+    return opt;
   });
-  return opts;
 }
 function doKong(pIdx,opt){
   var p=G.players[pIdx];
@@ -2131,8 +1300,7 @@ function doDiscard(pIdx,tile,isDingDiscard){
   // 食糊過水解除: 自己打出一隻非食糊牌 (唔係剩低手牌嘅叫糊牌) 即時解除;
   // 打食糊牌唔解除。解除後下一家打食糊牌已經可以再食。
   if(p.passWin){
-    var waits=waitingTiles(p.hand,p.melds);
-    if(waits.indexOf(tile)<0){p.passWin=false;log(NAMES[pIdx]+' 打出非食糊牌，食糊過水即時解除。');}
+    if(passWinClearsOnDiscard(p.hand,p.melds,tile)){p.passWin=false;log(NAMES[pIdx]+' 打出非食糊牌，食糊過水即時解除。');}
   }
   log(NAMES[pIdx]+' 打 '+tileName(tile)+(isDingDiscard?'（叮）':''));
   playDiscardSound();
@@ -2148,24 +1316,9 @@ function markPassPung(pIdx,tile){
   p.passPung.push(tile);
   if(pIdx===0)log('你唔碰 '+tileName(tile)+'，碰過水：今巡唔可以再碰 '+tileName(tile)+'，要等自己摸牌後先解除。');
 }
+// 上/碰/槓/食選項判斷喺引擎 claimOptionsFor (過水、叮、企糊一併處理)
 function claimOptions(pIdx,tile,from){
-  var p=G.players[pIdx],opts={win:false,pung:false,kong:false,chow:[]};
-  if(p.qiHu)return opts; // 企糊不能食糊/上/碰/槓
-  if(p.ding){ opts.win=!p.passWin&&canWinNow(pIdx,tile); return opts; }
-  opts.win=!p.passWin&&canWinNow(pIdx,tile);
-  var c=countsOf(p.hand);
-  if(c[tile]>=2)opts.pung=true;
-  if(c[tile]>=3)opts.kong=true;
-  if(p.passPung&&p.passPung.indexOf(tile)>=0){opts.pung=false;opts.kong=false;}
-  if((from+1)%4===pIdx&&tile<27){
-    var r=tileRank(tile);
-    [[-2,-1],[-1,1],[1,2]].forEach(function(off){
-      var a=tile+off[0],b=tile+off[1];
-      if(tileRank(a)>=1&&tileRank(b)<=9&&tileSuit(a)===tileSuit(tile)&&tileSuit(b)===tileSuit(tile)&&c[a]>0&&c[b]>0)
-        opts.chow.push([a,b]);
-    });
-  }
-  return opts;
+  return claimOptionsFor(G.players[pIdx],tile,from,pIdx);
 }
 function aiWantsClaim(pIdx,tile,opts){
   var p=G.players[pIdx];
@@ -2355,11 +1508,7 @@ function resolveWins(winners,winTile,from,special){
   winners.forEach(function(w){
     var p=G.players[w];
     var tiles=selfDraw?p.hand.slice():p.hand.concat([winTile]);
-    var dingKind='none';
-    if(p.ding==='tianDing'||p.ding==='diDing')dingKind=p.ding;
-    else if(p.ding){
-      dingKind=(G.discardCount-p.dingAt<=4)?'dingJi':'ding';
-    }
+    var dingKind=dingKindFor(p.ding,G.discardCount,p.dingAt);
     var winKind='normal';
     if(special==='qiangGang')winKind='qiangGang';
     else if(selfDraw&&G.drawKind==='flower')winKind='huaShang';
@@ -2403,45 +1552,23 @@ function resolveWins(winners,winTile,from,special){
   else if(from===0)playDealInSound();
   showSettlement(results,payments,settleLog,selfDraw,from,winTile);
 }
+// 拉劈計算喺引擎 applyLaPiCore, 呢度只負責寫返分數/欠債同出記錄文字
 function applyLaPi(payments,winners){
-  var lines=[];
-  // 先處理同贏家無關/債仔贏其他人嘅結清 (以贏家集合判斷)
-  for(var a=0;a<4;a++)for(var b=0;b<4;b++){
-    if(a===b||G.debt[a][b]<=0)continue;
-    var creditor=b,debtor=a,amt=G.debt[a][b];
-    var debtorWon=winners.indexOf(debtor)>=0;
-    var creditorWon=winners.indexOf(creditor)>=0;
-    var pairPayment=payments.some(function(pay){
-      return (pay.payer===debtor&&pay.payee===creditor)||(pay.payer===creditor&&pay.payee===debtor);
-    });
-    if(pairPayment)continue; // 拉/劈喺下面處理
-    if(debtorWon||!creditorWon){
-      // 債仔贏其他人, 或第三者食糊: 結清
-      G.players[debtor].score-=amt;G.players[creditor].score+=amt;
-      G.debt[a][b]=0;
-      lines.push('拉劈結清：'+NAMES[debtor]+' 俾 '+NAMES[creditor]+' '+fmt(amt)+' 番。');
-    }
-    // 債主贏其他人: 累積不變
-  }
-  payments.forEach(function(pay){
-    var owedByPayer=G.debt[pay.payer][pay.payee]; // 出銃者欠贏家 (拉)
-    var owedByWinner=G.debt[pay.payee][pay.payer]; // 贏家欠出銃者 (劈)
-    if(owedByPayer>0){
-      var nd=owedByPayer*1.5+pay.fan;
-      G.debt[pay.payer][pay.payee]=nd;
-      lines.push('拉：'+NAMES[pay.payer]+' 舊債 '+fmt(owedByPayer)+' ×1.5 ＋ 新番 '+pay.fan+'，累積欠 '+NAMES[pay.payee]+' '+fmt(nd)+' 番（未結算）。');
-    }else if(owedByWinner>0){
-      var half=owedByWinner/2;
-      G.players[pay.payee].score-=half;G.players[pay.payer].score+=half;
-      G.debt[pay.payee][pay.payer]=0;
-      G.debt[pay.payer][pay.payee]=pay.fan;
-      lines.push('劈：'+NAMES[pay.payee]+' 即刻俾一半舊債 '+fmt(half)+' 番俾 '+NAMES[pay.payer]+'；新局 '+NAMES[pay.payer]+' 欠 '+NAMES[pay.payee]+' '+pay.fan+' 番累積。');
-    }else{
-      G.debt[pay.payer][pay.payee]=pay.fan;
-      lines.push(NAMES[pay.payer]+' 欠 '+NAMES[pay.payee]+' '+pay.fan+' 番（拉劈累積，未結算）。');
-    }
+  var res=applyLaPiCore(G.debt,
+    G.players.map(function(p){return p.score;}),payments,winners);
+  G.debt=res.debt;
+  res.scores.forEach(function(s,i){G.players[i].score=s;});
+  return res.events.map(function(ev){
+    if(ev.type==='settle')
+      return '拉劈結清：'+NAMES[ev.debtor]+' 俾 '+NAMES[ev.creditor]+' '+fmt(ev.amt)+' 番。';
+    if(ev.type==='la')
+      return '拉：'+NAMES[ev.payer]+' 舊債 '+fmt(ev.oldDebt)+' ×1.5 ＋ 新番 '+ev.fan+
+             '，累積欠 '+NAMES[ev.payee]+' '+fmt(ev.newDebt)+' 番（未結算）。';
+    if(ev.type==='pi')
+      return '劈：'+NAMES[ev.payee]+' 即刻俾一半舊債 '+fmt(ev.half)+' 番俾 '+NAMES[ev.payer]+
+             '；新局 '+NAMES[ev.payer]+' 欠 '+NAMES[ev.payee]+' '+ev.fan+' 番累積。';
+    return NAMES[ev.payer]+' 欠 '+NAMES[ev.payee]+' '+ev.fan+' 番（拉劈累積，未結算）。';
   });
-  return lines;
 }
 function fmt(n){ return (Math.round(n*100)/100).toString(); }
 function updateLossStreaks(payments,winners){
@@ -2627,24 +1754,26 @@ function poolHTML(i){
     var isLast=G.lastDiscard&&G.lastDiscard.from===i&&idx===p.discards.length-1;
     // 叮嗰陣打出嘅牌橫放 (相對嗰家方向轉90度)
     var rot=p.discardDing[idx]?(base+90)%360:base;
-    return tileHTML(t,'pool'+rotCls(rot)+(isLast?' pool-last':''));
+    return tileHTML(t,'pool-tile'+rotCls(rot)+(isLast?' pool-last':''));
   }).join('');
 }
+// 中央面板只顯示圈風 (東圈/南圈/西圈/北圈) 同牌山剩餘數字 (只出數字);
+// 局數/莊家喺頂欄左邊, 最後打出提示喺頂欄置中, 四家分數同欠數喺各自座位,
+// 拉劈累積明細㩒頂欄「拉劈累積」睇。
 function centerHTML(){
-  var cs=function(i,cls){return '<span class="'+cls+'">'+NAMES[i]+' <b>'+fmt(G.players[i].score)+'</b></span>';};
-  return '<div class="center-round">'+WINDCH[G.roundWind]+G.handNo+'局</div>'+
-    '<div class="center-sub">莊家 '+NAMES[G.dealer]+(G.streak>1?'（連莊'+G.streak+'）':'')+
-    ' · 剩 '+G.wall.length+' 隻</div>'+
-    '<div class="center-scores">'+cs(2,'cs-top')+cs(3,'cs-left')+cs(1,'cs-right')+cs(0,'cs-bottom')+'</div>'+
-    '<div id="last-discard">'+(G.lastDiscard?
-      NAMES[G.lastDiscard.from]+' 打 '+tileHTML(G.lastDiscard.tile,'small'+(G.lastDiscard.ding?' rot90':'')):'')+'</div>';
+  return '<div class="center-wind">'+WINDCH[G.roundWind]+'圈</div>'+
+    '<div class="center-wall">'+G.wall.length+'</div>';
 }
 function render(){
   if(!G)return;
+  // 圈風同牌山剩餘數字喺中央面板顯示, 頂欄只留局數同莊家, 唔重複
   document.getElementById('status').innerHTML=
-    WINDCH[G.roundWind]+'圈 · 第'+G.handNo+'局 · 莊家 '+NAMES[G.dealer]+
-    (G.streak>1?'（連莊，莊家番 '+dealerFan()+'）':'')+
-    ' · 牌牆剩 '+G.wall.length+' 隻';
+    '第'+G.handNo+'局 · 莊家 '+NAMES[G.dealer]+
+    (G.streak>1?'（連莊，莊家番 '+dealerFan()+'）':'');
+  // 最後打出提示移到頂欄置中 (例: 上家 打 [牌])
+  document.getElementById('last-action').innerHTML=G.lastDiscard?
+    NAMES[G.lastDiscard.from]+' 打 '+
+    tileHTML(G.lastDiscard.tile,'small'+(G.lastDiscard.ding?' rot90':'')):'';
   document.getElementById('seat-top').innerHTML=seatHTML(2);
   document.getElementById('seat-left').innerHTML=seatHTML(3);
   document.getElementById('seat-right').innerHTML=seatHTML(1);
@@ -2652,7 +1781,9 @@ function render(){
   document.getElementById('pool-left').innerHTML=poolHTML(3);
   document.getElementById('pool-right').innerHTML=poolHTML(1);
   document.getElementById('pool-bottom').innerHTML=poolHTML(0);
-  document.getElementById('center-board').innerHTML=centerHTML();
+  var centerEl=document.getElementById('center-board');
+  centerEl.innerHTML=centerHTML();
+  centerEl.setAttribute('aria-label',WINDCH[G.roundWind]+'圈，牌山剩 '+G.wall.length+' 隻');
   var p=G.players[0];
   document.getElementById('self-info').innerHTML=
     '<span class="p-name">'+WINDCH[(0-G.dealer+4)%4]+' 你</span>'+badgesHTML(0)+
@@ -2706,7 +1837,12 @@ function showActions(acts){
     el.appendChild(b);
   });
 }
+// 開新局確認彈窗先可以㩒出面/Esc取消; 結算等其他彈窗唔可以咁閂,
+// 閂咗會冇掣去下一局。showModal 每次都清走呢個標記, 免得結算彈窗
+// 蓋過確認彈窗之後仲俾 Esc 閂走。
+var modalIsNewGameConfirm=false;
 function showModal(html,acts){
+  modalIsNewGameConfirm=false;
   var m=document.getElementById('modal');
   document.getElementById('modal-body').innerHTML=html;
   var el=document.getElementById('modal-actions');
@@ -2714,13 +1850,31 @@ function showModal(html,acts){
   (acts||[]).forEach(function(a){
     var b=document.createElement('button');
     b.type='button';b.textContent=a.label;
-    b.className='action-btn'+(a.primary?' primary':'');
+    b.className='action-btn'+(a.primary?' primary':'')+(a.danger?' danger':'');
     b.addEventListener('click',a.fn);
     el.appendChild(b);
   });
   m.hidden=false;
 }
-function hideModal(){document.getElementById('modal').hidden=true;}
+function hideModal(){
+  modalIsNewGameConfirm=false;
+  document.getElementById('modal').hidden=true;
+}
+// 頂欄「開新局」二次確認: 對局中途誤觸唔會即刻清走分數同拉劈紀錄。
+// 取消係主掣兼預設焦點, 確認掣用紅色危險樣式; 㩒出面或 Esc 都係取消。
+function confirmNewGame(){
+  var debtTotal=0;
+  for(var a=0;a<4;a++)for(var b=0;b<4;b++)debtTotal+=G.debt[a][b];
+  showModal('<h2>開新局？</h2>'+
+    '<p>而家係'+WINDCH[G.roundWind]+'圈第'+G.handNo+'局。開新局會清走四家分數'+
+    (debtTotal>0?'同拉劈累積（共 '+fmt(debtTotal)+' 番未結算）':'同拉劈紀錄')+
+    '，唔可以復原。</p>',
+    [{label:'取消',primary:true,fn:hideModal},
+     {label:'確認開新局',danger:true,fn:function(){hideModal();newGame();}}]);
+  modalIsNewGameConfirm=true;
+  var cancelBtn=document.querySelector('#modal-actions .action-btn');
+  if(cancelBtn)cancelBtn.focus();
+}
 // ===== 番表抽屜: 完整番表 (定義跟 list.html, 疊法跟已確認引擎) =====
 // 例子牌碼: 2m=二萬 3t=三筒 4s=四索 east/south/west/north/red/green/white=番子
 // f1-f4=春夏秋冬 h1-h4=梅蘭菊竹; 雙空格分組; -h=橫放(食糊牌/叮牌); -hl=金框重點牌
@@ -2729,9 +1883,10 @@ var FAN_TABLE=[
 ['底','5 番','每副食糊嘅基本番，任何牌型都計。','5m-h'],
 ['花','每隻 2 番','每隻花 +2 番；冇花就計無花 +2 番。','f1  h1'],
 ['字','每刻 2 番','每組番子刻子或槓 +2 番，番子眼唔計；三元、三風、四喜、字一色入面嘅番子刻唔再另計字。','east east east  red red red'],
-['無字花','8 番','冇花、冇番子，唔再計無花。','2m 3m 4m  5t 6t 7t  8s 8s'],
+['無字','2 番','成副牌冇任何番子（東、南、西、北、中、發、白都冇），有花照計；冇花嗰陣計無字花，唔再另計無字。','f1  2m 3m 4m  5t 5t'],
+['無字花','8 番','冇花、冇番子，已包無字同無花，唔再另計。','2m 3m 4m  5t 6t 7t  8s 8s'],
 ['平糊','5 番','五組順子加一對眼，冇刻子；番子可以做眼。','1t 2t 3t  1m 2m 3m  4s 5s 6s  7m 8m 9m  2s 3s 4s  east east'],
-['無字花大平','15 番','冇花、冇番子嘅平糊，唔再另計無字花同平糊。','1t 2t 3t  1m 2m 3m  4s 5s 6s  7m 8m 9m  2s 3s 4s  5t 5t'],
+['無字花大平','15 番','冇花、冇番子嘅平糊，已包無字，唔再另計無字花同平糊。','1t 2t 3t  1m 2m 3m  4s 5s 6s  7m 8m 9m  2s 3s 4s  5t 5t'],
 ['槓／暗槓','1／2 番','每組槓 +1 番，暗槓 +2 番。','5m 5m 5m 5m'],
 ['搶槓','5 番','食其他三家加槓嗰隻牌；十三么可以搶暗槓，搶唔到就企糊（見最底流程備註）。','7t-hl-h'],
 ['門清','5 番','冇上、冇碰；槓唔影響門清。','2m 3m 4m  3t 4t 5t  4s 5s 6s'],
@@ -2742,22 +1897,22 @@ var FAN_TABLE=[
 ['叮','10 番','自己回合叫糊時宣告叮，打出嘅牌橫放做記號；叮咗之後鎖牌自動打，唔可以轉章、上、碰、槓，有食糊牌出現會自動食。','east-h'],
 ['叮即','20 番','叮牌後一巡內食糊，或者下一次摸牌就自摸。','7m-h'],
 ['叮銃','5 番','食其他三家叮牌嗰陣橫放嘅牌。','east-hl-h'],
-['自摸','1 番','自己摸到食糊嘅牌。','9s-hl'],
-['門清自摸','7 番','門清狀態下自摸，代替門清同自摸分開計。','9s-hl'],
+['自摸','1 番','自己摸到食糊嘅牌；必定門清嘅牌型（十三么、坎坎糊、嚦咕嚦咕、十六不搭、天糊、地糊、天叮、地叮等）自摸計 2 番，唔計門清自摸。','9s-hl'],
+['門清自摸','7 番','門清狀態下自摸，代替門清同自摸分開計；必定門清嘅牌型唔計呢項，自摸改計 2 番。','9s-hl'],
 ['莊家','1 番','莊家食糊，或者出銃俾人食糊嗰陣加 1 番。','east-hl'],
 ['連莊','1、3、5、7… 番','莊家連續食糊或流局就連莊，食糊或出銃時加 2n+1 番（連得越耐加得越多）。','east-hl']
 ]},
 {cat:'特殊食法',items:[
-['天叮','60 番','第一次摸牌之前就叮牌，唔再另計門清。','east-h'],
-['地叮','40 番','第一次摸牌之後即刻叮牌，唔再另計門清。','east-h'],
+['天叮','60 番','第一次摸牌之前就叮牌，必定門清，唔再另計門清；自摸計 2 番。','east-h'],
+['地叮','40 番','第一次摸牌之後即刻叮牌，必定門清，唔再另計門清；自摸計 2 番。','east-h'],
 ['花上自摸','3 番','補花之後摸到食糊牌自摸；門清花上自摸 9 番。','f1  5m-hl'],
 ['槓上自摸','5 番','槓完補牌自摸；門清槓上自摸 11 番。','5m 5m 5m 5m  6t-hl'],
 ['海底撈月','30 番','摸到牌牆最後一隻牌自摸。','9s-hl'],
 ['河底撈魚','20 番','食牌牆摸完之後打出嘅最後一隻牌。','9s-hl-h'],
 ['一炮雙響','5 番','同一隻牌兩位玩家同時食糊，每位食糊者另加 5 番。','5t-h'],
 ['一炮三響','15 番','同一隻牌三位玩家同時食糊，每位食糊者另加 15 番。','5t-h'],
-['天糊','160 番','莊家起手已經食糊自摸，唔再另計門清。','2m 3m 4m  5t 6t 7t  8s 8s 8s'],
-['地糊','120 番','閒家食莊家打出嘅第一隻牌，唔再另計門清。','5t-h'],
+['天糊','160 番','莊家起手已經食糊自摸；天糊必定門清及自摸，唔計門清自摸 7 番，自摸計 2 番。','2m 3m 4m  5t 6t 7t  8s 8s 8s'],
+['地糊','120 番','閒家食莊家打出嘅第一隻牌，必定門清，唔再另計門清。','5t-h'],
 ['人糊／四隻內','80 番','食糊嗰陣牌池入面得四隻牌或以下（食糊牌唔計）。','2m  5t  8s  3t  9m-h'],
 ['七隻內','20 番','食糊嗰陣牌池入面得七隻牌或以下（食糊牌唔計），同四隻內只計最高一項。','2m  5t  8s  3t  6m  9s  4s  4t-h'],
 ['十隻內','10 番','食糊嗰陣牌池入面得十隻牌或以下（食糊牌唔計），同四隻內、七隻內只計最高一項。','2m  5t  8s  3t  6m  9s  4t  7s  1m  6t  9m-h'],
@@ -2791,7 +1946,7 @@ var FAN_TABLE=[
 ['四暗刻','40 番','四組暗刻。','east east east  5m 5m 5m  red red red  9s 9s 9s'],
 ['五暗刻','120 番','五組暗刻。','east east east  5m 5m 5m  red red red  9s 9s 9s  west west west'],
 ['對對糊','40 番','五組全部係刻子或槓，可以再加暗刻番。','1t 1t 1t-h  7s 7s 7s  5m 5m 5m  red red red  west west west  9t 9t'],
-['坎坎糊','160 番','五暗刻而且冇槓，唔再另計對對糊同門清；叫對碰必須自摸，叫獨獨可以食出。','1t 1t 1t  7s 7s 7s  5m 5m 5m  red red red  west west west  9t 9t']
+['坎坎糊','160 番','五暗刻而且冇槓，必定門清，唔再另計對對糊同門清，自摸計 2 番；叫對碰必須自摸，叫獨獨可以食出。','1t 1t 1t  7s 7s 7s  5m 5m 5m  red red red  west west west  9t 9t']
 ]},
 {cat:'一色',items:[
 ['混一色','40 番','由番子加萬筒索其中一門組成。','1m 2m 3m  3m 4m 5m  4m 5m 6m  7m 7m 7m  east east east  west west'],
@@ -2858,17 +2013,17 @@ var FAN_TABLE=[
 ['三風','小 20／大 40 番','東、南、西、北其中三門刻子或槓；其中一組做眼就係小三風。','east east east  south south south  west west  或  west west west'],
 ['四喜','小 80／大 160 番','東、南、西、北四門刻子或槓；其中一組做眼就係小四喜。','east east east  south south south  west west west  north north  或  north north north']
 ]},
-{cat:'嚦咕嚦咕',note:'門清限定。',items:[
+{cat:'嚦咕嚦咕',note:'門清限定：唔另計門清，自摸計 2 番。',items:[
 ['嚦咕嚦咕','50 番','七對加一組刻子（八對半）。','1m 1m  5m 5m  9m 9m  2t 2t  3t 3t  8s 8s  9s 9s 9s  red red-h'],
 ['純正嚦咕','70 番','八對半而且叫八飛：八對入面任何一隻都食得，食入變刻子。','1m 1m-hl  5m 5m-hl  9m 9m-hl  2t 2t-hl  3t 3t-hl  8s 8s-hl  9s 9s-hl  red red-hl'],
-['嚦咕雙食','兩邊相加','門清、暗雙般高加對碰，同時滿足嚦咕同一般牌型，兩邊番數分開計再相加。','1s 1s  2s 2s  3s 3s  4m 4m  5m 5m  6m 6m  7t 7t  8t 8t  7t-h']
+['嚦咕雙食','兩邊相加','門清、暗雙般高加對碰，同時滿足嚦咕同一般牌型，兩邊番數分開計再相加；自摸嗰陣兩邊各計自摸 2 番，唔計門清自摸。','1s 1s  2s 2s  3s 3s  4m 4m  5m 5m  6m 6m  7t 7t  8t 8t  7t-h']
 ]},
-{cat:'十六不搭',note:'門清限定。',items:[
+{cat:'十六不搭',note:'門清限定：唔另計門清，自摸計 2 番。',items:[
 ['十六不搭','50 番','七隻番子各一隻，萬筒索每門三隻而且數字相差最少三；十六隻入面一隻做眼。','1m 4m 8m  2t 6t 9t  1s 5s 8s  east south west north red green white  east-h'],
 ['十六不搭三相逢','65 番','萬筒索三門嘅三隻數字完全相同嘅十六不搭。','1m 4m 8m  1t 4t 8t  1s 4s 8s  east south west north red green white  1m-h'],
 ['純正十六不搭','70 番','萬筒索三門分別係一四七、二五八、三六九嘅十六不搭。','2m 5m 8m  1t 4t 7t  3s 6s 9s  east south west north red green white  2m-h']
 ]},
-{cat:'十三么',note:'門清限定，可以再加混全帶么。',items:[
+{cat:'十三么',note:'門清限定：唔另計門清，自摸計 2 番；可以再加混全帶么。',items:[
 ['十三么','130 番','一、九同七隻番子各一隻，其中一隻做眼，再加一組暗刻或順子；叫一至兩飛。','1m 9m  1t 9t  1s 9s  5m 6m 7m  east east west north red green white  south-h'],
 ['純正十三么','150 番','十三么而且叫十三飛：一、九同七隻番子十三隻全部都食得。','1m 9m  1t 9t  1s 9s  5m 6m 7m  east south west north red green white']
 ]}
@@ -2971,7 +2126,11 @@ function showLaPi(){
 }
 
 document.addEventListener('DOMContentLoaded',function(){
-  document.getElementById('btn-new').addEventListener('click',function(){hideModal();newGame();});
+  document.getElementById('btn-new').addEventListener('click',confirmNewGame);
+  // 開新局確認: 㩒彈窗出面即取消 (其他彈窗唔受影響)
+  document.getElementById('modal').addEventListener('click',function(e){
+    if(modalIsNewGameConfirm&&e.target===this)hideModal();
+  });
   document.getElementById('log-panel').addEventListener('click',function(e){
     var wrap=document.getElementById('log-wrap');
     if(!wrap.classList.contains('open')){setLogDrawer(true);return;}
@@ -2996,6 +2155,7 @@ document.addEventListener('DOMContentLoaded',function(){
   document.addEventListener('keydown',function(e){
     if(e.key==='Escape'&&document.getElementById('fan-drawer').classList.contains('open'))closeFanDrawer();
     if(e.key==='Escape'&&document.getElementById('log-wrap').classList.contains('open'))setLogDrawer(false);
+    if(e.key==='Escape'&&modalIsNewGameConfirm)hideModal();
   });
   document.getElementById('btn-sound').addEventListener('click',function(){
     soundOn=!soundOn;
