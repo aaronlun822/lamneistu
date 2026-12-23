@@ -995,6 +995,13 @@ function playDealInSound(){
 }
 
 var G=null;
+// 每局一個唯一編號: 開新局/下一局之後, 上一局未觸發嘅計時器 (AI摸打、
+// 結算上碰等) 全部失效, 唔會喺新局入面重複摸牌/打牌搞到大相公/小相公。
+var handSeq=0;
+function later(fn,ms){
+  var tok=G?G.token:0;
+  setTimeout(function(){if(G&&G.token===tok)fn();},ms);
+}
 function newGame(){
   G={
     players:NAMES.map(function(n,i){return{
@@ -1065,6 +1072,9 @@ function dealerFan(){ return dealerFanForStreak(G.streak); } // 1,3,5,7
 function menqingOf(p){ return isMenqing(p.melds); }
 
 function startHand(){
+  G.token=++handSeq;
+  G.resolvedDiscard=-1;
+  showActions([]);
   G.handNo++;
   logExpanded={}; // 新一局開始: 上一局事件摺疊, 要手動㩒開先睇到
   G.phase='idle';
@@ -1102,7 +1112,7 @@ function startHand(){
   G.turn=G.dealer;
   render();
   playRoundStartSound();
-  setTimeout(function(){beginTurn(G.dealer,true);},450);
+  later(function(){beginTurn(G.dealer,true);},450);
 }
 function transferAll(to,amt){ // 其餘三家各俾 to
   G.players.forEach(function(p,i){ if(i!==to){p.score-=amt;G.players[to].score+=amt;} });
@@ -1152,6 +1162,9 @@ function onFlowerDrawn(pIdx){
 // 摸一隻 (花自動補), 回傳摸到嘅牌或 null(流局)
 function drawFor(pIdx,kind){
   var p=G.players[pIdx];
+  // 摸牌前手牌一定係 16-3×副露組數 (即 %3==1); 唔係就係重複摸牌,
+  // 直接擋住, 唔俾大相公出現。
+  if(p.hand.length%3!==1)return p.lastDrawn;
   // 碰過水: 同一巡內唔碰嗰隻牌, 要等自己摸牌後先解除 (淨係嗰隻牌)
   if(p.passPung&&p.passPung.length){
     if(pIdx===0)log('你摸牌，碰過水解除。');
@@ -1195,15 +1208,20 @@ function robsDarkKongAsSapSaam(pIdx,tile){
 }
 function beginTurn(pIdx,isFirst){
   if(G.handOver)return;
-  G.turn=pIdx;
+  // 只可以由開局(idle)或者有人打完牌(discarded)進入摸牌; 其他階段
+  // 再入嚟即係重複觸發, 擋住唔摸多隻。
+  if(G.phase!=='idle'&&G.phase!=='discarded')return;
   var p=G.players[pIdx];
+  if(p.hand.length%3!==1)return;
+  G.phase='turn';
+  G.turn=pIdx;
   var wasWaitingBeforeDraw = p.hand.length%3===1 && waitingTiles(p.hand,p.melds).length>0;
   var t=drawFor(pIdx,'normal');
   if(t===null){endDrawGame();return;}
   if(!G.firstDrawDone[pIdx]){p.waitingAtStart=wasWaitingBeforeDraw;G.firstDrawDone[pIdx]=true;}
   render();
   if(pIdx===0)humanTurn();
-  else setTimeout(function(){aiTurn(pIdx);},650);
+  else{setHint(NAMES[pIdx]+' 摸打中…');later(function(){aiTurn(pIdx);},650);}
 }
 // 自己回合嘅動作掣: 自摸/槓/叮。手牌有四隻一樣 (暗槓)、或者碰咗之後
 // 手牌仲有嗰隻 (補槓), 每個自己回合都一定有槓掣 (金色主掣, 右下角),
@@ -1221,26 +1239,26 @@ function humanActs(){
   return acts;
 }
 function humanTurn(){
+  if(G.handOver||G.turn!==0)return;
+  if(G.players[0].hand.length%3!==2)return;
   G.phase='humanDiscard';
   var p=G.players[0];
   if(p.qiHu){
     // 企糊: 整局摸打, 不能換手牌, 不能食糊, 自動打摸到嗰隻
-    var qiHandNo=G.handNo;
     showActions([]);
     setHint('企糊中，自動摸打…');
-    setTimeout(function(){if(G.handNo===qiHandNo&&!G.handOver)doDiscard(0,p.lastDrawn);},500);
+    later(function(){if(!G.handOver)doDiscard(0,p.lastDrawn);},500);
     render();return;
   }
   if(p.ding){
     // 叮後鎖牌: 摸到食糊牌自動自摸, 無得揀唔食; 否則自動打摸到嗰隻
-    var handNo=G.handNo;
     showActions([]);
     if(canWinNow(0)&&!p.passWin){
       setHint('叮牌後自動自摸！');
-      setTimeout(function(){if(G.handNo===handNo&&!G.handOver)declareSelfWin(0);},700);
+      later(function(){if(!G.handOver)declareSelfWin(0);},700);
     }else{
       setHint('叮牌中，自動打牌…');
-      setTimeout(function(){if(G.handNo===handNo&&!G.handOver)doDiscard(0,p.lastDrawn);},500);
+      later(function(){if(!G.handOver)doDiscard(0,p.lastDrawn);},500);
     }
     render();return;
   }
@@ -1261,6 +1279,9 @@ function kongOptions(pIdx){
 }
 function doKong(pIdx,opt){
   var p=G.players[pIdx];
+  // 槓掣㩒多下/舊掣: 嗰個槓已經唔成立就唔好再槓多次再摸多隻
+  if(p.hand.length%3!==2)return;
+  if(!kongOptions(pIdx).some(function(o){return o.type===opt.type&&o.tile===opt.tile;}))return;
   if(opt.type==='add'){
     // 搶槓檢查
     var robbers=[];
@@ -1273,7 +1294,7 @@ function doKong(pIdx,opt){
       // 叮後自動搶槓食糊, 無得揀唔食
       var robHandNo=G.handNo;
       showActions([]);setHint('叮牌後自動搶槓食糊！');render();
-      setTimeout(function(){
+      later(function(){
         if(G.handNo===robHandNo&&!G.handOver)resolveWins(robbers,opt.tile,pIdx,'qiangGang');
       },650);
       return;
@@ -1305,7 +1326,7 @@ function doKong(pIdx,opt){
     if(pIdx!==0&&human.ding&&darkRobbers.indexOf(0)>=0){
       var darkRobHandNo=G.handNo;
       showActions([]);setHint('叮牌後自動搶暗槓食糊！');render();
-      setTimeout(function(){
+      later(function(){
         if(G.handNo===darkRobHandNo&&!G.handOver)resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');
       },650);
       return;
@@ -1341,10 +1362,12 @@ function doKong(pIdx,opt){
 function finishKong(pIdx,opt){
   var p=G.players[pIdx];
   if(opt.type==='dark'){
+    if(p.hand.filter(function(t){return t===opt.tile;}).length!==4)return;
     p.hand=p.hand.filter(function(t){return t!==opt.tile;});
     p.melds.push({kind:'kong',tile:opt.tile,kongType:'dark',claimed:null});
     log(NAMES[pIdx]+' 暗槓 '+tileName(opt.tile));
   }else{
+    if(p.hand.indexOf(opt.tile)<0)return;
     p.hand.splice(p.hand.indexOf(opt.tile),1);
     var m=p.melds.find(function(x){return x.kind==='trip'&&x.tile===opt.tile;});
     m.kind='kong';m.kongType='add';
@@ -1354,13 +1377,16 @@ function finishKong(pIdx,opt){
   render();
   if(t===null){endDrawGame();return;}
   if(pIdx===0)humanTurn();
-  else setTimeout(function(){aiTurn(pIdx);},600);
+  else{setHint(NAMES[pIdx]+' 摸打中…');later(function(){aiTurn(pIdx);},600);}
 }
 function declareSelfWin(pIdx){
   resolveWins([pIdx],G.players[pIdx].lastDrawn,null,null);
 }
 function doDiscard(pIdx,tile,isDingDiscard){
   var p=G.players[pIdx];
+  // 唔係自己回合、或者手牌唔係摸完牌嘅隻數 (%3==2), 一律唔打:
+  // 舊計時器/重複觸發唔可以令任何一家變小相公。
+  if(G.handOver||G.turn!==pIdx||p.hand.length%3!==2)return;
   var idx=p.hand.indexOf(tile);
   if(idx<0)return;
   G.phase='discarded'; // 打完牌唔再係自己摸打階段, 動作掣唔會俾 render 補返出嚟
@@ -1377,7 +1403,7 @@ function doDiscard(pIdx,tile,isDingDiscard){
   log(NAMES[pIdx]+' 打 '+tileName(tile)+(isDingDiscard?'（叮）':''));
   playDiscardSound();
   render();
-  setTimeout(function(){resolveClaims(pIdx,tile,isDingDiscard);},pIdx===0?250:450);
+  later(function(){resolveClaims(pIdx,tile,isDingDiscard);},pIdx===0?250:450);
 }
 // 碰過水: 有得碰(或槓)而唔碰, 同一巡內嗰隻牌唔可以再碰/槓,
 // 要等自己摸牌後先解除; 其他牌照常可以碰, 食糊/上牌不受影響。
@@ -1416,6 +1442,10 @@ function aiWantsClaim(pIdx,tile,opts){
 }
 function resolveClaims(from,tile,isDingDiscard){
   if(G.handOver)return;
+  // 同一隻打出嘅牌只結算一次上/碰/食, 重複觸發唔會再派多個回合
+  if(!G.lastDiscard||G.lastDiscard.from!==from||G.lastDiscard.tile!==tile)return;
+  if(G.resolvedDiscard===G.discardCount)return;
+  G.resolvedDiscard=G.discardCount;
   var aiWins=[],aiClaim=null;
   for(var i=1;i<4;i++){
     if(i===from)continue;
@@ -1432,7 +1462,7 @@ function resolveClaims(from,tile,isDingDiscard){
     // 叮後有人打出食糊牌: 自動食糊, 無得揀唔食
     var autoWinners=aiWins.concat([0]),autoHandNo=G.handNo;
     showActions([]);setHint('叮牌後自動食糊！');render();
-    setTimeout(function(){
+    later(function(){
       if(G.handNo===autoHandNo&&!G.handOver)resolveWins(autoWinners,tile,from,isDingDiscard?'dingChong':null);
     },650);
     return;
@@ -1473,6 +1503,19 @@ function resolveClaims(from,tile,isDingDiscard){
 }
 function takeClaim(pIdx,want,tile,from){
   var p=G.players[pIdx];
+  // 只可以喺有人打完牌等上/碰嗰陣拎牌, 而且手牌隻數要啱 (%3==1);
+  // 碰/上掣㩒多下唔會拎多次、唔會多一組副露。
+  if(G.handOver||G.phase!=='discarded'||p.hand.length%3!==1)return;
+  if(!G.lastDiscard||G.lastDiscard.from!==from||G.lastDiscard.tile!==tile)return;
+  var need=want==='pung'?[tile,tile]:want==='kong'?[tile,tile,tile]:(want&&want.chow?want.chow:null);
+  if(!need)return;
+  var handCopy=p.hand.slice();
+  for(var ni=0;ni<need.length;ni++){
+    var nidx=handCopy.indexOf(need[ni]);
+    if(nidx<0)return;
+    handCopy.splice(nidx,1);
+  }
+  G.phase='turn';
   if(pIdx===0)G.drawnTile=null;
   G.players[from].discards.pop();G.players[from].discardDing.pop(); // 拎走被上/碰/槓嗰隻
   G.lastDiscard=null;G.pendingClaim=null;
@@ -1495,11 +1538,12 @@ function takeClaim(pIdx,want,tile,from){
   }
   sortTiles(p.hand);render();
   if(pIdx===0)humanTurn();
-  else setTimeout(function(){aiTurn(pIdx);},600);
+  else{setHint(NAMES[pIdx]+' 摸打中…');later(function(){aiTurn(pIdx);},600);}
 }
 function aiTurn(pIdx){
-  if(G.handOver)return;
+  if(G.handOver||G.turn!==pIdx)return;
   var p=G.players[pIdx];
+  if(p.hand.length%3!==2)return;
   if(p.qiHu){doDiscard(pIdx,p.lastDrawn);return;} // 企糊整局摸打
   if(canWinNow(pIdx)&&!p.passWin){declareSelfWin(pIdx);return;}
   if(p.ding){doDiscard(pIdx,p.lastDrawn);return;}
@@ -1572,6 +1616,7 @@ function humanDiscard(tile){
 
 // ===== 結算: 計番 + 拉劈/投降 =====
 function resolveWins(winners,winTile,from,special){
+  if(G.handOver)return;
   G.handOver=true;G.phase='over';showActions([]);
   var selfDraw=from===null;
   var poolTotal=G.players.reduce(function(a,p){return a+p.discards.length;},0);
@@ -1672,6 +1717,7 @@ function doSurrender(i,w){
   render();
 }
 function endDrawGame(){
+  if(G.handOver)return;
   G.handOver=true;G.phase='over';showActions([]);
   log('流局，莊家連莊。');
   render();
@@ -1927,7 +1973,13 @@ function showActions(acts){
     var b=document.createElement('button');
     b.type='button';b.textContent=a.label;
     b.className='action-btn '+actionKind(a.label)+(a.primary?' primary':'');
-    b.addEventListener('click',a.fn);
+    b.addEventListener('click',function(){
+      // 㩒完即刻清走成排掣先做嘢: 過/碰/上/槓㩒多下、或者留低舊掣
+      // 喺其他家回合再㩒, 都唔會重複派回合搞到大相公。
+      if(b.disabled)return;
+      b.disabled=true;el.innerHTML='';
+      a.fn();
+    });
     el.appendChild(b);
   });
 }
@@ -1945,7 +1997,11 @@ function showModal(html,acts){
     var b=document.createElement('button');
     b.type='button';b.textContent=a.label;
     b.className='action-btn'+(a.primary?' primary':'')+(a.danger?' danger':'');
-    b.addEventListener('click',a.fn);
+    b.addEventListener('click',function(){
+      if(b.disabled)return;
+      b.disabled=true;el.innerHTML='';
+      a.fn();
+    });
     el.appendChild(b);
   });
   m.hidden=false;
