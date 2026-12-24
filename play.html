@@ -303,9 +303,21 @@ button{font:inherit;cursor:pointer}
 #actions .action-btn.act-pass{background:linear-gradient(180deg,#5D6774,#454E5A);
   color:#F1F4F7;border-color:rgba(226,232,240,.42)}
 .hand-row{display:flex;gap:10px;align-items:flex-end;margin-top:4px}
-#hand{display:flex;flex-wrap:nowrap;gap:3px;flex:1;min-width:0;padding-top:9px}
-.hand-tile{position:relative;background:none;border:none;padding:1px;border-radius:9px;flex:none}
-.hand-tile .tile{transition:transform .13s ease,box-shadow .13s ease}
+/* 防手機誤撳隔籬牌: 牌身大小不變, 但可撳範圍只係牌中央80%
+   (按鈕闊度=牌闊×.8, 牌面置中溢出兩邊各10%, 牌面本身唔接
+   pointer event, 邊位撳落去只會撳中牌距死區, 唔會打錯牌);
+   牌距同時加大 (視覺牌距由5px加到5-8px, 跟舞台闊度縮放,
+   窄舞台唔加免得手牌溢出)。按鈕收窄吸收咗大部分加闊,
+   手牌總闊只多幾十px以內, 右邊上/碰/食等動作掣 (絕對定位
+   喺手牌右上方) 位置同大小完全唔受影響。左右padding補返
+   第一/最後一隻牌溢出嗰10%, 牌面唔會伸出牌桌。 */
+#hand{display:flex;flex-wrap:nowrap;flex:1;min-width:0;padding-top:9px;
+  gap:calc(var(--hand-w)*.2 + clamp(5px,.65cqw,8px));
+  padding-left:calc(var(--hand-w)*.1);padding-right:calc(var(--hand-w)*.1)}
+.hand-tile{position:relative;background:none;border:none;padding:1px 0;border-radius:9px;
+  flex:none;width:calc(var(--hand-w)*.8);display:flex;justify-content:center}
+.hand-tile .tile{pointer-events:none;flex:none;
+  transition:transform .13s ease,box-shadow .13s ease}
 .hand-tile:hover .tile,.hand-tile:focus-visible .tile{outline:2px solid var(--gold);
   transform:translateY(-4px);box-shadow:0 7px 14px rgba(0,0,0,.36)}
 .hand-tile:focus-visible{outline:none}
