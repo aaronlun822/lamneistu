@@ -249,7 +249,7 @@ button{font:inherit;cursor:pointer}
 .center-wind{font-size:calc(var(--center-size)*.34);font-weight:900;color:var(--gold-hi);
   letter-spacing:.14em;line-height:1;white-space:nowrap}
 .center-wall{flex:1;min-width:0;text-align:center;white-space:nowrap;
-  font-size:calc(var(--center-size)*.5);font-weight:800;color:var(--table-ink);
+  font-size:calc(var(--center-size)*.34);font-weight:800;color:var(--table-ink);
   font-variant-numeric:tabular-nums;line-height:1}
 .center-dice{display:flex;align-items:center;gap:calc(var(--center-size)*.09)}
 .die{display:block;width:var(--die-size);height:var(--die-size);flex:none;
@@ -316,8 +316,8 @@ button{font:inherit;cursor:pointer}
 .hand-tile.drawn{margin-left:14px}
 .hand-tile.drawn .tile{outline:3px solid var(--gold);background:#FBF2D8;
   transform:translateY(-4px);box-shadow:0 7px 16px rgba(0,0,0,.38)}
-/* 食替禁打 (上/碰後今巡唔打得嗰啲牌): 變暗變灰、唔浮起, 一眼分到;
-   㩒落去會出提示解釋, 唔係㩒咗冇反應 */
+/* 食替禁打 (上/碰後今巡唔打得嗰啲牌): 只變暗變灰、唔浮起,
+   唔出文字解釋 */
 .hand-tile.no-discard{cursor:not-allowed}
 .hand-tile.no-discard .tile{opacity:.42;filter:grayscale(.75)}
 .hand-tile.no-discard:hover .tile,.hand-tile.no-discard:focus-visible .tile{
@@ -632,16 +632,16 @@ button{font:inherit;cursor:pointer}
       <div class="center-zone">
         <div id="pool-top" class="pool pool-top" aria-label="對家牌河"></div>
         <div id="pool-left" class="pool pool-left" aria-label="上家牌河"></div>
-        <div class="center-board" id="center-board" aria-label="圈風、牌山剩餘同莊家骰子"></div>
+        <div class="center-board" id="center-board" aria-label="圈風、牌山剩餘與莊家骰子"></div>
         <div id="pool-right" class="pool pool-right" aria-label="下家牌河"></div>
-        <div id="pool-bottom" class="pool pool-bottom" aria-label="你嘅牌河"></div>
+        <div id="pool-bottom" class="pool pool-bottom" aria-label="你的牌河"></div>
       </div>
       <div class="self-zone">
         <div class="self-top">
           <div id="self-info"></div>
           <div id="waits"></div>
           <div id="hint"></div>
-          <div id="self-melds" aria-label="你嘅花同副露"></div>
+          <div id="self-melds" aria-label="你的花與副露"></div>
         </div>
         <div class="hand-row">
           <div id="hand"></div>
@@ -907,7 +907,7 @@ function flowerHTML(f,cls){
 // 點數向骰面中心聚攏 (唔貼邊), 2點上下直排喺中軸、3點斜排、
 // 6點兩列靠得較埋。骰身象牙白配金色內框同厚底邊, 同牌面/牌背同一套風格。
 var DIE_PIPS={
-  1:[[24,24,10,C_RED]],
+  1:[[24,24,8,C_RED]],
   2:[[24,15,5,C_DARK],[24,33,5,C_DARK]],
   3:[[15,15,4.6,C_DARK],[24,24,4.6,C_DARK],[33,33,4.6,C_DARK]],
   4:[[15,15,4.8,C_RED],[33,15,4.8,C_RED],[15,33,4.8,C_RED],[33,33,4.8,C_RED]],
@@ -1076,7 +1076,7 @@ function newGame(){
     firstDrawDone:[false,false,false,false],handOver:false
   };
   logExpanded={};
-  log('新局開始，你做莊。');
+  log('新局開始，你是莊家。');
   startHand();
 }
 // 已手動展開嘅舊局事件 (key=局數); 新一局開始時清空, 上一局即刻摺返埋
@@ -1154,9 +1154,9 @@ function startHand(){
   var ds=dice.slice().sort(function(a,b){return a-b;});
   log('第'+G.handNo+'局 '+WINDCH[G.roundWind]+'圈，莊家：'+NAMES[G.dealer]+'（連莊'+G.streak+'）。莊家擲骰 '+dice.join('、'));
   if(ds[0]===ds[1]&&ds[1]===ds[2]){
-    transferAll(G.dealer,5); log('圍骰！其餘三家各俾莊家 5 番。');
+    transferAll(G.dealer,5); log('圍骰！其餘三家各給莊家 5 番。');
   }else if(ds[1]===ds[0]+1&&ds[2]===ds[1]+1){
-    transferAllFrom(G.dealer,5); log('連骰！莊家俾其餘三家各 5 番。');
+    transferAllFrom(G.dealer,5); log('連骰！莊家給其餘三家各 5 番。');
   }
   // 發牌 16隻, 花即補
   for(var pIdx=0;pIdx<4;pIdx++){
@@ -1187,7 +1187,7 @@ function checkTaiHua(pIdx,silent){
   var hasH=['h1','h2','h3','h4'].every(function(f){return p.flowers.indexOf(f)>=0;});
   if((hasF||hasH)&&!p.taiHua){
     p.taiHua=true; transferAll(pIdx,5);
-    log(NAMES[pIdx]+' 一台花！其餘三家各俾 5 番，之後每摸一隻花再收每家 2 番。');
+    log(NAMES[pIdx]+' 一台花！其餘三家各給 5 番，之後每摸一隻花再收每家 2 番。');
     return true;
   }
   return false;
@@ -1297,7 +1297,7 @@ function humanActs(){
   kongOptions(0).forEach(function(opt){
     acts.push({label:opt.label,primary:true,fn:function(){doKong(0,opt);}});
   });
-  if(canDing(0))acts.push({label:G.dingArmed?'叮：揀一隻打（再㩒取消）':'叮',fn:function(){
+  if(canDing(0))acts.push({label:G.dingArmed?'叮：選一隻牌打出（再按一次取消）':'叮',fn:function(){
     G.dingArmed=!G.dingArmed;humanTurn();
   },primary:G.dingArmed});
   return acts;
@@ -1327,9 +1327,7 @@ function humanTurn(){
     render();return;
   }
   showActions(humanActs());
-  var hint=canWinNow(0)?'你可以自摸，或者揀一隻牌打。':'揀一隻牌打。';
-  if(p.noDiscard&&p.noDiscard.length)
-    hint+='食替禁打：今巡唔可以打'+p.noDiscard.map(tileName).join('、')+'。';
+  var hint=canWinNow(0)?'你可以自摸，或者選一隻牌打出。':'選一隻牌打出。';
   setHint(hint);
   render();
 }
@@ -1371,7 +1369,7 @@ function doKong(pIdx,opt){
       showActions([
         {label:'搶槓食糊！',fn:function(){resolveWins(robbers,opt.tile,pIdx,'qiangGang');},primary:true},
         {label:'過',fn:function(){
-          G.players[0].passWin=true;log('你放棄搶槓食糊，食糊過水：今巡唔可以再食，直到自己打出一隻非食糊牌先解除。');
+          G.players[0].passWin=true;log('你放棄搶槓食糊，食糊過水：本巡不可以再食，直到自己打出一隻非食糊牌才解除。');
           var others=robbers.filter(function(i){return i!==0;});
           if(others.length)resolveWins(others,opt.tile,pIdx,'qiangGang');
           else finishKong(pIdx,opt);
@@ -1413,13 +1411,13 @@ function doKong(pIdx,opt){
             else finishKong(pIdx,opt);
           }
         }},
-        {label:'唔搶',fn:function(){
+        {label:'不搶',fn:function(){
           G.pendingClaim=null;
           if(darkRobbers.length)resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');
           else finishKong(pIdx,opt);
         }}
       ]);
-      setHint(NAMES[pIdx]+' 暗槓，你叫十三么，要唔要搶暗槓？搶唔到會企糊。');
+      setHint(NAMES[pIdx]+' 暗槓，你叫十三么，是否要搶暗槓？搶不到會企糊。');
       render();return;
     }
     if(darkRobbers.length){resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');return;}
@@ -1467,7 +1465,7 @@ function doDiscard(pIdx,tile,isDingDiscard){
   // 食糊過水解除: 自己打出一隻非食糊牌 (唔係剩低手牌嘅叫糊牌) 即時解除;
   // 打食糊牌唔解除。解除後下一家打食糊牌已經可以再食。
   if(p.passWin){
-    if(passWinClearsOnDiscard(p.hand,p.melds,tile)){p.passWin=false;log(NAMES[pIdx]+' 打出非食糊牌，食糊過水即時解除。');}
+    if(passWinClearsOnDiscard(p.hand,p.melds,tile)){p.passWin=false;log(NAMES[pIdx]+' 打出非食糊牌，食糊過水立即解除。');}
   }
   log(NAMES[pIdx]+' 打 '+tileName(tile)+(isDingDiscard?'（叮）':''));
   // 追牌: 同一巡四家依次跟打同一隻牌, 先打嗰家即刻賠每家一底 5 番。
@@ -1496,7 +1494,7 @@ function markPassPung(pIdx,tile){
   if(!p.passPung)p.passPung=[];
   if(p.passPung.indexOf(tile)>=0)return;
   p.passPung.push(tile);
-  if(pIdx===0)log('你唔碰 '+tileName(tile)+'，碰過水：今巡唔可以再碰 '+tileName(tile)+'，要等自己摸牌後先解除。');
+  if(pIdx===0)log('你不碰 '+tileName(tile)+'，碰過水：本巡不可以再碰 '+tileName(tile)+'，須等自己摸牌後才解除。');
 }
 // 上/碰/槓/食選項判斷喺引擎 claimOptionsFor (過水、叮、企糊一併處理)
 function claimOptions(pIdx,tile,from){
@@ -1560,7 +1558,7 @@ function resolveClaims(from,tile,isDingDiscard){
     }});
     // 有得食糊而揀上/碰/槓, 都係放棄食糊: 食糊過水, 打非食糊牌先解除
     var claimInsteadOfWin=function(){
-      if(humanOpts.win){G.players[0].passWin=true;log('你放棄食糊，食糊過水：今巡唔可以再食，直到自己打出一隻非食糊牌先解除。');}
+      if(humanOpts.win){G.players[0].passWin=true;log('你放棄食糊，食糊過水：本巡不可以再食，直到自己打出一隻非食糊牌才解除。');}
     };
     if(humanOpts.kong&&!aiWins.length)acts.push({label:'槓',primary:true,fn:function(){claimInsteadOfWin();takeClaim(0,'kong',tile,from);}});
     if(humanOpts.pung&&!aiWins.length)acts.push({label:'碰',fn:function(){claimInsteadOfWin();takeClaim(0,'pung',tile,from);}});
@@ -1570,7 +1568,7 @@ function resolveClaims(from,tile,isDingDiscard){
       });
     }
     acts.push({label:'過',fn:function(){
-      if(humanOpts.win){G.players[0].passWin=true;log('你放棄食糊，食糊過水：今巡唔可以再食、摸到食糊牌都唔可以自摸，直到自己打出一隻非食糊牌先解除。');}
+      if(humanOpts.win){G.players[0].passWin=true;log('你放棄食糊，食糊過水：本巡不可以再食、摸到食糊牌也不可以自摸，直到自己打出一隻非食糊牌才解除。');}
       if(humanOpts.pung||humanOpts.kong)markPassPung(0,tile);
       G.pendingClaim=null;
       if(aiWins.length)resolveWins(aiWins,tile,from,isDingDiscard?'dingChong':null);
@@ -1578,7 +1576,7 @@ function resolveClaims(from,tile,isDingDiscard){
       else beginTurn((from+1)%4);
     }});
     showActions(acts);
-    setHint(NAMES[from]+' 打 '+tileName(tile)+'，你要唔要？');
+    setHint(NAMES[from]+' 打 '+tileName(tile)+'，你是否要？');
     render();return;
   }
   if(aiWins.length){resolveWins(aiWins,tile,from,isDingDiscard?'dingChong':null);return;}
@@ -1698,16 +1696,13 @@ function humanDiscard(tile){
   if(G.phase!=='humanDiscard'||G.turn!==0||G.handOver)return;
   var p=G.players[0];
   // 食替禁打: 上/碰後今巡唔打得同一隻牌, 上牌亦唔打得另一邊嘅牌;
-  // 㩒中禁打牌出提示, 唔好靜靜雞冇反應
-  if(p.noDiscard&&p.noDiscard.indexOf(tile)>=0){
-    setHint('食替禁打：上／碰後今巡唔可以打'+tileName(tile)+'，揀其他牌打。');
-    return;
-  }
+  // 禁打牌只變暗提示, 㩒中唔出文字解釋, 直接唔受理
+  if(p.noDiscard&&p.noDiscard.indexOf(tile)>=0)return;
   if(!canDiscardNow(p,tile))return;
   if(G.dingArmed){
     var rest=p.hand.slice();rest.splice(rest.indexOf(tile),1);
     if(waitingTiles(rest,p.melds).length===0){
-      setHint('打 '+tileName(tile)+' 之後未叫糊，唔可以叮。揀另一隻，或者取消叮。');
+      setHint('打 '+tileName(tile)+' 之後未叫糊，不可以叮。選另一隻，或者取消叮。');
       return;
     }
     declareDing(0);G.dingArmed=false;
@@ -1788,12 +1783,12 @@ function applyLaPi(payments,winners){
   });
   return res.events.map(function(ev){
     if(ev.type==='settle')
-      return '拉劈結清：'+NAMES[ev.debtor]+' 俾 '+NAMES[ev.creditor]+' '+fmt(ev.amt)+' 番。';
+      return '拉劈結清：'+NAMES[ev.debtor]+' 給 '+NAMES[ev.creditor]+' '+fmt(ev.amt)+' 番。';
     if(ev.type==='la')
       return '拉：'+NAMES[ev.payer]+' 舊債 '+fmt(ev.oldDebt)+' ×1.5 ＋ 新番 '+ev.fan+
              '，累積欠 '+NAMES[ev.payee]+' '+fmt(ev.newDebt)+' 番（未結算）。';
     if(ev.type==='pi')
-      return '劈：'+NAMES[ev.payee]+' 即刻俾一半舊債 '+fmt(ev.half)+' 番俾 '+NAMES[ev.payer]+
+      return '劈：'+NAMES[ev.payee]+' 立即給一半舊債 '+fmt(ev.half)+' 番給 '+NAMES[ev.payer]+
              '；新局 '+NAMES[ev.payer]+' 欠 '+NAMES[ev.payee]+' '+ev.fan+' 番累積。';
     return NAMES[ev.payer]+' 欠 '+NAMES[ev.payee]+' '+ev.fan+' 番（拉劈，未結算）。';
   });
@@ -1824,7 +1819,7 @@ function doSurrender(i,w){
   G.debt[i][w]=0;G.laCount[i][w]=0;
   G.players[i].surrenderNext[w]=(G.players[i].surrenderNext[w]||3)+3;
   G.players[i].lossStreak[w]=0;
-  log(NAMES[i]+' 投降，即刻結算俾 '+NAMES[w]+' '+fmt(amt)+' 番。');
+  log(NAMES[i]+' 投降，立即結算給 '+NAMES[w]+' '+fmt(amt)+' 番。');
   render();
 }
 function endDrawGame(){
@@ -1832,7 +1827,7 @@ function endDrawGame(){
   G.handOver=true;G.phase='over';showActions([]);G.chase=null;
   log('流局，莊家連莊。');
   render();
-  showModal('<h2>流局</h2><p>莊家 '+NAMES[G.dealer]+' 連莊（連莊番下局 '+(dealerFan()+2)+'）。拉劈保留。</p>',
+  showModal('<h2>流局</h2><p>莊家 '+NAMES[G.dealer]+' 連莊（下局連莊番 '+(dealerFan()+2)+'）。拉劈保留。</p>',
     [{label:'下一局',primary:true,fn:function(){hideModal();advanceDealer(true);}}]);
 }
 function advanceDealer(dealerKept){
@@ -1841,7 +1836,7 @@ function advanceDealer(dealerKept){
     if(G.dealer===0){
       G.roundWind++;
       if(G.roundWind>3){
-        showModal('<h2>四圈打完</h2><p>東南西北四圈完成。繼續就由東圈再開始，分數同拉劈保留。</p>',
+        showModal('<h2>四圈打完</h2><p>東南西北四圈完成。繼續則由東圈重新開始，分數與拉劈保留。</p>',
           [{label:'繼續（東圈）',primary:true,fn:function(){G.roundWind=0;hideModal();startHand();}},
            {label:'開新局',fn:function(){hideModal();newGame();}}]);
         render();return;
@@ -1872,7 +1867,7 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile){
         p.flowers.map(function(f){return flowerHTML(f,'small');}).join('')+'</span>':'');
     html+='<div class="settle-win">'+
       (results.length>1?'<div class="settle-winner">'+NAMES[r.winner]+'</div>':'')+
-      '<div class="settle-tiles" aria-label="'+NAMES[r.winner]+'手牌、副露同花">'+
+      '<div class="settle-tiles" aria-label="'+NAMES[r.winner]+'手牌、副露與花">'+
       '<div class="settle-row settle-row-hand">'+handHTML+'</div>'+
       (meldRowHTML?'<div class="settle-row settle-row-meld">'+meldRowHTML+'</div>':'')+
       '</div>';
@@ -1894,7 +1889,7 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile){
   var acts=[];
   // 投降: 你可揀, AI 自動
   surrenderEligible(0).forEach(function(w){
-    acts.push({label:'投降結算俾'+NAMES[w]+'（'+fmt(G.debt[0][w])+'番）',fn:function(){
+    acts.push({label:'投降結算給'+NAMES[w]+'（'+fmt(G.debt[0][w])+'番）',fn:function(){
       doSurrender(0,w);showSettlement(results,payments,settleLog,selfDraw,from,winTile);
     }});
   });
@@ -2045,14 +2040,14 @@ function render(){
   if(drawnIdx>=0){
     handTiles.splice(drawnIdx,1);
     drawnHTML='<button type="button" class="hand-tile drawn" data-tile="'+G.drawnTile+
-      '" aria-label="摸到嘅'+tileName(G.drawnTile)+'，打'+tileName(G.drawnTile)+'">'+tileHTML(G.drawnTile,'big')+'</button>';
+      '" aria-label="摸到的'+tileName(G.drawnTile)+'，打'+tileName(G.drawnTile)+'">'+tileHTML(G.drawnTile,'big')+'</button>';
   }
   document.getElementById('hand').innerHTML=handTiles.map(function(t){
-    // 食替禁打嗰啲變暗 (唔用 disabled: 㩒落去要出提示解釋點解唔打得)
+    // 食替禁打嗰啲只變暗提示, 唔出文字解釋
     var blocked=p.noDiscard&&p.noDiscard.indexOf(t)>=0;
     return '<button type="button" class="hand-tile'+(blocked?' no-discard':'')+
       '" data-tile="'+t+'"'+(blocked?' aria-disabled="true"':'')+
-      ' aria-label="'+(blocked?tileName(t)+'，食替禁打，今巡唔可以打':'打'+tileName(t))+'">'+
+      ' aria-label="'+(blocked?tileName(t)+'，本巡不可打出':'打'+tileName(t))+'">'+
       tileHTML(t,'big')+'</button>';
   }).join('')+drawnHTML;
   document.querySelectorAll('.hand-tile').forEach(function(btn){
@@ -2078,7 +2073,7 @@ function setHint(msg){document.getElementById('hint').textContent=msg;}
 // 動作掣底色跟動作類型 (見 CSS act-*): 食糊/自摸紅、槓金、碰藍、
 // 上青、叮紫、過灰。搶槓食糊/搶暗槓屬食糊, 要喺槓之前判斷。
 function actionKind(label){
-  if(label==='過'||label==='唔搶')return 'act-pass';
+  if(label==='過'||label==='不搶')return 'act-pass';
   if(/食糊|自摸|搶/.test(label))return 'act-win';
   if(label.indexOf('槓')>=0)return 'act-kong';
   if(label.indexOf('碰')===0)return 'act-pung';
@@ -2136,9 +2131,9 @@ function confirmNewGame(){
   var debtTotal=0;
   for(var a=0;a<4;a++)for(var b=0;b<4;b++)debtTotal+=G.debt[a][b];
   showModal('<h2>開新局？</h2>'+
-    '<p>而家係'+WINDCH[G.roundWind]+'圈第'+G.handNo+'局。開新局會清走四家分數'+
-    (debtTotal>0?'同拉劈（共 '+fmt(debtTotal)+' 番未結算）':'同拉劈紀錄')+
-    '，唔可以復原。</p>',
+    '<p>現在是'+WINDCH[G.roundWind]+'圈第'+G.handNo+'局。開新局會清除四家分數'+
+    (debtTotal>0?'與拉劈（共 '+fmt(debtTotal)+' 番未結算）':'與拉劈紀錄')+
+    '，無法復原。</p>',
     [{label:'取消',primary:true,fn:hideModal},
      {label:'確認開新局',danger:true,fn:function(){hideModal();newGame();}}]);
   modalIsNewGameConfirm=true;
@@ -2150,153 +2145,153 @@ function confirmNewGame(){
 // f1-f4=春夏秋冬 h1-h4=梅蘭菊竹; 雙空格分組; -h=橫放(食糊牌/叮牌); -hl=金框重點牌
 var FAN_TABLE=[
 {cat:'一般',items:[
-['底','5 番','每副食糊嘅基本番，任何牌型都計。','5m-h'],
-['花','每隻 2 番','每隻花 +2 番；冇花就計無花 +2 番。','f1  h1'],
-['字','每刻 2 番','每組番子刻子或槓 +2 番，番子眼唔計；三元、三風、四喜、字一色入面嘅番子刻唔再另計字。','east east east  red red red'],
-['無字','2 番','成副牌冇任何番子（東、南、西、北、中、發、白都冇），有花照計；冇花嗰陣計無字花，唔再另計無字。有缺一門、缺五或斷么嗰陣唔再額外計無字。','f1  2m 3m 4m  5t 5t'],
-['無字花','8 番','冇花、冇番子，已包無字同無花，唔再另計；有缺一門、缺五或斷么照計。','2m 3m 4m  5t 6t 7t  8s 8s'],
-['平糊','5 番','五組順子加一對眼，冇刻子；番子可以做眼。','1t 2t 3t  1m 2m 3m  4s 5s 6s  7m 8m 9m  2s 3s 4s  east east'],
-['無字花大平','15 番','冇花、冇番子嘅平糊，已包無字，唔再另計無字花同平糊。','1t 2t 3t  1m 2m 3m  4s 5s 6s  7m 8m 9m  2s 3s 4s  5t 5t'],
+['底','5 番','每副食糊的基本番，任何牌型都計算。','5m-h'],
+['花','每隻 2 番','每隻花 +2 番；沒有花就計算無花 +2 番。','f1  h1'],
+['字','每刻 2 番','每組番子刻子或槓 +2 番，番子眼不計算；三元、三風、四喜、字一色中的番子刻不再另外計算字。','east east east  red red red'],
+['無字','2 番','整副牌沒有任何番子（東、南、西、北、中、發、白都沒有），有花仍計算；沒有花時計算無字花，不再另外計算無字。有缺一門、缺五或斷么時，不再額外計算無字。','f1  2m 3m 4m  5t 5t'],
+['無字花','8 番','沒有花、沒有番子，已包括無字與無花，不再另外計算；有缺一門、缺五或斷么仍計算。','2m 3m 4m  5t 6t 7t  8s 8s'],
+['平糊','5 番','五組順子加一對眼，沒有刻子；番子可以為眼。','1t 2t 3t  1m 2m 3m  4s 5s 6s  7m 8m 9m  2s 3s 4s  east east'],
+['無字花大平','15 番','沒有花、沒有番子的平糊，已包括無字，不再另外計算無字花與平糊。','1t 2t 3t  1m 2m 3m  4s 5s 6s  7m 8m 9m  2s 3s 4s  5t 5t'],
 ['槓／暗槓','1／2 番','每組槓 +1 番，暗槓 +2 番。','5m 5m 5m 5m'],
-['搶槓','5 番','食其他三家加槓嗰隻牌；十三么可以搶暗槓，搶唔到就企糊（見最底流程備註）。','7t-hl-h'],
-['門清','5 番','冇上、冇碰；槓唔影響門清。','2m 3m 4m  3t 4t 5t  4s 5s 6s'],
-['將眼','2 番','以二、五或八做眼；食糊牌組成嘅眼唔計（嗰陣計獨獨或假獨）。','2m 2m  或  5t 5t  或  8s 8s'],
-['假獨','1 番','以單吊、偏章或卡窿形式食糊，但實際叫多過一飛。例如 3334 萬叫 2、4、5 萬三飛，食 4 萬都係假獨。','3m 3m 3m  4m  4m-h'],
-['獨獨','2 番','以單吊、偏章或卡窿形式叫一飛食糊。例如 3339 萬只叫 9 萬，食 9 萬係獨獨。','3m 3m 3m  9m  9m-h  或  red red  8t 9t  或  east east  1s 3s'],
-['對碰','2 番','以兩對形式食糊，食入其中一對變刻子。','east east  9t 9t 9t-h'],
-['叮','10 番','自己回合叫糊時宣告叮，打出嘅牌橫放做記號；叮咗之後鎖牌自動打，唔可以轉章、上、碰、槓，有食糊牌出現會自動食。','east-h'],
+['搶槓','5 番','食其他三家加槓的那隻牌；十三么可以搶暗槓，搶不到就企糊（見下方流程備註）。','7t-hl-h'],
+['門清','5 番','沒有上、沒有碰；槓不影響門清。','2m 3m 4m  3t 4t 5t  4s 5s 6s'],
+['將眼','2 番','以二、五或八為眼；食糊牌組成的眼不計算（此時計算獨獨或假獨）。','2m 2m  或  5t 5t  或  8s 8s'],
+['假獨','1 番','以單吊、偏章或卡窿形式食糊，但實際叫多於一飛。例如 3334 萬叫 2、4、5 萬三飛，食 4 萬都是假獨。','3m 3m 3m  4m  4m-h'],
+['獨獨','2 番','以單吊、偏章或卡窿形式叫一飛食糊。例如 3339 萬只叫 9 萬，食 9 萬是獨獨。','3m 3m 3m  9m  9m-h  或  red red  8t 9t  或  east east  1s 3s'],
+['對碰','2 番','以兩對形式食糊，食入其中一對變成刻子。','east east  9t 9t 9t-h'],
+['叮','10 番','自己回合叫糊時宣告叮，打出的牌橫放作記號；叮牌後鎖牌並自動打牌，不可以轉章、上、碰、槓，有食糊牌出現會自動食糊。','east-h'],
 ['叮即','20 番','叮牌後一巡內食糊，或者下一次摸牌就自摸。','7m-h'],
-['叮銃','5 番','食其他三家叮牌嗰陣橫放嘅牌。','east-hl-h'],
-['自摸','1 番','自己摸到食糊嘅牌；必定門清嘅牌型（十三么、坎坎糊、嚦咕嚦咕、十六不搭、天糊、地糊、天叮、地叮等）自摸計 2 番，唔計門清自摸。','9s-hl'],
-['門清自摸','7 番','門清狀態下自摸，代替門清同自摸分開計；必定門清嘅牌型唔計呢項，自摸改計 2 番。','9s-hl'],
-['莊家','1 番','莊家食糊，或者出銃俾人食糊嗰陣加 1 番。','east-hl'],
-['連莊','1、3、5、7… 番','莊家連續食糊或流局就連莊，食糊或出銃時加 2n+1 番（連得越耐加得越多）。','east-hl']
+['叮銃','5 番','食其他三家叮牌時橫放的牌。','east-hl-h'],
+['自摸','1 番','自己摸到食糊的牌；必定門清的牌型（十三么、坎坎糊、嚦咕嚦咕、十六不搭、天糊、地糊、天叮、地叮等）自摸為 2 番，不計算門清自摸。','9s-hl'],
+['門清自摸','7 番','門清狀態下自摸，代替門清與自摸分開計算；必定門清的牌型不計算此項，自摸改為 2 番。','9s-hl'],
+['莊家','1 番','莊家食糊，或出銃令他人食糊時，加 1 番。','east-hl'],
+['連莊','1、3、5、7… 番','莊家連續食糊或流局就連莊，食糊或出銃時加 2n+1 番（連莊越久，增加越多）。','east-hl']
 ]},
 {cat:'特殊食法',items:[
-['天叮','60 番','第一次摸牌之前就叮牌，必定門清，唔再另計門清；自摸計 2 番。','east-h'],
-['地叮','40 番','第一次摸牌之後即刻叮牌，必定門清，唔再另計門清；自摸計 2 番。','east-h'],
+['天叮','60 番','第一次摸牌之前就叮牌，必定門清，不再另外計算門清；自摸為 2 番。','east-h'],
+['地叮','40 番','第一次摸牌之後立即叮牌，必定門清，不再另外計算門清；自摸為 2 番。','east-h'],
 ['花上自摸','3 番','補花之後摸到食糊牌自摸；門清花上自摸 9 番。','f1  5m-hl'],
-['槓上自摸','5 番','槓完補牌自摸；門清槓上自摸 11 番。','5m 5m 5m 5m  6t-hl'],
+['槓上自摸','5 番','槓後補牌自摸；門清槓上自摸 11 番。','5m 5m 5m 5m  6t-hl'],
 ['海底撈月','30 番','摸到牌牆最後一隻牌自摸。','9s-hl'],
-['河底撈魚','20 番','食牌牆摸完之後打出嘅最後一隻牌。','9s-hl-h'],
+['河底撈魚','20 番','食牌牆摸完之後打出的最後一隻牌。','9s-hl-h'],
 ['一炮雙響','5 番','同一隻牌兩位玩家同時食糊，每位食糊者另加 5 番。','5t-h'],
 ['一炮三響','15 番','同一隻牌三位玩家同時食糊，每位食糊者另加 15 番。','5t-h'],
-['天糊','160 番','莊家起手已經食糊自摸；天糊必定門清及自摸，唔計門清自摸 7 番，自摸計 2 番。','2m 3m 4m  5t 6t 7t  8s 8s 8s'],
-['地糊','120 番','閒家食莊家打出嘅第一隻牌，必定門清，唔再另計門清。','5t-h'],
-['人糊／四隻內','80 番','食糊嗰陣牌池入面得四隻牌或以下（食糊牌唔計）。','2m  5t  8s  3t  9m-h'],
-['七隻內','20 番','食糊嗰陣牌池入面得七隻牌或以下（食糊牌唔計），同四隻內只計最高一項。','2m  5t  8s  3t  6m  9s  4s  4t-h'],
-['十隻內','10 番','食糊嗰陣牌池入面得十隻牌或以下（食糊牌唔計），同四隻內、七隻內只計最高一項。','2m  5t  8s  3t  6m  9s  4t  7s  1m  6t  9m-h'],
-['細雞糊','30 番','除咗底同莊家番之外成副冇任何番數，冇花，唔可以叮；門清、自摸都會令佢唔再係雞糊（例子要副露食出先成立）。','2m 3m 4m  5t 5t 5t  3s 4s 5s  7t 8t 9t  6m 7m 8m  east east'],
-['大雞糊','50 番','除咗底同莊家番之外成副冇任何番數，得一隻花，唔可以叮；多過一隻花就唔算雞糊（例子要副露食出先成立）。','f1  2m 3m 4m  5t 5t 5t  3s 4s 5s  7t 8t 9t  6m 7m 8m  east east'],
-['半求人','20 番','五組牌全部靠上、碰或明槓（暗槓唔算），剩返單吊一隻自摸。','2m 3m 4m  3s 4s 5s  4t 5t 6t  red red red  east east east  west-hl'],
-['全求人','40 番','五組牌全部靠上、碰或明槓（暗槓唔算），剩返單吊一隻食出。','2m 3m 4m  3s 4s 5s  4t 5t 6t  red red red  east east east  west-h']
+['天糊','160 番','莊家起手牌已食糊自摸；天糊必定門清及自摸，不計算門清自摸 7 番，自摸為 2 番。','2m 3m 4m  5t 6t 7t  8s 8s 8s'],
+['地糊','120 番','閒家食莊家打出的第一隻牌，必定門清，不再另外計算門清。','5t-h'],
+['人糊／四隻內','80 番','食糊時牌池中只有四隻牌或以下（食糊牌不計算）。','2m  5t  8s  3t  9m-h'],
+['七隻內','20 番','食糊時牌池中只有七隻牌或以下（食糊牌不計算），與四隻內只計算最高一項。','2m  5t  8s  3t  6m  9s  4s  4t-h'],
+['十隻內','10 番','食糊時牌池中只有十隻牌或以下（食糊牌不計算），與四隻內、七隻內只計算最高一項。','2m  5t  8s  3t  6m  9s  4t  7s  1m  6t  9m-h'],
+['細雞糊','30 番','除底與莊家番外，整副沒有任何番數，沒有花，不可以叮；門清、自摸都會令其不再是雞糊（例子須以副露食出才成立）。','2m 3m 4m  5t 5t 5t  3s 4s 5s  7t 8t 9t  6m 7m 8m  east east'],
+['大雞糊','50 番','除底與莊家番外，整副沒有任何番數，只有一隻花，不可以叮；多於一隻花就不算雞糊（例子須以副露食出才成立）。','f1  2m 3m 4m  5t 5t 5t  3s 4s 5s  7t 8t 9t  6m 7m 8m  east east'],
+['半求人','20 番','五組牌全部靠上、碰或明槓（暗槓不算），剩下單吊一隻自摸。','2m 3m 4m  3s 4s 5s  4t 5t 6t  red red red  east east east  west-hl'],
+['全求人','40 番','五組牌全部靠上、碰或明槓（暗槓不算），剩下單吊一隻食出。','2m 3m 4m  3s 4s 5s  4t 5t 6t  red red red  east east east  west-h']
 ]},
 {cat:'花牌／骰子／追牌獎罰',items:[
 ['連骰','賠 1 底','莊家擲骰擲出 123、234 等連續三個數字，賠每家 1 底（5 番）。','1t 2t 3t'],
-['圍骰','獎 1 底','莊家擲骰擲出 111、444 等三隻一樣，收每家 1 底（5 番）。','1t 1t 1t'],
+['圍骰','獎 1 底','莊家擲骰擲出 111、444 等三隻相同，收每家 1 底（5 番）。','1t 1t 1t'],
 ['一台花','獎 1 底','集齊春夏秋冬，或者梅蘭菊竹一台花，收每家 1 底（5 番）；之後每摸一隻花再收每家 2 番。','f1 f2 f3 f4  或  h1 h2 h3 h4'],
-['七搶一','30 番','有人先摸到一隻花，之後另一人摸齊其餘七隻花，先摸一隻嗰位賠 30 番，牌局繼續。','f1 f2 f3 f4 h1 h2 h3'],
-['一搶七','30 番','有人先摸到七隻花，之後另一人摸到剩返嗰隻花，先摸七隻嗰位賠 30 番，牌局繼續。','f1 f2 f3 f4 h1 h2 h3'],
+['七搶一','30 番','有人先摸到一隻花，之後另一人摸齊其餘七隻花，先摸一隻的那位賠 30 番，牌局繼續。','f1 f2 f3 f4 h1 h2 h3'],
+['一搶七','30 番','有人先摸到七隻花，之後另一人摸到剩下的那隻花，先摸七隻的那位賠 30 番，牌局繼續。','f1 f2 f3 f4 h1 h2 h3'],
 ['八隻花','收每家 40 番','集齊八隻花，收每家 40 番，牌局繼續。','f1 f2 f3 f4 h1 h2 h3 h4'],
-['追牌','賠每家 1 底','同一巡內四家依次跟打同一隻牌，先打嗰家即刻賠其餘三家每家一底（5 番），牌局繼續。例如你打紅中，下家、對家、上家依次都打紅中，你賠每家 5 番。中途有人上、碰、槓或食糊，追牌即不成立。','red  red  red  red']
+['追牌','賠每家 1 底','同一巡內四家依次跟打同一隻牌，先打的那家立即賠其餘三家每家一底（5 番），牌局繼續。例如你打紅中，下家、對家、上家依次都打紅中，你賠每家 5 番。中途有人上、碰、槓或食糊，追牌即不成立。','red  red  red  red']
 ]},
-{cat:'姊妹（一色連刻）',note:'小＝其中一組係眼；大＝全部係刻子或槓。',items:[
-['兩姊妹','5 番','兩組同色、數字連續嘅刻子或槓。','1t 1t 1t  2t 2t 2t'],
-['三姊妹','小 15／大 25 番','三組同色、數字連續嘅刻子或槓；其中一組做眼就係小三姊妹。','1t 1t 1t  2t 2t 2t  3t 3t 3t'],
-['四姊妹','小 35／大 50 番','四組同色、數字連續嘅刻子或槓；其中一組做眼就係小四姊妹。','1t 1t 1t  2t 2t 2t  3t 3t 3t  4t 4t 4t'],
-['五姊妹','小 70／大 140 番','五組同色、數字連續嘅刻子或槓；其中一組做眼就係小五姊妹，大五姊妹唔再另計對對糊。','1t 1t 1t  2t 2t 2t  3t 3t 3t  4t 4t 4t  5t 5t 5t'],
-['六姊妹','280 番','五組同色連續刻子加埋連續落去嘅眼，唔再另計清一色同對對糊。','1t 1t 1t  2t 2t 2t  3t 3t 3t  4t 4t 4t  5t 5t 5t  6t 6t']
+{cat:'姊妹（一色連刻）',note:'小＝其中一組為眼；大＝全部是刻子或槓。',items:[
+['兩姊妹','5 番','兩組同色、數字連續的刻子或槓。','1t 1t 1t  2t 2t 2t'],
+['三姊妹','小 15／大 25 番','三組同色、數字連續的刻子或槓；其中一組為眼就是小三姊妹。','1t 1t 1t  2t 2t 2t  3t 3t 3t'],
+['四姊妹','小 35／大 50 番','四組同色、數字連續的刻子或槓；其中一組為眼就是小四姊妹。','1t 1t 1t  2t 2t 2t  3t 3t 3t  4t 4t 4t'],
+['五姊妹','小 70／大 140 番','五組同色、數字連續的刻子或槓；其中一組為眼就是小五姊妹，大五姊妹不再另外計算對對糊。','1t 1t 1t  2t 2t 2t  3t 3t 3t  4t 4t 4t  5t 5t 5t'],
+['六姊妹','280 番','五組同色連續刻子，加上順序延續的眼，不再另外計算清一色與對對糊。','1t 1t 1t  2t 2t 2t  3t 3t 3t  4t 4t 4t  5t 5t 5t  6t 6t']
 ]},
-{cat:'兄弟（三色同刻）',note:'小＝其中一組係眼；大＝全部係刻子或槓。',items:[
-['兩兄弟','5 番','萬筒索其中兩門，各有一組相同數字嘅刻子或槓。','5m 5m 5m  5t 5t 5t'],
-['三兄弟','小 15／大 25 番','萬筒索三門各有一組相同數字嘅刻子或槓；其中一組做眼就係小三兄弟。','5m 5m 5m  5t 5t 5t  5s 5s 5s']
+{cat:'兄弟（三色同刻）',note:'小＝其中一組為眼；大＝全部是刻子或槓。',items:[
+['兩兄弟','5 番','萬筒索其中兩門，各有一組相同數字的刻子或槓。','5m 5m 5m  5t 5t 5t'],
+['三兄弟','小 15／大 25 番','萬筒索三門各有一組相同數字的刻子或槓；其中一組為眼就是小三兄弟。','5m 5m 5m  5t 5t 5t  5s 5s 5s']
 ]},
 {cat:'暗刻／對對糊',items:[
-['兩暗刻','5 番','兩組暗刻（手牌入面嘅刻子，槓同自摸入嘅刻子都計暗刻；一組暗刻本身冇番）。','east east east  5m 5m 5m'],
+['兩暗刻','5 番','兩組暗刻（手牌中的刻子，槓與自摸所得的刻子都計算為暗刻；一組暗刻本身沒有番）。','east east east  5m 5m 5m'],
 ['三暗刻','15 番','三組暗刻。','east east east  5m 5m 5m  red red red'],
 ['四暗刻','40 番','四組暗刻。','east east east  5m 5m 5m  red red red  9s 9s 9s'],
 ['五暗刻','120 番','五組暗刻。','east east east  5m 5m 5m  red red red  9s 9s 9s  west west west'],
-['對對糊','40 番','五組全部係刻子或槓，可以再加暗刻番。','1t 1t 1t-h  7s 7s 7s  5m 5m 5m  red red red  west west west  9t 9t'],
-['坎坎糊','160 番','五暗刻而且冇槓，必定門清，唔再另計對對糊同門清，自摸計 2 番；叫對碰必須自摸，叫獨獨可以食出。','1t 1t 1t  7s 7s 7s  5m 5m 5m  red red red  west west west  9t 9t']
+['對對糊','40 番','五組全部是刻子或槓，可以再加暗刻番。','1t 1t 1t-h  7s 7s 7s  5m 5m 5m  red red red  west west west  9t 9t'],
+['坎坎糊','160 番','五暗刻而且沒有槓，必定門清，不再另外計算對對糊與門清，自摸為 2 番；叫對碰必須自摸，叫獨獨可以食出。','1t 1t 1t  7s 7s 7s  5m 5m 5m  red red red  west west west  9t 9t']
 ]},
 {cat:'一色',items:[
 ['混一色','40 番','由番子加萬筒索其中一門組成。','1m 2m 3m  3m 4m 5m  4m 5m 6m  7m 7m 7m  east east east  west west'],
-['清一色','100 番','冇番子，全部係萬筒索其中一門。','1s 1s 1s  2s 3s 4s  5s 6s 7s  5s 6s 7s  6s 7s 8s  9s 9s'],
+['清一色','100 番','沒有番子，全部是萬筒索其中一門。','1s 1s 1s  2s 3s 4s  5s 6s 7s  5s 6s 7s  6s 7s 8s  9s 9s'],
 ['字一色','140 番','全部由番子組成，可以再加三元、風牌番。','east east east  south south south  west west west  north north north  red red red  green green']
 ]},
 {cat:'么九',items:[
-['老少','5 番','同一門一二三配七八九順子，或者同一門一刻配九刻；可以計多次。','1m 2m 3m  7m 8m 9m  或  1t 1t 1t  9t 9t 9t'],
-['混全帶么','40 番','有番子，而且每組牌同眼都至少有一隻么九牌（一、九或番子）。','1m 2m 3m  7m 8m 9m  1t 1t 1t  7s 8s 9s  east east east  south south'],
-['全帶么','80 番','冇番子，每組牌同眼都至少有一隻一或九。','1m 2m 3m  1t 2t 3t  7t 8t 9t  1s 1s 1s  7s 8s 9s  9m 9m'],
-['混么九','40 番','由番子同一、九嘅刻子或槓組成，可以再加對對糊。','1t 1t 1t  9t 9t 9t  1m 1m 1m  9s 9s 9s  east east east  south south'],
-['清么九','120 番','冇番子，全部一、九刻子或槓；或者每組牌同眼都含有同一個么九數字（全帶一／全帶九）。可以再加對對糊。','1t 1t 1t  9t 9t 9t  1s 1s 1s  9s 9s 9s  1m 1m 1m  9m 9m']
+['老少','5 番','同一門一二三配七八九順子，或者同一門一刻配九刻；可以計算多次。','1m 2m 3m  7m 8m 9m  或  1t 1t 1t  9t 9t 9t'],
+['混全帶么','40 番','有番子，而且每組牌與眼都至少有一隻么九牌（一、九或番子）。','1m 2m 3m  7m 8m 9m  1t 1t 1t  7s 8s 9s  east east east  south south'],
+['全帶么','80 番','沒有番子，每組牌與眼都至少有一隻一或九。','1m 2m 3m  1t 2t 3t  7t 8t 9t  1s 1s 1s  7s 8s 9s  9m 9m'],
+['混么九','40 番','由番子與一、九的刻子或槓組成，可以再加對對糊。','1t 1t 1t  9t 9t 9t  1m 1m 1m  9s 9s 9s  east east east  south south'],
+['清么九','120 番','沒有番子，全部一、九刻子或槓；或者每組牌與眼都含有同一個么九數字（全帶一／全帶九）。可以再加對對糊。','1t 1t 1t  9t 9t 9t  1s 1s 1s  9s 9s 9s  1m 1m 1m  9m 9m']
 ]},
-{cat:'相逢（三色同順）',note:'明＝有副露，或者食出嗰隻牌組成其中一組；暗＝全部喺手牌入面（自摸嗰組都計暗）。',items:[
-['相逢','明 3／暗 6 番','萬筒索其中兩門，各有一組相同數字嘅順子。','2m 3m 4m  2s 3s 4s'],
+{cat:'相逢（三色同順）',note:'明＝有副露，或者食出的那隻牌組成其中一組；暗＝全部在手牌中（自摸該組也計算為暗）。',items:[
+['相逢','明 3／暗 6 番','萬筒索其中兩門，各有一組相同數字的順子。','2m 3m 4m  2s 3s 4s'],
 ['雙相逢','明 10／暗 20 番','兩組相逢。','2m 3m 4m  2s 3s 4s  5t 6t 7t  5m 6m 7m'],
-['三相逢','明 10／暗 20 番','萬筒索三門各有一組相同數字嘅順子。','2m 3m 4m  2s 3s 4s  2t 3t 4t'],
-['全姊妹','明 60／暗 100 番','五組順子全部互相有相逢或般高關係（例如一組三相逢或三般高再加一組相逢或般高），唔再另計平糊、相逢、般高。','2m 3m 4m  2s 3s 4s  5t 6t 7t  5t 6t 7t  5m 6m 7m  east east']
+['三相逢','明 10／暗 20 番','萬筒索三門各有一組相同數字的順子。','2m 3m 4m  2s 3s 4s  2t 3t 4t'],
+['全姊妹','明 60／暗 100 番','五組順子全部互相有相逢或般高關係（例如一組三相逢或三般高再加一組相逢或般高），不再另外計算平糊、相逢、般高。','2m 3m 4m  2s 3s 4s  5t 6t 7t  5t 6t 7t  5m 6m 7m  east east']
 ]},
-{cat:'般高（一色同順）',note:'明／暗分法同相逢一樣。',items:[
-['般高','明 5／暗 10 番','兩組完全相同嘅順子。','2m 3m 4m  2m 3m 4m'],
+{cat:'般高（一色同順）',note:'明／暗分法與相逢相同。',items:[
+['般高','明 5／暗 10 番','兩組完全相同的順子。','2m 3m 4m  2m 3m 4m'],
 ['雙般高','明 15／暗 30 番','兩組般高。','2s 3s 4s  2s 3s 4s  2t 3t 4t  2t 3t 4t'],
-['三般高','明 15／暗 30 番','三組完全相同嘅順子。','5t 6t 7t  5t 6t 7t  5t 6t 7t'],
-['四般高','明 40／暗 60 番','四組完全相同嘅順子，唔再另計四同順。','2s 3s 4s  2s 3s 4s  2s 3s 4s  2s 3s 4s']
+['三般高','明 15／暗 30 番','三組完全相同的順子。','5t 6t 7t  5t 6t 7t  5t 6t 7t'],
+['四般高','明 40／暗 60 番','四組完全相同的順子，不再另外計算四同順。','2s 3s 4s  2s 3s 4s  2s 3s 4s  2s 3s 4s']
 ]},
 {cat:'同順',items:[
-['四同順','30 番','四組相同數字嘅順子，可以再加明／暗三相逢、雙般高、三般高。','5m 6m 7m  5m 6m 7m  5s 6s 7s  5t 6t 7t'],
-['五同順','50 番','五組相同數字嘅順子，可以再加平糊同明／暗三相逢、雙般高、三般高。','2s 3s 4s  2s 3s 4s  2t 3t 4t  2t 3t 4t  2m 3m 4m']
+['四同順','30 番','四組相同數字的順子，可以再加明／暗三相逢、雙般高、三般高。','5m 6m 7m  5m 6m 7m  5s 6s 7s  5t 6t 7t'],
+['五同順','50 番','五組相同數字的順子，可以再加平糊與明／暗三相逢、雙般高、三般高。','2s 3s 4s  2s 3s 4s  2t 3t 4t  2t 3t 4t  2m 3m 4m']
 ]},
-{cat:'四歸',note:'明／暗分法同相逢一樣；金框係四隻相同嗰隻牌。',items:[
-['四歸一','明 5／暗 10 番','四隻相同嘅牌，分別喺一組順子同一組刻子入面。','5m-hl 6m 7m  5m-hl 5m-hl 5m-hl'],
-['四歸二','明 10／暗 20 番','四隻相同嘅牌，分別喺兩組順子同一對眼入面；對碰食入嗰隻同一組順子入面嗰隻合共四隻，都計四歸二。','5t-hl 6t 7t  3t 4t 5t-hl  5t-hl 5t-hl'],
-['四歸四','明 20／暗 40 番','四隻相同嘅牌，分別喺四組順子入面，可以再加般高、步高。','6s-hl 7s 8s  6s-hl 7s 8s  4s 5s 6s-hl  4s 5s 6s-hl']
+{cat:'四歸',note:'明／暗分法與相逢相同；金框是四隻相同的那隻牌。',items:[
+['四歸一','明 5／暗 10 番','四隻相同的牌，分別在一組順子與一組刻子之中。','5m-hl 6m 7m  5m-hl 5m-hl 5m-hl'],
+['四歸二','明 10／暗 20 番','四隻相同的牌，分別在兩組順子與一對眼之中；對碰食入的那隻與一組順子中的那隻合共四隻，都計算為四歸二。','5t-hl 6t 7t  3t 4t 5t-hl  5t-hl 5t-hl'],
+['四歸四','明 20／暗 40 番','四隻相同的牌，分別在四組順子之中，可以再加般高、步高。','6s-hl 7s 8s  6s-hl 7s 8s  4s 5s 6s-hl  4s 5s 6s-hl']
 ]},
-{cat:'五門齊／七門齊',note:'小＝其中一門做眼；大＝五門全部有組。',items:[
-['五門齊','小 10／大 15 番','萬、筒、索、風牌、三元牌五門齊全；其中一門做眼就係小五門齊。','2m 2m 2m  5t 6t 7t  4s 5s 6s  south south south  white white white  7m 7m'],
-['七門齊','小 20／大 25 番','五門齊再加春夏秋冬一門、梅蘭菊竹一門，兩款花都有。','f1 h1  2m 2m 2m  5t 6t 7t  4s 5s 6s  south south south  white white white  7m 7m']
+{cat:'五門齊／七門齊',note:'小＝其中一門為眼；大＝五門全部有組。',items:[
+['五門齊','小 10／大 15 番','萬、筒、索、風牌、三元牌五門齊全；其中一門為眼就是小五門齊。','2m 2m 2m  5t 6t 7t  4s 5s 6s  south south south  white white white  7m 7m'],
+['七門齊','小 20／大 25 番','五門齊再加春夏秋冬一門、梅蘭菊竹一門，兩類花都有。','f1 h1  2m 2m 2m  5t 6t 7t  4s 5s 6s  south south south  white white white  7m 7m']
 ]},
 {cat:'缺門／大小',items:[
-['缺一門','10 番','冇番子，得萬筒索其中兩門；唔再額外計無字 2 番，但無字花 8 番照計（如有）。','2m 3m 4m  4m 5m 6m  1s 2s 3s  5s 6s 7s  9s 9s 9s  8s 8s'],
-['缺五','10 番','冇番子、冇五；大於五或小於五嗰陣唔再另計缺五。唔再額外計無字 2 番，但無字花 8 番照計（如有）。','2m 3m 4m  6m 6m 6m  3t 3t 3t  1s 2s 3s  9s 9s 9s  8s 8s'],
-['斷么','10 番','冇番子、冇一、冇九。唔再額外計無字 2 番，但無字花 8 番照計（如有）。','3s 4s 5s  6s 7s 8s  2m 3m 4m  5m 6m 7m  2t 3t 4t  5t 5t'],
-['大於五','50 番','冇番子、冇五，全部數字大過五。','6m 7m 8m  7m 8m 9m  6t 7t 8t  6s 7s 8s  9t 9t 9t  8m 8m'],
-['小於五','50 番','冇番子、冇五，全部數字細過五。','1m 1m 1m  2m 3m 4m  2t 2t 2t  3t 3t 3t  2s 3s 4s  3m 3m']
+['缺一門','10 番','沒有番子，只有萬筒索其中兩門；不再額外計算無字 2 番，但無字花 8 番仍計算（如有）。','2m 3m 4m  4m 5m 6m  1s 2s 3s  5s 6s 7s  9s 9s 9s  8s 8s'],
+['缺五','10 番','沒有番子、沒有五；大於五或小於五時不再另外計算缺五。不再額外計算無字 2 番，但無字花 8 番仍計算（如有）。','2m 3m 4m  6m 6m 6m  3t 3t 3t  1s 2s 3s  9s 9s 9s  8s 8s'],
+['斷么','10 番','沒有番子、沒有一、沒有九。不再額外計算無字 2 番，但無字花 8 番仍計算（如有）。','3s 4s 5s  6s 7s 8s  2m 3m 4m  5m 6m 7m  2t 3t 4t  5t 5t'],
+['大於五','50 番','沒有番子、沒有五，全部數字大於五。','6m 7m 8m  7m 8m 9m  6t 7t 8t  6s 7s 8s  9t 9t 9t  8m 8m'],
+['小於五','50 番','沒有番子、沒有五，全部數字小於五。','1m 1m 1m  2m 3m 4m  2t 2t 2t  3t 3t 3t  2s 3s 4s  3m 3m']
 ]},
-{cat:'步高',note:'明／暗分法同相逢一樣；五步高唔再另計平糊。',items:[
-['三色三步高','明 8／暗 16 番','萬筒索三門組成三組數字依序遞增嘅順子。','2s 3s 4s  3t 4t 5t  4m 5m 6m'],
-['三色四步高','明 20／暗 40 番','四組數字依序遞增嘅順子，萬筒索次序要一致咁循環。','2s 3s 4s  3t 4t 5t  4m 5m 6m  5s 6s 7s'],
-['三色五步高','明 60／暗 120 番','五組數字依序遞增嘅順子，萬筒索次序要一致咁循環。','2s 3s 4s  3t 4t 5t  4m 5m 6m  5s 6s 7s  6t 7t 8t'],
-['一色三步高','明 15／暗 30 番','同一門三組數字依序遞增嘅順子。','2s 3s 4s  3s 4s 5s  4s 5s 6s'],
-['一色四步高','明 40／暗 80 番','同一門四組數字依序遞增嘅順子。','2t 3t 4t  3t 4t 5t  4t 5t 6t  5t 6t 7t'],
-['一色五步高','明 80／暗 160 番','同一門五組數字依序遞增嘅順子。','2m 3m 4m  3m 4m 5m  4m 5m 6m  5m 6m 7m  6m 7m 8m']
+{cat:'步高',note:'明／暗分法與相逢相同；五步高不再另外計算平糊。',items:[
+['三色三步高','明 8／暗 16 番','萬筒索三門組成三組數字依序遞增的順子。','2s 3s 4s  3t 4t 5t  4m 5m 6m'],
+['三色四步高','明 20／暗 40 番','四組數字依序遞增的順子，萬筒索次序須一致地循環。','2s 3s 4s  3t 4t 5t  4m 5m 6m  5s 6s 7s'],
+['三色五步高','明 60／暗 120 番','五組數字依序遞增的順子，萬筒索次序須一致地循環。','2s 3s 4s  3t 4t 5t  4m 5m 6m  5s 6s 7s  6t 7t 8t'],
+['一色三步高','明 15／暗 30 番','同一門三組數字依序遞增的順子。','2s 3s 4s  3s 4s 5s  4s 5s 6s'],
+['一色四步高','明 40／暗 80 番','同一門四組數字依序遞增的順子。','2t 3t 4t  3t 4t 5t  4t 5t 6t  5t 6t 7t'],
+['一色五步高','明 80／暗 160 番','同一門五組數字依序遞增的順子。','2m 3m 4m  3m 4m 5m  4m 5m 6m  5m 6m 7m  6m 7m 8m']
 ]},
-{cat:'清龍／雜龍',note:'明／暗分法同相逢一樣。',items:[
+{cat:'清龍／雜龍',note:'明／暗分法與相逢相同。',items:[
 ['雜龍','明 5／暗 10 番','一二三、四五六、七八九三組順子，由萬筒索其中兩門或三門組成。','1t 2t 3t  4s 5s 6s  7m 8m 9m'],
-['清龍','明 15／暗 25 番','同一門嘅一二三、四五六、七八九。','1m 2m 3m  4m 5m 6m  7m 8m 9m']
+['清龍','明 15／暗 25 番','同一門的一二三、四五六、七八九。','1m 2m 3m  4m 5m 6m  7m 8m 9m']
 ]},
-{cat:'混帶／全帶',note:'金框係每組都含有嘅數字。',items:[
-['混帶 X','每數字 20 番','有番子，萬筒索嘅順子、刻子、槓同眼全部含有同一個（或以上）數字；每個數字 20 番，最多計三個數字（60 番）。','3m 4m-hl 5m  4m-hl 5m 6m  4t-hl 5t 6t  3s 4s-hl 5s  south south south  4t-hl 4t-hl'],
-['全帶 X','80 番','冇番子，全部順子、刻子、槓同眼都含有同一個數字。','2s 3s 4s-hl  3s 4s-hl 5s  4s-hl 5s 6s  4t-hl 5t 6t  3m 4m-hl 5m  4t-hl 4t-hl']
+{cat:'混帶／全帶',note:'金框是每組都含有的數字。',items:[
+['混帶 X','每數字 20 番','有番子，萬筒索的順子、刻子、槓與眼全部含有同一個（或以上）數字；每個數字 20 番，最多計算三個數字（60 番）。','3m 4m-hl 5m  4m-hl 5m 6m  4t-hl 5t 6t  3s 4s-hl 5s  south south south  4t-hl 4t-hl'],
+['全帶 X','80 番','沒有番子，全部順子、刻子、槓與眼都含有同一個數字。','2s 3s 4s-hl  3s 4s-hl 5s  4s-hl 5s 6s  4t-hl 5t 6t  3m 4m-hl 5m  4t-hl 4t-hl']
 ]},
-{cat:'三元／三風／四喜',note:'小＝其中一組做眼；大＝全部係刻子或槓。',items:[
-['三元','小 40／大 80 番','中、發、白三組刻子或槓；其中一組做眼就係小三元。','red red red  green green green  white white  或  white white white'],
-['三風','小 20／大 40 番','東、南、西、北其中三門刻子或槓；其中一組做眼就係小三風。','east east east  south south south  west west  或  west west west'],
-['四喜','小 80／大 160 番','東、南、西、北四門刻子或槓；其中一組做眼就係小四喜。','east east east  south south south  west west west  north north  或  north north north']
+{cat:'三元／三風／四喜',note:'小＝其中一組為眼；大＝全部是刻子或槓。',items:[
+['三元','小 40／大 80 番','中、發、白三組刻子或槓；其中一組為眼就是小三元。','red red red  green green green  white white  或  white white white'],
+['三風','小 20／大 40 番','東、南、西、北其中三門刻子或槓；其中一組為眼就是小三風。','east east east  south south south  west west  或  west west west'],
+['四喜','小 80／大 160 番','東、南、西、北四門刻子或槓；其中一組為眼就是小四喜。','east east east  south south south  west west west  north north  或  north north north']
 ]},
-{cat:'嚦咕嚦咕',note:'門清限定：唔另計門清，自摸計 2 番。',items:[
+{cat:'嚦咕嚦咕',note:'門清限定：不另外計算門清，自摸為 2 番。',items:[
 ['嚦咕嚦咕','50 番','七對加一組刻子（八對半）。','1m 1m  5m 5m  9m 9m  2t 2t  3t 3t  8s 8s  9s 9s 9s  red red-h'],
-['純正嚦咕','70 番','八對半而且叫八飛：八對入面任何一隻都食得，食入變刻子。','1m 1m-hl  5m 5m-hl  9m 9m-hl  2t 2t-hl  3t 3t-hl  8s 8s-hl  9s 9s-hl  red red-hl'],
-['嚦咕雙食','兩邊相加','門清、暗雙般高加對碰，同時滿足嚦咕同一般牌型，兩邊番數分開計再相加；自摸嗰陣兩邊各計自摸 2 番，唔計門清自摸。','1s 1s  2s 2s  3s 3s  4m 4m  5m 5m  6m 6m  7t 7t  8t 8t  7t-h']
+['純正嚦咕','70 番','八對半而且叫八飛：八對中任何一隻都可以食糊，食入後變成刻子。','1m 1m-hl  5m 5m-hl  9m 9m-hl  2t 2t-hl  3t 3t-hl  8s 8s-hl  9s 9s-hl  red red-hl'],
+['嚦咕雙食','兩部分相加','門清、暗雙般高加對碰，同時滿足嚦咕與一般牌型，兩部分番數分開計算再相加；自摸時兩部分各計算自摸 2 番，不計算門清自摸。','1s 1s  2s 2s  3s 3s  4m 4m  5m 5m  6m 6m  7t 7t  8t 8t  7t-h']
 ]},
-{cat:'十六不搭',note:'門清限定：唔另計門清，自摸計 2 番。',items:[
-['十六不搭','50 番','七隻番子各一隻，萬筒索每門三隻而且數字相差最少三；十六隻入面一隻做眼。','1m 4m 8m  2t 6t 9t  1s 5s 8s  east south west north red green white  east-h'],
-['十六不搭三相逢','65 番','萬筒索三門嘅三隻數字完全相同嘅十六不搭。','1m 4m 8m  1t 4t 8t  1s 4s 8s  east south west north red green white  1m-h'],
-['純正十六不搭','70 番','萬筒索三門分別係一四七、二五八、三六九嘅十六不搭。','2m 5m 8m  1t 4t 7t  3s 6s 9s  east south west north red green white  2m-h']
+{cat:'十六不搭',note:'門清限定：不另外計算門清，自摸為 2 番。',items:[
+['十六不搭','50 番','七隻番子各一隻，萬筒索每門三隻而且數字相差至少三；十六隻中一隻為眼。','1m 4m 8m  2t 6t 9t  1s 5s 8s  east south west north red green white  east-h'],
+['十六不搭三相逢','65 番','萬筒索三門的三隻數字完全相同的十六不搭。','1m 4m 8m  1t 4t 8t  1s 4s 8s  east south west north red green white  1m-h'],
+['純正十六不搭','70 番','萬筒索三門分別是一四七、二五八、三六九的十六不搭。','2m 5m 8m  1t 4t 7t  3s 6s 9s  east south west north red green white  2m-h']
 ]},
-{cat:'十三么',note:'門清限定：唔另計門清，自摸計 2 番；可以再加混全帶么。',items:[
-['十三么','130 番','一、九同七隻番子各一隻，其中一隻做眼，再加一組暗刻或順子；叫一至兩飛。','1m 9m  1t 9t  1s 9s  5m 6m 7m  east east west north red green white  south-h'],
-['純正十三么','150 番','十三么而且叫十三飛：一、九同七隻番子十三隻全部都食得。','1m 9m  1t 9t  1s 9s  5m 6m 7m  east south west north red green white']
+{cat:'十三么',note:'門清限定：不另外計算門清，自摸為 2 番；可以再加混全帶么。',items:[
+['十三么','130 番','一、九與七隻番子各一隻，其中一隻為眼，再加一組暗刻或順子；叫一至兩飛。','1m 9m  1t 9t  1s 9s  5m 6m 7m  east east west north red green white  south-h'],
+['純正十三么','150 番','十三么而且叫十三飛：一、九與七隻番子十三隻全部都可以食糊。','1m 9m  1t 9t  1s 9s  5m 6m 7m  east south west north red green white']
 ]}
 ];
 function fanTilesHTML(spec){
@@ -2319,8 +2314,8 @@ function buildFanDrawer(){
   chips.innerHTML=FAN_TABLE.map(function(c,i){
     return '<button type="button" class="fan-chip" data-cat="'+i+'">'+c.cat+'</button>';
   }).join('');
-  var html='<p class="fan-legend">冇最低起糊番數，亦冇番數上限，各項可以疊加（定義寫明唔另計嘅除外）。'+
-    '例子入面橫放嘅牌係食糊牌（叮牌除外），金框係嗰項嘅重點牌；例子只顯示有關牌組，唔一定係成副牌。</p>';
+  var html='<p class="fan-legend">沒有最低起糊番數，亦沒有番數上限，各項可以疊加（定義註明不另外計算者除外）。'+
+    '例子中橫放的牌是食糊牌（叮牌除外），金框是該項的重點牌；例子只顯示有關牌組，不一定是整副牌。</p>';
   FAN_TABLE.forEach(function(c,i){
     html+='<section class="fan-cat" id="fan-cat-'+i+'"><h3>'+c.cat+'</h3>'+
       (c.note?'<p class="fan-cat-note">'+c.note+'</p>':'')+
@@ -2333,14 +2328,14 @@ function buildFanDrawer(){
       }).join('')+'</section>';
   });
   html+='<div class="fan-flow"><p><b>流程備註</b></p>'+
-    '<p><b>叮</b>：自己回合叫糊時宣告，之後鎖牌自動打；有人打出食糊牌或自己摸到食糊牌會自動食，冇得揀唔食。自己叮咗之後可以睇到其他三家嘅手牌牌面，未叮之前只見牌背。</p>'+
-    '<p><b>食糊過水</b>：放棄食糊之後，同一巡其他家再打食糊牌唔可以食，自己摸到食糊牌都唔可以自摸；要等自己打出一隻非食糊牌先解除，一打出即時解除。</p>'+
-    '<p><b>碰過水</b>：有得碰而唔碰，同一巡內嗰隻牌唔可以再碰（淨係嗰隻牌），要等自己摸牌後先解除。上牌只可以上上家，冇過水問題。</p>'+
-    '<p><b>食替禁打</b>：碰牌後今巡唔可以打返同一隻牌；上牌後唔可以打返上嗰隻牌，亦唔可以打上牌型另一邊嘅牌（例如手持234萬上1萬組成123萬，今巡唔可以打4萬）。如果上／碰後冇其他牌可以合法打出，嗰個上／碰唔會出現。</p>'+
-    '<p><b>企糊</b>：十三么搶暗槓搶唔到就企糊，成局只可以摸打，唔可以換手牌、唔可以食糊。</p>'+
-    '<p><b>追牌</b>：同一巡內四家依次跟打同一隻牌，先打嗰家即刻賠每家 5 番；中途有人上、碰、槓或食糊，追牌不成立。記錄會顯示追牌進度。</p>'+
-    '<p><b>拉劈</b>：食糊番數唔即刻結算，先累積；連續俾同一人贏 3 次可以投降即刻結算（下一次機會 6 次，如此類推）。</p></div>'+
-    '<p class="fan-empty" id="fan-empty" hidden>搵唔到呢個番型，試下其他關鍵字。</p>';
+    '<p><b>叮</b>：自己回合叫糊時宣告，之後鎖牌並自動打牌；有人打出食糊牌或自己摸到食糊牌會自動食糊，無法選擇不食。自己叮牌後可以看到其他三家的手牌牌面，未叮之前只見牌背。</p>'+
+    '<p><b>食糊過水</b>：放棄食糊之後，同一巡其他家再打食糊牌不可以食，自己摸到食糊牌也不可以自摸；須等自己打出一隻非食糊牌才解除，一打出立即解除。</p>'+
+    '<p><b>碰過水</b>：可以碰而不碰，同一巡內那隻牌不可以再碰（只有那隻牌），須等自己摸牌後才解除。上牌只可以上上家，沒有過水問題。</p>'+
+    '<p><b>食替禁打</b>：碰牌後本巡不可以打出同一隻牌；上牌後不可以打出所上的那隻牌，也不可以打上牌型另一端的牌（例如手持234萬，上1萬組成123萬，本巡不可以打4萬）。如果上／碰後沒有其他牌可以合法打出，該上／碰不會出現。</p>'+
+    '<p><b>企糊</b>：十三么搶暗槓搶不到就企糊，整局只可以摸打，不可以換手牌、不可以食糊。</p>'+
+    '<p><b>追牌</b>：同一巡內四家依次跟打同一隻牌，先打的那家立即賠每家 5 番；中途有人上、碰、槓或食糊，追牌不成立。記錄會顯示追牌進度。</p>'+
+    '<p><b>拉劈</b>：食糊番數不立即結算，先累積；連續被同一人贏 3 次，可以投降並立即結算（下一次機會為 6 次，如此類推）。</p></div>'+
+    '<p class="fan-empty" id="fan-empty" hidden>找不到這個番型，請嘗試其他關鍵字。</p>';
   body.innerHTML=html;
   chips.querySelectorAll('.fan-chip').forEach(function(chip){
     chip.addEventListener('click',function(){
@@ -2403,7 +2398,7 @@ function showLaPi(){
         '<span class="lapi-mid"><span class="lapi-amt">'+fmt(pr.amt)+'</span>'+
         '<span class="lapi-count">拉'+pr.count+'</span></span>'+
         '<span class="lapi-name">'+NAMES[pr.debtor]+'</span></div>';
-    }).join('')+'</div>':'<p>而家冇拉劈。</p>');
+    }).join('')+'</div>':'<p>現在沒有拉劈。</p>');
   showModal(html,[{label:'關閉',primary:true,fn:hideModal}]);
 }
 
