@@ -131,8 +131,8 @@ button{font:inherit;cursor:pointer}
 .seat{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;
   padding:6px 8px;min-width:0;min-height:0;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
-/* 摸打中嗰家: 金邊 + 較深底 */
-.seat:has(.badge-turn){background:var(--panel-deep);border-color:var(--gold);
+/* 輪到嗰家: 金邊 + 較深底 (只係邊框提示, 唔出「摸打中」文字) */
+.seat.active{background:var(--panel-deep);border-color:var(--gold);
   box-shadow:inset 0 0 0 1px var(--gold-soft),0 0 0 1px rgba(216,182,106,.25)}
 /* 對家手牌 (牌背/叮牌後牌面) 比副露細一截, 騰高度俾牌河; 數隻數同認牌面夠用 */
 .seat-top{grid-area:seatT;display:flex;align-items:center;gap:10px;--opp-w:calc(var(--meld-w)*0.78)}
@@ -149,9 +149,6 @@ button{font:inherit;cursor:pointer}
   padding:1px 8px;border:1px solid transparent;background:rgba(0,0,0,.35);
   color:var(--table-ink);white-space:nowrap;line-height:1.5}
 .badge-dealer{background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:var(--gold-ink)}
-.badge-ding{background:#A93226;color:#FFF3F0;border-color:rgba(255,255,255,.22)}
-.badge-pass{background:#5D4E8C;color:#F0EBFF;border-color:rgba(255,255,255,.20)}
-.badge-turn{background:var(--gold-soft);color:#EFD9A0;border-color:var(--gold)}
 /* 其他玩家手牌: 方向正向該玩家 (上家左邊直排/下家右邊直排/對家上面橫排),
    副露放手牌前方置中 (上家手牌右邊/下家手牌左邊/對家手牌下面), 花放首位 */
 .opp-main{min-width:0;min-height:0}
@@ -262,7 +259,7 @@ button{font:inherit;cursor:pointer}
   min-height:calc(var(--meld-h) + 8px)}
 #self-info{display:flex;flex-wrap:wrap;gap:5px;align-items:center;
   background:var(--panel);border:1px solid transparent;border-radius:999px;padding:3px 13px}
-#self-info:has(.badge-turn){border-color:var(--gold);background:var(--panel-deep)}
+#self-info.active{border-color:var(--gold);background:var(--panel-deep)}
 #waits{font-weight:700;display:flex;flex-wrap:wrap;gap:3px;align-items:center;color:var(--table-ink);
   max-width:36cqw}
 #hint{font-weight:800;color:var(--gold);letter-spacing:.02em;max-width:30cqw}
@@ -316,10 +313,12 @@ button{font:inherit;cursor:pointer}
 .hand-tile.drawn{margin-left:14px}
 .hand-tile.drawn .tile{outline:3px solid var(--gold);background:#FBF2D8;
   transform:translateY(-4px);box-shadow:0 7px 16px rgba(0,0,0,.38)}
-/* 食替禁打 (上/碰後今巡唔打得嗰啲牌): 只變暗變灰、唔浮起,
-   唔出文字解釋 */
+/* 禁打牌 (食替禁打: 上/碰後今巡唔打得; 叮已揀定: 打完唔叫糊):
+   只變暗變灰、唔浮起、㩒唔到 (disabled), 唔出文字解釋 */
 .hand-tile.no-discard{cursor:not-allowed}
-.hand-tile.no-discard .tile{opacity:.42;filter:grayscale(.75)}
+.hand-tile.no-discard .tile{opacity:.42;filter:grayscale(.75);transform:none}
+/* 摸到嗰隻如果係禁打, 唔好再金框浮起 */
+.hand-tile.drawn.no-discard .tile{outline:none;background:var(--tile-bg)}
 .hand-tile.no-discard:hover .tile,.hand-tile.no-discard:focus-visible .tile{
   outline:2px solid rgba(255,255,255,.35);transform:none;
   box-shadow:0 2px 6px rgba(0,0,0,.30)}
@@ -1285,7 +1284,7 @@ function beginTurn(pIdx,isFirst){
   if(!G.firstDrawDone[pIdx]){p.waitingAtStart=wasWaitingBeforeDraw;G.firstDrawDone[pIdx]=true;}
   render();
   if(pIdx===0)humanTurn();
-  else{setHint(NAMES[pIdx]+' 摸打中…');later(function(){aiTurn(pIdx);},650);}
+  else{setHint('');later(function(){aiTurn(pIdx);},650);}
 }
 // 自己回合嘅動作掣: 自摸/槓/叮。手牌有四隻一樣 (暗槓)、或者碰咗之後
 // 手牌仲有嗰隻 (補槓), 每個自己回合都一定有槓掣 (金色主掣, 右下角),
@@ -1293,11 +1292,14 @@ function beginTurn(pIdx,isFirst){
 function humanActs(){
   var p=G.players[0],acts=[];
   if(p.ding||p.qiHu||G.handOver)return acts;
-  if(canWinNow(0)&&!p.passWin)acts.push({label:'自摸！',fn:function(){declareSelfWin(0);},primary:true});
+  var canSelfWin=canWinNow(0)&&!p.passWin;
+  if(canSelfWin)acts.push({label:'自摸！',fn:function(){declareSelfWin(0);},primary:true});
   kongOptions(0).forEach(function(opt){
     acts.push({label:opt.label,primary:true,fn:function(){doKong(0,opt);}});
   });
-  if(canDing(0))acts.push({label:G.dingArmed?'叮：選一隻牌打出（再按一次取消）':'叮',fn:function(){
+  // 可以自摸嗰陣唔出叮掣: 叮任何一隻都可能食返同一隻, 冇理由叮一萬食一萬。
+  // 唔想自摸就照常打牌 (唔叮), 下一巡先再叮。
+  if(!canSelfWin&&canDing(0))acts.push({label:G.dingArmed?'叮：選一隻牌打出（再按一次取消）':'叮',fn:function(){
     G.dingArmed=!G.dingArmed;humanTurn();
   },primary:G.dingArmed});
   return acts;
@@ -1307,10 +1309,11 @@ function humanTurn(){
   if(G.players[0].hand.length%3!==2)return;
   G.phase='humanDiscard';
   var p=G.players[0];
+  if(canWinNow(0)&&!p.passWin)G.dingArmed=false; // 可以自摸就唔可以叮 (見 humanActs)
   if(p.qiHu){
     // 企糊: 整局摸打, 不能換手牌, 不能食糊, 自動打摸到嗰隻
     showActions([]);
-    setHint('企糊中，自動摸打…');
+    setHint('');
     later(function(){if(!G.handOver)doDiscard(0,p.lastDrawn);},500);
     render();return;
   }
@@ -1318,10 +1321,10 @@ function humanTurn(){
     // 叮後鎖牌: 摸到食糊牌自動自摸, 無得揀唔食; 否則自動打摸到嗰隻
     showActions([]);
     if(canWinNow(0)&&!p.passWin){
-      setHint('叮牌後自動自摸！');
+      setHint('');
       later(function(){if(!G.handOver)declareSelfWin(0);},700);
     }else{
-      setHint('叮牌中，自動打牌…');
+      setHint('');
       later(function(){if(!G.handOver)doDiscard(0,p.lastDrawn);},500);
     }
     render();return;
@@ -1334,6 +1337,19 @@ function humanTurn(){
 function canDing(pIdx){
   var p=G.players[pIdx];
   return canDingHand(p.hand,p.melds,p.qiHu,p.noDiscard);
+}
+// 叮已揀定嗰陣, 打完唔叫糊嘅牌種: 同食替禁打一樣變暗兼㩒唔到,
+// 事前封死, 唔再等玩家㩒咗先出警告文字制止 (見 render/humanDiscard)
+function dingBlockedTiles(){
+  var p=G.players[0];
+  if(!G.dingArmed||p.hand.length%3!==2)return [];
+  var seen={},out=[];
+  p.hand.forEach(function(t){
+    if(seen[t])return;seen[t]=true;
+    var rest=p.hand.slice();rest.splice(rest.indexOf(t),1);
+    if(waitingTiles(rest,p.melds).length===0)out.push(t);
+  });
+  return out;
 }
 function kongOptions(pIdx){
   var p=G.players[pIdx];
@@ -1358,7 +1374,7 @@ function doKong(pIdx,opt){
     if(robbers.length&&robbers.indexOf(0)>=0&&pIdx!==0&&G.players[0].ding){
       // 叮後自動搶槓食糊, 無得揀唔食
       var robHandNo=G.handNo;
-      showActions([]);setHint('叮牌後自動搶槓食糊！');render();
+      showActions([]);setHint('');render();
       later(function(){
         if(G.handNo===robHandNo&&!G.handOver)resolveWins(robbers,opt.tile,pIdx,'qiangGang');
       },650);
@@ -1390,7 +1406,7 @@ function doKong(pIdx,opt){
     var human=G.players[0];
     if(pIdx!==0&&human.ding&&darkRobbers.indexOf(0)>=0){
       var darkRobHandNo=G.handNo;
-      showActions([]);setHint('叮牌後自動搶暗槓食糊！');render();
+      showActions([]);setHint('');render();
       later(function(){
         if(G.handNo===darkRobHandNo&&!G.handOver)resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');
       },650);
@@ -1443,7 +1459,7 @@ function finishKong(pIdx,opt){
   render();
   if(t===null){endDrawGame();return;}
   if(pIdx===0)humanTurn();
-  else{setHint(NAMES[pIdx]+' 摸打中…');later(function(){aiTurn(pIdx);},600);}
+  else{setHint('');later(function(){aiTurn(pIdx);},600);}
 }
 function declareSelfWin(pIdx){
   resolveWins([pIdx],G.players[pIdx].lastDrawn,null,null);
@@ -1543,7 +1559,7 @@ function resolveClaims(from,tile,isDingDiscard){
   if(humanOpts&&humanOpts.win&&G.players[0].ding){
     // 叮後有人打出食糊牌: 自動食糊, 無得揀唔食
     var autoWinners=aiWins.concat([0]),autoHandNo=G.handNo;
-    showActions([]);setHint('叮牌後自動食糊！');render();
+    showActions([]);setHint('');render();
     later(function(){
       if(G.handNo===autoHandNo&&!G.handOver)resolveWins(autoWinners,tile,from,isDingDiscard?'dingChong':null);
     },650);
@@ -1625,7 +1641,7 @@ function takeClaim(pIdx,want,tile,from){
   }
   sortTiles(p.hand);render();
   if(pIdx===0)humanTurn();
-  else{setHint(NAMES[pIdx]+' 摸打中…');later(function(){aiTurn(pIdx);},600);}
+  else{setHint('');later(function(){aiTurn(pIdx);},600);}
 }
 function aiTurn(pIdx){
   if(G.handOver||G.turn!==pIdx)return;
@@ -1700,11 +1716,10 @@ function humanDiscard(tile){
   if(p.noDiscard&&p.noDiscard.indexOf(tile)>=0)return;
   if(!canDiscardNow(p,tile))return;
   if(G.dingArmed){
+    // 打完唔叫糊嘅牌已變暗兼 disabled (見 dingBlockedTiles/render),
+    // 㩒唔到入嚟; 呢度只係保險, 直接唔受理, 唔出警告文字
     var rest=p.hand.slice();rest.splice(rest.indexOf(tile),1);
-    if(waitingTiles(rest,p.melds).length===0){
-      setHint('打 '+tileName(tile)+' 之後未叫糊，不可以叮。選另一隻，或者取消叮。');
-      return;
-    }
+    if(waitingTiles(rest,p.melds).length===0)return;
     declareDing(0);G.dingArmed=false;
     showActions([]);doDiscard(0,tile,true);return;
   }
@@ -1925,15 +1940,11 @@ function meldHTML(m,rot){
       return tileHTML(t,'small'+rotCls(rot||0));
     }).join('')+'</span>';
 }
+// 座位名旁只留莊家標記; 玩家動作/狀態 (摸打中、食糊過水、碰過水、
+// 叮、企糊) 唔再顯示出嚟。輪到邊家只靠座位金邊 (.active, 見 render)。
 function badgesHTML(i){
-  var p=G.players[i],badges='';
-  if(i===G.dealer)badges+='<span class="badge badge-dealer">莊'+(G.streak>1?'×'+G.streak:'')+'</span>';
-  if(p.ding)badges+='<span class="badge badge-ding">'+(p.ding==='tianDing'?'天叮':p.ding==='diDing'?'地叮':'叮')+'</span>';
-  if(p.passWin)badges+='<span class="badge badge-pass">食糊過水</span>';
-  if(p.passPung&&p.passPung.length)badges+='<span class="badge badge-pass">碰過水：'+p.passPung.map(tileName).join('、')+'</span>';
-  if(p.qiHu)badges+='<span class="badge badge-pass">企糊</span>';
-  if(G.turn===i&&!G.handOver)badges+='<span class="badge badge-turn">摸打中</span>';
-  return badges;
+  if(i!==G.dealer)return '';
+  return '<span class="badge badge-dealer">莊'+(G.streak>1?'×'+G.streak:'')+'</span>';
 }
 function debtHTML(i){
   var debts=[];
@@ -2015,6 +2026,10 @@ function render(){
   document.getElementById('seat-top').innerHTML=seatHTML(2);
   document.getElementById('seat-left').innerHTML=seatHTML(3);
   document.getElementById('seat-right').innerHTML=seatHTML(1);
+  // 輪到嗰家金邊 (唔出文字): 對家2/上家3/下家1, 自己喺下面 self-info
+  [['seat-top',2],['seat-left',3],['seat-right',1]].forEach(function(pair){
+    document.getElementById(pair[0]).classList.toggle('active',G.turn===pair[1]&&!G.handOver);
+  });
   document.getElementById('pool-top').innerHTML=poolHTML(2);
   document.getElementById('pool-left').innerHTML=poolHTML(3);
   document.getElementById('pool-right').innerHTML=poolHTML(1);
@@ -2024,6 +2039,7 @@ function render(){
   centerEl.setAttribute('aria-label',WINDCH[G.roundWind]+'圈，牌山剩 '+G.wall.length+
     ' 隻，莊家擲骰 '+(G.dice||[]).join('、'));
   var p=G.players[0];
+  document.getElementById('self-info').classList.toggle('active',G.turn===0&&!G.handOver);
   document.getElementById('self-info').innerHTML=
     '<span class="p-name">'+WINDCH[(0-G.dealer+4)%4]+' 你</span>'+badgesHTML(0)+
     '<span class="p-score">'+fmt(p.score)+' 番</span>'+debtHTML(0);
@@ -2036,18 +2052,28 @@ function render(){
   // 顯示前再排一次 (萬→筒→索→字, 同花由細至大), 保證任何流程之後都啱序;
   // 摸到嗰隻抽出嚟放最右分隔高亮
   var handTiles=sortTiles(p.hand.slice()),drawnHTML='';
+  // 禁打牌 (食替禁打 + 叮已揀定但打完唔叫糊) 只變暗兼 disabled,
+  // 唔出文字解釋; 摸到嗰隻一樣適用
+  var dingBlocked=dingBlockedTiles();
+  function tileBlocked(t){
+    var kuikae=!!(p.noDiscard&&p.noDiscard.indexOf(t)>=0);
+    var ding=dingBlocked.indexOf(t)>=0;
+    return {blocked:kuikae||ding,dingOnly:ding&&!kuikae};
+  }
   var drawnIdx=(G.drawnTile===null||G.drawnTile===undefined)?-1:handTiles.indexOf(G.drawnTile);
   if(drawnIdx>=0){
     handTiles.splice(drawnIdx,1);
-    drawnHTML='<button type="button" class="hand-tile drawn" data-tile="'+G.drawnTile+
-      '" aria-label="摸到的'+tileName(G.drawnTile)+'，打'+tileName(G.drawnTile)+'">'+tileHTML(G.drawnTile,'big')+'</button>';
+    var db=tileBlocked(G.drawnTile);
+    drawnHTML='<button type="button" class="hand-tile drawn'+(db.blocked?' no-discard':'')+
+      '" data-tile="'+G.drawnTile+'"'+(db.blocked?' disabled':'')+
+      ' aria-label="'+(db.blocked?tileName(G.drawnTile)+(db.dingOnly?'，打出後未叫糊，不可打出':'，本巡不可打出')
+        :'摸到的'+tileName(G.drawnTile)+'，打'+tileName(G.drawnTile))+'">'+tileHTML(G.drawnTile,'big')+'</button>';
   }
   document.getElementById('hand').innerHTML=handTiles.map(function(t){
-    // 食替禁打嗰啲只變暗提示, 唔出文字解釋
-    var blocked=p.noDiscard&&p.noDiscard.indexOf(t)>=0;
-    return '<button type="button" class="hand-tile'+(blocked?' no-discard':'')+
-      '" data-tile="'+t+'"'+(blocked?' aria-disabled="true"':'')+
-      ' aria-label="'+(blocked?tileName(t)+'，本巡不可打出':'打'+tileName(t))+'">'+
+    var b=tileBlocked(t);
+    return '<button type="button" class="hand-tile'+(b.blocked?' no-discard':'')+
+      '" data-tile="'+t+'"'+(b.blocked?' disabled':'')+
+      ' aria-label="'+(b.blocked?tileName(t)+(b.dingOnly?'，打出後未叫糊，不可打出':'，本巡不可打出'):'打'+tileName(t))+'">'+
       tileHTML(t,'big')+'</button>';
   }).join('')+drawnHTML;
   document.querySelectorAll('.hand-tile').forEach(function(btn){
