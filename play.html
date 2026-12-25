@@ -136,7 +136,7 @@ button{font:inherit;cursor:pointer}
   color:var(--gold-ink);border-color:rgba(52,43,25,.35)}
 .table .action-btn.primary:hover{background:linear-gradient(180deg,#EFD08D,var(--gold-hi))}
 /* ===== 四家座位 ===== */
-.seat{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;
+.seat{position:relative;background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;
   padding:6px 8px;min-width:0;min-height:0;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
 /* 輪到嗰家: 金邊 + 較深底 (只係邊框提示, 唔出「摸打中」文字) */
@@ -178,6 +178,33 @@ button{font:inherit;cursor:pointer}
 .seat-left .opp-back,.seat-right .opp-back{width:calc(var(--opp-w)*1.4 + 1.2px);height:var(--opp-w)}
 .seat-top .opp-back{width:var(--opp-w);height:calc(var(--opp-w)*1.4 + 1.2px)}
 .opp-hand.revealed .tile{outline:1px solid rgba(216,182,106,.60)}
+/* 食糊牌: 喺食糊者自己手牌右手邊橫放 (相對嗰家方向轉90度, 見
+   seatHTML/render), 貼近手牌 (只隔約6px), 金框高亮同其他手牌分得開。
+   對家右手邊係畫面左邊、上家係畫面下邊、下家係畫面上面。 */
+.tile.win-side{outline:3px solid var(--gold);background:#FBF2D8;position:relative;z-index:2;
+  box-shadow:0 4px 12px rgba(0,0,0,.40),0 0 0 4px var(--gold-soft)}
+.seat-top .opp-hand>.win-side{margin-right:6px;align-self:flex-start}
+.seat-left .opp-hand>.win-side{margin-top:4px}
+.seat-right .opp-hand>.win-side{margin-bottom:6px}
+/* 自己叮牌後, 其他家叫糊就喺嗰家座位區顯示叫邊啲牌 (同自己叫糊
+   提示一樣: 「叫糊」加牌面, 牌面正向嗰家)。上下家座位中間有大片
+   空位, 叫糊牌浮喺空位度 (上家右邊/下家左邊直排), 唔佔排版空間,
+   出現/消失都唔推郁手牌同牌桌; 對家就放喺右邊名稱下面。 */
+.opp-waits{display:flex;align-items:center;gap:3px;color:var(--table-ink);
+  font-weight:800;background:rgba(0,0,0,.38);border:1px solid var(--gold-line);
+  border-radius:10px;padding:4px 6px}
+.opp-waits-label{font-size:.72rem;letter-spacing:.04em;white-space:nowrap;color:var(--gold-hi)}
+.opp-waits .tile.small{width:calc(var(--meld-w)*.72);height:calc(var(--meld-h)*.72);
+  border-radius:4px;border-bottom-width:2px}
+.opp-waits .tile.small.rot90,.opp-waits .tile.small.rot270{
+  width:calc(var(--meld-h)*.72);height:calc(var(--meld-w)*.72)}
+.seat-top .opp-waits{justify-content:flex-end;flex-wrap:wrap;margin-top:4px;
+  max-width:min(300px,44cqw);margin-left:auto}
+.seat-left .opp-waits,.seat-right .opp-waits{position:absolute;top:64px;z-index:4;
+  flex-direction:column;flex-wrap:wrap;align-content:flex-start;
+  max-height:calc(100% - 72px)}
+.seat-left .opp-waits{right:6px;flex-wrap:wrap-reverse}
+.seat-right .opp-waits{left:6px}
 .seat-melds{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .seat-top .seat-melds{justify-content:center;max-width:100%;min-height:calc(var(--meld-h) + 4px)}
 /* 上下家副露跟佢哋視角: 一組副露入面啲牌左右並排 = 屏幕直排
@@ -395,6 +422,10 @@ button{font:inherit;cursor:pointer}
   outline:2px solid rgba(255,255,255,.35);transform:none;
   box-shadow:0 2px 6px rgba(0,0,0,.30)}
 .hand-tile.no-discard:active .tile{transform:none}
+/* 自己食糊牌: 手牌右邊貼近橫放高亮 (唔係按鈕, 結算後唔㩒得);
+   margin 抵銷手牌 flex gap 同最後一隻牌溢出按鈕嗰10%, 視覺只隔約4px */
+#hand>.win-side{flex:none;align-self:flex-end;margin-bottom:1px;
+  margin-left:calc(4px - var(--hand-w)*.1 - clamp(5px,.65cqw,8px))}
 /* ===== 麻雀牌 (SVG 牌面不變; 只改善牌身) =====
    長邊 = 短邊*1.4 + 1.2px, 令邊框入面嘅內容格比例啱啱係 40:56,
    同牌面 viewBox 一致, 任何方向都唔會有 letterbox 邊距推偏牌面 */
@@ -417,6 +448,7 @@ button{font:inherit;cursor:pointer}
 .tile.pool-last{outline:2px solid var(--gold);outline-offset:0;
   box-shadow:0 2px 6px rgba(0,0,0,.36)}
 .tile.big{width:var(--hand-w,40px);height:calc(var(--hand-w,40px)*1.4 + 1.2px)}
+.tile.big.rot90,.tile.big.rot270{width:calc(var(--hand-w,40px)*1.4 + 1.2px);height:var(--hand-w,40px)}
 .tile.flower{background:#FFF6E8;color:#C2410C}
 /* 橫放/轉向 (牌河方向、叮牌橫放、副露方向): 牌面喺 SVG 入面轉 (見 tileSVG),
    svg 本身永遠啱啱填滿內容格, 唔用 CSS transform 轉成隻 svg ——
@@ -571,10 +603,14 @@ button{font:inherit;cursor:pointer}
 .settle-row .meld .tile{flex:1 1 28px}
 .settle-flowers{display:inline-flex;gap:3px;flex:0 1 auto;min-width:0;align-items:center}
 .settle-flowers .tile{flex:1 1 28px}
-/* 結算時被糊嗰隻 (自摸就係摸到嗰隻): 同摸牌一樣金框高亮 + 浮起 */
+/* 結算時被糊嗰隻 (自摸就係摸到嗰隻): 唔排返入手牌中間, 抽出嚟
+   橫放喺手牌右邊貼近手牌 (只隔約5px) 金框高亮, 同牌桌上自己
+   手牌右邊嗰隻一致, 食糊嗰刻喺結算畫面都一眼見到 */
 .settle-tiles .tile.win-tile{outline:3px solid var(--gold);background:#FBF2D8;
-  transform:translateY(-3px);box-shadow:0 6px 14px rgba(0,0,0,.35),0 0 0 4px var(--gold-soft);
+  box-shadow:0 6px 14px rgba(0,0,0,.35),0 0 0 4px var(--gold-soft);
   position:relative;z-index:1}
+.settle-row .tile.win-tile{flex:0 1 39.2px;width:39.2px;aspect-ratio:56/40;
+  margin-left:2px;align-self:center}
 .settle-winner{font-weight:800;margin-top:10px;color:var(--gold-text);letter-spacing:.03em}
 /* 結算標題下面一行: 出統者係邊個, 自摸就寫自摸 */
 .settle-from{font-weight:800;color:var(--gold-text);letter-spacing:.03em;margin:-4px 0 10px}
@@ -1182,7 +1218,7 @@ function newGame(){
     laCount:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], // laCount[a][b]=a欠b嗰筆拉咗幾多次 (新債=拉1)
     dealer:0,streak:1,roundWind:0,handNo:0,
     wall:[],dice:[],turn:0,phase:'idle',discardCount:0,lastDiscard:null,chase:null,
-    log:[],pendingClaim:null,dingArmed:false,drawKind:'normal',drawnTile:null,
+    log:[],pendingClaim:null,dingArmed:false,drawKind:'normal',drawnTile:null,winReveal:null,
     firstDrawDone:[false,false,false,false],handOver:false,
     dealerKongedBeforeFirstDiscard:false
   };
@@ -1269,7 +1305,7 @@ function startHand(){
   G.handNo++;
   logExpanded={}; // 新一局開始: 上一局事件摺疊, 要手動㩒開先睇到
   G.phase='idle';
-  G.handOver=false; G.discardCount=0; G.lastDiscard=null; G.chase=null; G.pendingClaim=null; G.dingArmed=false; G.drawnTile=null;
+  G.handOver=false; G.discardCount=0; G.lastDiscard=null; G.chase=null; G.pendingClaim=null; G.dingArmed=false; G.drawnTile=null; G.winReveal=null;
   G.firstDrawDone=[false,false,false,false];
   G.dealerKongedBeforeFirstDiscard=false;
   var wall=[];
@@ -1888,6 +1924,13 @@ function humanDiscard(tile){
 function resolveWins(winners,winTile,from,special){
   if(G.handOver)return;
   G.handOver=true;G.phase='over';showActions([]);
+  // 食糊即刻清走爭牌提示同待決爭牌: 閂結算畫面返牌桌, 唔可以仲問
+  // 「上家打XX，你是否要？」; 最後打出提示亦清走, 食糊牌改放喺
+  // 食糊者手牌右邊橫放高亮 (winReveal, 見 render/seatHTML),
+  // 其他三家手牌同時翻開 (handsRevealed), 閂結算就睇到。
+  setHint('');G.pendingClaim=null;G.dingArmed=false;G.lastDiscard=null;
+  G.winReveal={winners:winners.slice(),tile:winTile,selfDraw:from===null,
+    from:from,special:special||null};
   G.chase=null; // 食糊中斷追牌 (已成立嗰次喺第四家打牌時已即刻賠咗)
   var selfDraw=from===null;
   var poolTotal=G.players.reduce(function(a,p){return a+p.discards.length;},0);
@@ -1934,7 +1977,7 @@ function resolveWins(winners,winTile,from,special){
   // 音效以你嘅角度: 你食糊/自摸播贏聲, 你出統 (含被搶槓) 播出統聲; 其他家之間食糊唔播
   if(winners.indexOf(0)>=0)playWinSound();
   else if(from===0)playDealInSound();
-  showSettlement(results,payments,settleLog,selfDraw,from,winTile);
+  showSettlement(results,payments,settleLog,selfDraw,from,winTile,true);
 }
 // 拉劈計算喺引擎 applyLaPiCore, 呢度只負責寫返分數/欠債同出記錄文字
 function applyLaPi(payments,winners){
@@ -1993,6 +2036,7 @@ function doSurrender(i,w){
 function endDrawGame(){
   if(G.handOver)return;
   G.handOver=true;G.phase='over';showActions([]);G.chase=null;
+  setHint('');G.pendingClaim=null;G.dingArmed=false;G.lastDiscard=null;G.winReveal=null;
   var nextStreak=streakAfterDrawGame(G.streak);
   log('流局，莊家連莊，連莊數加一（下局連莊'+nextStreak+'）。');
   render();
@@ -2017,7 +2061,7 @@ function advanceDealer(dealerKept){
   }else G.streak++;
   startHand();
 }
-function showSettlement(results,payments,settleLog,selfDraw,from,winTile){
+function showSettlement(results,payments,settleLog,selfDraw,from,winTile,revealFirst){
   // AI 投降自動結算要喺產生分數 HTML 之前完成, 顯示嘅分數先係
   // 投降後嘅最新數字, 同投降記錄對得上。人類投降就俾掣揀
   // (見下面 acts), 揀完再叫 showSettlement 重新產生成版。
@@ -2033,16 +2077,17 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile){
     '<div class="settle-from">'+(selfDraw?'自摸':'出統：'+NAMES[from])+'</div>';
   results.forEach(function(r){
     var p=G.players[r.winner];
-    // 被糊嗰隻 (自摸就係摸到嗰隻) 高亮: 手牌入面只標一隻, 有重複都唔會成排著晒
-    var winMarked=false;
-    var handHTML=sortTiles(r.tiles.slice()).map(function(t){
-      if(!winMarked&&t===winTile){
-        winMarked=true;
-        return tileHTML(t,'small win-tile').replace('aria-label="'+tileName(t)+'"',
-          'aria-label="'+(selfDraw?'自摸牌 ':'食糊牌 ')+tileName(t)+'"');
-      }
+    // 食糊牌抽出嚟橫放手牌右邊貼近高亮 (同牌桌一致), 唔好排序
+    // 排返入手牌中間: 結算抽屜一開就遮住牌桌右邊, 如果結算入面
+    // 都唔喺右邊, 玩家食糊嗰刻根本見唔到食糊牌喺手牌右邊。
+    // 有重複牌只抽一隻, 其餘照留喺手牌入面。
+    var restTiles=r.tiles.slice(),winIdx=restTiles.indexOf(winTile);
+    if(winIdx>=0)restTiles.splice(winIdx,1);
+    var handHTML=sortTiles(restTiles).map(function(t){
       return tileHTML(t,'small');
-    }).join('');
+    }).join('')+tileHTML(winTile,'small win-tile rot90')
+      .replace('aria-label="'+tileName(winTile)+'"',
+        'aria-label="'+(selfDraw?'自摸牌 ':'食糊牌 ')+tileName(winTile)+'，放在手牌右邊"');
     // 手牌一行喺上面, 副露 (分組顯示, 被上/碰嗰隻喺組中間) 加花一行喺下面;
     // 冇副露又冇花就淨係手牌一行。牌太多嗰陣 CSS 會成行縮細, 唔會換行。
     var meldRowHTML=p.melds.map(function(m){return meldHTML(m,0);}).join('')+
@@ -2093,7 +2138,18 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile){
   var dealerWon=results.some(function(r){return r.winner===G.dealer;});
   acts.push({label:'關閉',fn:hideDrawer});
   acts.push({label:'下一局',primary:true,fn:function(){pendingEnd=null;hideDrawer();advanceDealer(dealerWon);}});
-  showDrawer(html,acts,{pendingLabel:'結算'});
+  if(revealFirst){
+    // 食糊嗰刻先俾玩家睇牌桌: 食糊牌橫放喺自己手牌右邊貼近
+    // 高亮、其他三家手牌翻開。結算抽屜由右邊滑入會遮住手牌
+    // 右邊, 即刻開抽屜嘅話, 食糊牌明明放咗喺右邊都俾抽屜
+    // 蓋住, 玩家會以為冇修好 (之前就係咁)。停一停先開結算;
+    // 期間開咗新局就唔好再彈舊結算出嚟。
+    var revealHandNo=G.handNo;
+    later(function(){
+      if(G.handNo===revealHandNo&&G.handOver)
+        showDrawer(html,acts,{pendingLabel:'結算'});
+    },900);
+  }else showDrawer(html,acts,{pendingLabel:'結算'});
 }
 
 
@@ -2128,16 +2184,58 @@ function debtHTML(i){
   for(var b=0;b<4;b++)if(G.debt[i][b]>0)debts.push('欠'+NAMES[b]+' '+fmt(G.debt[i][b]));
   return debts.length?'<div class="p-debt">'+debts.join('；')+'</div>':'';
 }
+// 其他三家手牌幾時翻開: 自己叮牌後, 或者一局完咗結算/流局嗰陣
+// (閂結算畫面就睇到其他三家成副手牌)。未叮又未完局只見牌背。
+function handsRevealed(){return !!(G.players[0].ding||G.handOver);}
+function winRevealFor(i){
+  return (G.winReveal&&G.winReveal.winners.indexOf(i)>=0)?G.winReveal:null;
+}
+// 食糊牌 HTML: 相對食糊者方向橫放 (轉90度) 高亮。class 由呼叫者俾
+// (自己 big、其他家 opp), 位置放喺嗰家手牌右手邊貼近手牌。
+function winSideHTML(wr,cls,rot){
+  return tileHTML(wr.tile,cls+' win-side rot'+((rot+90)%360))
+    .replace('aria-label="'+tileName(wr.tile)+'"',
+      'aria-label="食糊牌 '+tileName(wr.tile)+'"');
+}
 function seatHTML(i){
   var p=G.players[i],rot=SEAT_ROT[i];
   var wind=WINDCH[(i-G.dealer+4)%4];
-  // 未叮只見牌背; 自己叮咗就睇到其他三家牌面 (方向正向該玩家)
-  var reveal=!!G.players[0].ding;
-  var handTiles=p.hand.map(function(t){
+  var reveal=handsRevealed();
+  // 食糊者: 自摸嗰隻本身喺手牌入面, 抽出嚟橫放右邊 (唔重複顯示);
+  // 食出/搶槓嗰隻唔喺手牌, 直接加喺右邊。實際手牌數據唔郁,
+  // 只係顯示時抽走一隻, 結算計番照用原手牌。
+  var wr=winRevealFor(i),displayHand=p.hand.slice();
+  if(wr&&wr.selfDraw){
+    var wi=displayHand.indexOf(wr.tile);
+    if(wi>=0)displayHand.splice(wi,1);
+  }
+  var handTiles=displayHand.map(function(t){
     return reveal?tileHTML(t,'opp'+rotCls(rot)):'<span class="opp-back" aria-hidden="true"></span>';
   }).join('');
+  if(wr){
+    // 右手邊位置: 對家係畫面左邊 (放手牌最前)、上家係畫面下邊
+    // (直排最後)、下家係畫面上面 (直排最前)
+    var winHTML=winSideHTML(wr,'opp',rot);
+    handTiles=(i===3)?handTiles+winHTML:winHTML+handTiles;
+  }
   var handBlock='<div class="opp-hand'+(reveal?' revealed':'')+'" aria-label="'+NAMES[i]+
-    '手牌 '+p.hand.length+' 隻'+(reveal?'（叮牌後可見）':'')+'">'+handTiles+'</div>';
+    '手牌 '+(displayHand.length+(wr?1:0))+' 隻'+
+    (reveal?(G.handOver?'（結算翻開）':'（叮牌後可見）'):'')+'">'+handTiles+'</div>';
+  // 自己叮牌後, 其他家叫糊就喺嗰家座位區顯示叫邊啲牌 (同自己
+  // 叫糊提示一樣)。企糊唔可以食糊唔顯示; 摸完牌未打嗰陣手牌
+  // 隻數唔係叫糊狀態, waitingTiles 會回空, 打完先再顯示。
+  // 結算後唔再顯示叫糊, 專心睇翻開嘅手牌同食糊牌。
+  var waitsBlock='';
+  if(G.players[0].ding&&!G.handOver&&!p.qiHu){
+    var oppWaits=waitingTiles(p.hand,p.melds);
+    if(oppWaits.length){
+      waitsBlock='<div class="opp-waits" aria-label="'+NAMES[i]+'叫糊：'+
+        oppWaits.map(tileName).join('、')+'">'+
+        '<span class="opp-waits-label">叫糊</span>'+
+        oppWaits.map(function(t){return tileHTML(t,'small'+rotCls(rot));}).join('')+
+        '</div>';
+    }
+  }
   // 副露放手牌前方置中, 花優先放首位, 小型牌顯示
   var meldsBlock='<div class="seat-melds" aria-label="'+NAMES[i]+'副露">'+
     (p.flowers.length?'<div class="seat-flowers">'+
@@ -2145,10 +2243,11 @@ function seatHTML(i){
     p.melds.map(function(m){return meldHTML(m,rot);}).join('')+
     '</div>';
   var headBlock='<div class="seat-headwrap"><div class="seat-head"><span class="p-name">'+wind+' '+NAMES[i]+'</span>'+badgesHTML(i)+
-    '<span class="p-score">'+fmt(p.score)+' 番</span></div>'+debtHTML(i)+'</div>';
+    '<span class="p-score">'+fmt(p.score)+' 番</span></div>'+debtHTML(i)+
+    (i===2?waitsBlock:'')+'</div>'; // 對家叫糊放右邊名稱下面
   if(i===2)return '<div class="opp-main">'+handBlock+meldsBlock+'</div>'+headBlock; // 對家: 手牌橫排, 副露喺手牌下面置中
-  if(i===3)return headBlock+'<div class="opp-main">'+handBlock+meldsBlock+'</div>'; // 上家: 手牌直排, 副露喺手牌右邊置中
-  return headBlock+'<div class="opp-main">'+meldsBlock+handBlock+'</div>';          // 下家: 手牌直排, 副露喺手牌左邊置中
+  if(i===3)return headBlock+'<div class="opp-main">'+handBlock+meldsBlock+'</div>'+waitsBlock; // 上家: 手牌直排, 副露喺手牌右邊置中, 叫糊浮右邊空位
+  return headBlock+'<div class="opp-main">'+meldsBlock+handBlock+'</div>'+waitsBlock;          // 下家: 手牌直排, 副露喺手牌左邊置中, 叫糊浮左邊空位
 }
 // 其他玩家手牌塞入欄位: 牌背可以重疊排; 牌面要全隻睇到, 唔夠位就縮細
 function fitOppHands(){
@@ -2157,14 +2256,29 @@ function fitOppHands(){
     var hand=seat?seat.querySelector('.opp-hand'):null;
     if(!hand||hand.children.length===0)return;
     var n=hand.children.length,horiz=(i===2);
-    var avail=horiz?hand.clientWidth:hand.clientHeight;
+    // 可用空間要量成個座位主區 (opp-main), 唔可以量 hand 本身:
+    // 對家手牌闊度係跟內容 (fit-content), 上次縮細咗今次量到嘅
+    // avail 就跟住細, 逐次 render 逐次再縮, 最後縮到睇唔到
+    // (自己副露之前就係咁縮到得返一粒, 見 fitSelfMelds)。
+    var main=hand.parentElement;
+    var avail=horiz?main.clientWidth:main.clientHeight;
     hand.style.removeProperty('--opp-w');
-    var size=horiz?hand.children[0].offsetWidth:hand.children[0].offsetHeight;
-    if(G.players[0].ding){
-      var fit=Math.floor((avail-2*(n-1))/n);
-      if(fit<size)hand.style.setProperty('--opp-w',Math.max(5,fit)+'px');
-      hand.style.setProperty('--opp-gap','2px');
-    }else if(n>1&&avail>size){
+    hand.style.setProperty('--opp-gap','2px');
+    if(handsRevealed()){
+      // 翻開咗要全隻睇到: 量晒每隻牌 (食糊牌橫放, 沿排版方向
+      // 長過其他牌) 加牌距嘅總長, 超出主區先等比例縮細一次。
+      var total=2*(n-1),baseSize=0;
+      for(var c=0;c<n;c++){
+        var child=hand.children[c];
+        total+=horiz?child.offsetWidth:child.offsetHeight;
+        if(child.classList.contains('win-side'))total+=4; // 食糊牌同手牌隔約6px
+        else if(!baseSize)baseSize=horiz?child.offsetWidth:child.offsetHeight;
+      }
+      if(avail>0&&total>avail&&baseSize>0)
+        hand.style.setProperty('--opp-w',
+          Math.max(5,Math.floor(baseSize*avail/total))+'px');
+    }else if(n>1&&avail>(horiz?hand.children[0].offsetWidth:hand.children[0].offsetHeight)){
+      var size=horiz?hand.children[0].offsetWidth:hand.children[0].offsetHeight;
       var gap=(avail-size)/(n-1)-size;
       hand.style.setProperty('--opp-gap',Math.min(2,gap).toFixed(1)+'px');
     }else{
@@ -2179,20 +2293,24 @@ function fitSelfMelds(){
   var el=document.getElementById('self-melds');
   if(!el)return;
   if(!el.children.length){el.style.removeProperty('--self-meld-scale');return;}
-  var avail=el.offsetWidth;
+  // 可用闊度係 .self-top 中欄闊度, 唔係 el 本身闊度: el 係
+  // fit-content 置中, 量 el 只會量到上次縮放後嘅內容闊, 而且
+  // total 又重複計咗左右 padding, 每次 render 都再縮一截,
+  // 副露就逐次縮到得返一粒 (食糊後最明顯, 結算連續 render)。
+  // 而家先還原 scale=1 量一次, 真係超出中欄先縮, 縮完下次
+  // render 都係由原尺寸重新計, 唔會累積縮細。
+  var cols=getComputedStyle(el.parentElement).gridTemplateColumns.split(' ');
+  var avail=parseFloat(cols[1]);
+  if(!(avail>0))avail=el.parentElement.clientWidth;
   if(avail<=0)return;
-  var scale=1;
-  for(var i=0;i<3;i++){
-    el.style.setProperty('--self-meld-scale',scale.toFixed(4));
-    var first=el.children[0],last=el.children[el.children.length-1];
-    var cs=getComputedStyle(el);
-    var total=(last.offsetLeft+last.offsetWidth-first.offsetLeft)+
-      parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+
-      parseFloat(cs.borderLeftWidth)+parseFloat(cs.borderRightWidth);
-    if(total<=avail+0.5)break;
-    scale*=avail/total;
-    el.style.setProperty('--self-meld-scale',scale.toFixed(4));
-  }
+  el.style.setProperty('--self-meld-scale','1');
+  var last=el.children[el.children.length-1];
+  var cs=getComputedStyle(el);
+  // last.offsetLeft 已包左邊 border+padding, 只補右邊 padding+border
+  var total=last.offsetLeft+last.offsetWidth+
+    parseFloat(cs.paddingRight)+parseFloat(cs.borderRightWidth);
+  if(total>avail+0.5)
+    el.style.setProperty('--self-meld-scale',(avail/total).toFixed(4));
 }
 // 左右欄同動作掣總闊全部係 CSS 固定預留 (見 .self-top/#actions),
 // 唔再按動作掣實際闊度即時同步預留位 —— 嗰個同步就係副露成日
@@ -2201,7 +2319,13 @@ function fitSelfMelds(){
 function syncActionsReserve(){fitSelfMelds();}
 function poolHTML(i){
   var p=G.players[i],base=SEAT_ROT[i];
+  // 食出嗰隻已移去食糊者手牌右邊橫放, 牌河唔再重複顯示同一隻
+  // (同上/碰/槓拎走打出牌一樣; 搶槓嗰隻唔係打出牌, 照顯示副露)。
+  // 只係顯示時唔出, discards 數據唔郁, 結算/記錄照舊。
+  var wr=G.winReveal;
+  var hideWin=!!(wr&&!wr.selfDraw&&wr.special!=='qiangGang'&&wr.from===i);
   return p.discards.map(function(t,idx){
+    if(hideWin&&idx===p.discards.length-1&&t===wr.tile)return '';
     var isLast=G.lastDiscard&&G.lastDiscard.from===i&&idx===p.discards.length-1;
     // 叮嗰陣打出嘅牌橫放 (相對嗰家方向轉90度)
     var rot=p.discardDing[idx]?(base+90)%360:base;
@@ -2264,22 +2388,39 @@ function render(){
     var ding=dingBlocked.indexOf(t)>=0;
     return {blocked:kuikae||ding,dingOnly:ding&&!kuikae};
   }
-  var drawnIdx=(G.drawnTile===null||G.drawnTile===undefined)?-1:handTiles.indexOf(G.drawnTile);
+  // 自己食糊: 食糊牌抽出嚟放手牌右邊貼近橫放高亮 (自摸嗰隻本身
+  // 喺手牌就抽走一隻唔重複; 食出/搶槓就直接加喺右邊), 唔再用
+  // 摸牌分隔顯示。實際手牌數據唔郁。
+  var selfWin=winRevealFor(0),winHTML='';
+  if(selfWin){
+    if(selfWin.selfDraw){
+      var swi=handTiles.indexOf(selfWin.tile);
+      if(swi>=0)handTiles.splice(swi,1);
+    }
+    winHTML=winSideHTML(selfWin,'big',0);
+  }
+  var drawnIdx=(!selfWin&&G.drawnTile!==null&&G.drawnTile!==undefined)?
+    handTiles.indexOf(G.drawnTile):-1;
   if(drawnIdx>=0){
     handTiles.splice(drawnIdx,1);
     var db=tileBlocked(G.drawnTile);
     drawnHTML='<button type="button" class="hand-tile drawn'+(db.blocked?' no-discard':'')+
-      '" data-tile="'+G.drawnTile+'"'+(db.blocked?' disabled':'')+
-      ' aria-label="'+(db.blocked?tileName(G.drawnTile)+(db.dingOnly?'，打出後未叫糊，不可打出':'，本巡不可打出')
+      '" data-tile="'+G.drawnTile+'"'+((db.blocked||G.handOver)?' disabled':'')+
+      ' aria-label="'+(G.handOver?tileName(G.drawnTile)
+        :db.blocked?tileName(G.drawnTile)+(db.dingOnly?'，打出後未叫糊，不可打出':'，本巡不可打出')
         :'摸到的'+tileName(G.drawnTile)+'，打'+tileName(G.drawnTile))+'">'+tileHTML(G.drawnTile,'big')+'</button>';
   }
   document.getElementById('hand').innerHTML=handTiles.map(function(t){
     var b=tileBlocked(t);
+    // 一局完咗手牌只係俾人睇, 唔再㩒得/聚焦
+    var off=b.blocked||G.handOver;
     return '<button type="button" class="hand-tile'+(b.blocked?' no-discard':'')+
-      '" data-tile="'+t+'"'+(b.blocked?' disabled':'')+
-      ' aria-label="'+(b.blocked?tileName(t)+(b.dingOnly?'，打出後未叫糊，不可打出':'，本巡不可打出'):'打'+tileName(t))+'">'+
+      '" data-tile="'+t+'"'+(off?' disabled':'')+
+      ' aria-label="'+(G.handOver?tileName(t)
+        :b.blocked?tileName(t)+(b.dingOnly?'，打出後未叫糊，不可打出':'，本巡不可打出')
+        :'打'+tileName(t))+'">'+
       tileHTML(t,'big')+'</button>';
-  }).join('')+drawnHTML;
+  }).join('')+drawnHTML+winHTML;
   document.querySelectorAll('.hand-tile').forEach(function(btn){
     btn.addEventListener('click',function(){humanDiscard(parseInt(btn.getAttribute('data-tile'),10));});
   });
@@ -2299,6 +2440,27 @@ function render(){
   }
   syncActionsReserve();
   fitOppHands();
+  fitSelfHandWin();
+}
+// 自己食糊牌喺手牌右邊: 手牌加橫放食糊牌如果闊過手牌區
+// (窄窗/多牌嗰陣), 食糊牌會俾擠出牌桌右邊或者俾右下角掣
+// 蓋住, 睇落就好似冇放喺右邊。嗰陣等比例收窄手牌牌闊
+// (只改 #hand 入面嘅 --hand-w), 食糊牌貼近手牌又入得晒。
+function fitSelfHandWin(){
+  var hand=document.getElementById('hand');
+  if(!hand)return;
+  hand.style.removeProperty('--hand-w');
+  var win=hand.querySelector('.win-side');
+  if(!win)return;
+  for(var i=0;i<3;i++){
+    var avail=hand.clientWidth;
+    var total=(win.offsetLeft-hand.offsetLeft)+win.offsetWidth;
+    if(!(avail>0)||total<=avail)break;
+    var cur=parseFloat(getComputedStyle(hand).getPropertyValue('--hand-w'));
+    if(!(cur>0))break;
+    hand.style.setProperty('--hand-w',
+      Math.max(16,cur*avail/total).toFixed(2)+'px');
+  }
 }
 function setHint(msg){var h=document.getElementById('hint');h.textContent=msg;h.title=msg;}
 // 動作掣底色跟動作類型 (見 CSS act-*): 食糊/自摸紅、槓金、碰藍、
@@ -2830,7 +2992,7 @@ document.addEventListener('DOMContentLoaded',function(){
   });
   document.addEventListener('pointerdown',unlockAudio);
   window.addEventListener('resize',function(){
-    if(G){syncActionsReserve();fitOppHands();}
+    if(G){syncActionsReserve();fitOppHands();fitSelfHandWin();}
   });
   // 唔再用 ResizeObserver 監察動作掣/副露大細去同步預留位:
   // 預留位已經固定, 監察只會喺出掣嗰刻再推郁版面。副露縮放
