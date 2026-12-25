@@ -263,25 +263,36 @@ button{font:inherit;cursor:pointer}
 /* ===== 自己區 ===== */
 .self-zone{grid-area:self;min-width:0;position:relative}
 /* 自己資訊列三欄 grid: 左資訊 (名稱/分數/叫糊/提示)、中副露、
-   右預留動作掣位置。副露正常排版佔中欄, 唔再絕對定位向左右伸展
-   蓋住叫糊提示同動作掣; 左欄按內容闊 (上限31cqw), 右欄闊度由 JS
-   按動作掣實際闊度同步 (--actions-reserve, 最少等於左欄闊, 令副露
-   喺冇/少動作掣嗰陣仍然喺成行正中), 動作掣多嗰陣中欄收窄、
-   副露等比例縮細 */
+   右預留動作掣位置。三欄闊度全部固定 (左31cqw、右=動作掣固定
+   總闊+右邊留白), 唔再跟叫糊/提示內容或者動作掣出現與否即時
+   變闊 —— 之前右欄跟動作掣闊度同步、左欄跟內容闊, 每次有
+   食/碰/槓掣出現, 中欄就收窄, 副露俾人推向左兼縮細, 成個畫面
+   移位一下; 而家空間一早預留好, 動作掣出/收都唔郁副露同牌桌。
+   代價係副露中欄比「冇動作掣嗰陣」窄少少、中心略偏左, 換穩定。
+   列高亦固定: 左欄分兩行 (資訊+叫糊一行、提示一行, 提示冇字
+   都留位), 叫糊/提示出現唔會撐高成列推郁中央牌河。 */
+.self-zone{--actions-w:clamp(330px,32.5cqw,380px)}
 .self-top{display:grid;align-items:center;column-gap:12px;
-  grid-template-columns:minmax(0,auto) minmax(0,1fr) var(--actions-reserve,0px);
-  min-height:calc(var(--meld-h) + 8px)}
-.self-left{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;
-  min-width:0;max-width:31cqw}
-#self-info{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex:0 1 auto;min-width:0;
+  grid-template-columns:31cqw minmax(0,1fr)
+    calc(var(--actions-w) + clamp(20px,2.6cqw,32px));
+  height:calc(var(--meld-h) + 26px)}
+.self-left{display:flex;flex-direction:column;justify-content:center;gap:2px;
+  min-width:0;overflow:hidden}
+.self-left-row{display:flex;flex-wrap:nowrap;gap:4px 10px;align-items:center;
+  min-width:0;height:calc(var(--meld-h)*.85)}
+#self-info{display:flex;flex-wrap:nowrap;gap:5px;align-items:center;flex:0 1 auto;min-width:0;
+  overflow:hidden;white-space:nowrap;
   background:var(--panel);border:1px solid transparent;border-radius:999px;padding:3px 13px}
 #self-info.active{border-color:var(--gold);background:var(--panel-deep)}
-#waits{font-weight:700;font-size:.92rem;display:flex;flex-wrap:wrap;gap:3px;align-items:center;
-  color:var(--table-ink);flex:0 1 auto;min-width:0;max-width:100%}
-/* 叫糊牌比副露牌細一截, 左欄入面排得晒多啲隻先換行 */
-#waits .tile.small{width:calc(var(--meld-w)*.78);height:calc(var(--meld-h)*.78)}
+#self-info .p-debt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#waits{font-weight:700;font-size:.92rem;display:flex;flex-wrap:nowrap;gap:3px;align-items:center;
+  color:var(--table-ink);flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden}
+/* 叫糊牌比副露牌細一截; 叫糊牌好多嗰陣牌面等比例收窄, 唔換行撐高左欄 */
+#waits .tile.small{width:calc(var(--meld-w)*.78);height:calc(var(--meld-h)*.78);
+  flex:0 1 auto;min-width:0}
 #hint{font-weight:800;font-size:.92rem;color:var(--gold);letter-spacing:.02em;
-  flex:1 1 100px;min-width:0;max-width:100%}
+  min-width:0;max-width:100%;height:1.5em;line-height:1.5;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 副露中欄置中、一行排晒: 花永遠喺副露左手邊 (render 先出花、後出副露)。
    超出中欄闊度嗰陣 JS 調 --self-meld-scale 等比例縮細成行
    (牌、牌距、內邊距一齊縮), 唔換行、唔溢出中欄 */
@@ -305,27 +316,34 @@ button{font:inherit;cursor:pointer}
    預留位保證副露唔會伸入動作掣底下 */
 .self-actions-reserve{min-width:0;height:1px}
 /* 動作掣 (食糊/槓/碰/上/過等) 固定喺右下角: 手牌右上方, 唔遮手牌。
-   尺寸乘 --inv-fit 補償手機舞台縮放: 實際高46px、闊最少56px、
-   字約13.6px, 加埋 ::after 觸控擴展實際觸控60×56px, 三種縮放
-   (.8/.74/.66) 都一樣, 唔會縮到得返34-42px。桌面冇縮放嗰陣
-   維持原本54px高。闊度收窄少少抵銷補償後嘅總闊, 保證同一行
-   放得晒5個 (食糊+槓+碰+上+過): 手機舞台約456px設計闊,
-   細過 max-width, 唔會迫到換行; 右欄預留位跟住呢個闊度同步,
-   副露中欄相應收窄縮細, 唔會俾動作掣蓋住。
+   成排掣總闊固定 (--actions-w, 同上面右欄預留位一樣闊), 掣出現/
+   消失/數量變都唔會推郁副露或者牌桌; 掣本身亦收細一截
+   (實際高44px、闊最少46px、字約12.8px, 加 ::after 觸控擴展
+   實際觸控約54×46px, 三種縮放都一樣), 一行放得晒常見嘅
+   食糊+槓+碰+上+過。掣多或者字長到一行放唔晒嗰陣, JS 加
+   compact 收細字同掣闊 (見 showActions), 仍然一行、總闊不變;
+   再放唔晒先換行向上疊, 唔會推郁下面任何嘢。
    右邊留2.6cqw (約20-32px) 空位, 唔貼住牌桌右邊邊緣。 */
 #actions{position:absolute;right:clamp(20px,2.6cqw,32px);z-index:6;
   bottom:calc(var(--hand-w,40px)*1.4 + 14px);
-  display:flex;flex-wrap:wrap;gap:max(10px,calc(6px*var(--inv-fit,1)));
-  justify-content:flex-end;align-items:flex-end;
-  max-width:min(84cqw,720px)}
+  display:flex;flex-wrap:wrap;gap:max(8px,calc(6px*var(--inv-fit,1)));
+  justify-content:flex-end;align-items:flex-end;align-content:flex-end;
+  width:var(--actions-w);max-width:var(--actions-w)}
 #actions:empty{display:none}
-#actions .action-btn{flex:none;
-  min-height:max(54px,calc(46px*var(--inv-fit,1)));
-  min-width:max(clamp(68px,6.8cqw,84px),calc(56px*var(--inv-fit,1)));
-  padding:calc(9px*var(--inv-fit,1)) calc(11px*var(--inv-fit,1));border-radius:16px;
-  font-size:max(clamp(1rem,1.7cqw,1.18rem),calc(.85rem*var(--inv-fit,1)));
-  font-weight:800;letter-spacing:.04em;
+#actions .action-btn{flex:none;white-space:nowrap;
+  min-height:max(50px,calc(44px*var(--inv-fit,1)));
+  min-width:max(clamp(52px,5.2cqw,68px),calc(46px*var(--inv-fit,1)));
+  padding:calc(7px*var(--inv-fit,1)) calc(5px*var(--inv-fit,1));border-radius:14px;
+  font-size:max(clamp(.9rem,1.35cqw,1.05rem),calc(.8rem*var(--inv-fit,1)));
+  font-weight:800;letter-spacing:.02em;
   box-shadow:0 4px 14px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.28)}
+#actions.compact .action-btn{
+  min-width:max(clamp(46px,4.6cqw,60px),calc(42px*var(--inv-fit,1)));
+  padding:calc(7px*var(--inv-fit,1)) calc(4px*var(--inv-fit,1));
+  font-size:max(clamp(.82rem,1.2cqw,.95rem),calc(.74rem*var(--inv-fit,1)))}
+#actions.compact2 .action-btn{
+  min-width:max(clamp(40px,4cqw,52px),calc(38px*var(--inv-fit,1)));
+  font-size:max(clamp(.76rem,1.1cqw,.88rem),calc(.68rem*var(--inv-fit,1)))}
 #actions .action-btn:hover{filter:brightness(1.09)}
 /* 每種動作一個底色, 一眼分得清, 唔使逐個字睇:
    食糊/自摸紅、槓金、碰藍、上青藍、叮紫、過灰 */
@@ -599,7 +617,7 @@ button{font:inherit;cursor:pointer}
    又窄又高比例失真 (手機牌河牌之前係17×32, 啱比例應該係17×25)。 */
 @container (max-height:700px){
   /* 短舞台: 牌尺寸同時受高度約束, 避免座位+牌河+中央+手牌疊高超出舞台裁切手牌 */
-  .table{--pool-w:clamp(10px,min(3.3cqw,calc(8.89cqh - 23px)),30px);
+  .table{--pool-w:clamp(10px,min(3.3cqw,calc(8.89cqh - 25px)),30px);
     --pool-h:calc(var(--pool-w)*1.4 + 1.2px);
     --meld-w:clamp(12px,4.0cqh,24px);--meld-h:calc(var(--meld-w)*1.4 + 1.2px);
     --hand-w:clamp(22px,min(4.45cqw,7.0cqh),46px);
@@ -621,7 +639,7 @@ button{font:inherit;cursor:pointer}
     font-size:calc(.88rem*var(--inv-fit,1))}
   .top-btns{gap:max(8px,calc(6px*var(--inv-fit,1)))}
   /* 動作掣尺寸喺上面 #actions 度定 (實際46px高), 呢度唔再壓細 */
-  .self-top{min-height:calc(var(--meld-h) + 8px)}
+  .self-top{height:calc(var(--meld-h) + 26px)}
   .hand-row{margin-top:2px}
   #hand{padding-top:5px}
   #last-action{min-width:104px;min-height:30px;padding:1px 11px;font-size:.9rem}
@@ -643,7 +661,7 @@ button{font:inherit;cursor:pointer}
 /* 再矮啲 (手機橫向): 同上面同一條公式, 只係容許牌河牌再細啲,
    唔好俾10px下限撐爆中央區 */
 @container (max-height:560px){
-  .table{--pool-w:clamp(5px,min(3.3cqw,calc(8.89cqh - 23px)),30px);
+  .table{--pool-w:clamp(5px,min(3.3cqw,calc(8.89cqh - 25px)),30px);
     --pool-h:calc(var(--pool-w)*1.4 + 1.2px)}
 }
 /* 窄舞台: 頂欄按鈕換行變兩行高, 中央區再矮一截, 牌河牌要再收窄少少
@@ -653,7 +671,7 @@ button{font:inherit;cursor:pointer}
     --pool-h:calc(var(--pool-w)*1.4 + 1.2px)}
 }
 @container (max-width:820px) and (max-height:700px){
-  .table{--pool-w:clamp(5px,min(3.3cqw,calc(8.89cqh - 24.5px)),30px);
+  .table{--pool-w:clamp(5px,min(3.3cqw,calc(8.89cqh - 26.5px)),30px);
     --pool-h:calc(var(--pool-w)*1.4 + 1.2px)}
 }
 @container (max-width:760px){
@@ -719,8 +737,10 @@ button{font:inherit;cursor:pointer}
       <div class="self-zone">
         <div class="self-top">
           <div class="self-left">
-            <div id="self-info"></div>
-            <div id="waits"></div>
+            <div class="self-left-row">
+              <div id="self-info"></div>
+              <div id="waits"></div>
+            </div>
             <div id="hint"></div>
           </div>
           <div id="self-melds" aria-label="你的花與副露"></div>
@@ -1244,6 +1264,7 @@ function menqingOf(p){ return isMenqing(p.melds); }
 function startHand(){
   G.token=++handSeq;
   G.resolvedDiscard=-1;
+  pendingEnd=null;
   showActions([]);
   G.handNo++;
   logExpanded={}; // 新一局開始: 上一局事件摺疊, 要手動㩒開先睇到
@@ -1408,7 +1429,7 @@ function humanActs(){
   });
   // 可以自摸嗰陣唔出叮掣: 叮任何一隻都可能食返同一隻, 冇理由叮一萬食一萬。
   // 唔想自摸就照常打牌 (唔叮), 下一巡先再叮。
-  if(!canSelfWin&&canDing(0))acts.push({label:G.dingArmed?'叮：選一隻牌打出（再按一次取消）':'叮',fn:function(){
+  if(!canSelfWin&&canDing(0))acts.push({label:G.dingArmed?'叮：選牌打出（再按取消）':'叮',fn:function(){
     G.dingArmed=!G.dingArmed;humanTurn();
   },primary:G.dingArmed});
   return acts;
@@ -1463,7 +1484,7 @@ function dingBlockedTiles(){
 function kongOptions(pIdx){
   var p=G.players[pIdx];
   return kongOptionsFor(p.hand,p.melds,!!(p.ding||p.qiHu)).map(function(opt){
-    opt.label=(opt.type==='dark'?'暗槓 ':'補槓 ')+tileName(opt.tile);
+    opt.label=(opt.type==='dark'?'暗槓':'補槓')+tileName(opt.tile);
     return opt;
   });
 }
@@ -1715,7 +1736,7 @@ function resolveClaims(from,tile,isDingDiscard){
     if(humanCanPung)acts.push({label:'碰',fn:function(){claimInsteadOfWin();takeClaim(0,'pung',tile,from);}});
     if(humanCanChow){
       humanOpts.chow.forEach(function(pair){
-        acts.push({label:'上 '+tileName(pair[0])+' '+tileName(pair[1]),fn:function(){claimInsteadOfWin();takeClaim(0,{chow:pair},tile,from);}});
+        acts.push({label:'上'+tileName(pair[0])+tileName(pair[1]),fn:function(){claimInsteadOfWin();takeClaim(0,{chow:pair},tile,from);}});
       });
     }
     acts.push({label:'過',fn:function(){
@@ -1977,7 +1998,9 @@ function endDrawGame(){
   render();
   showDrawer('<h2>流局</h2><p>莊家 '+NAMES[G.dealer]+' 連莊，連莊數加一，下局連莊'+nextStreak+
     '（莊家番 '+dealerFanForStreak(nextStreak)+'）。拉劈保留。</p>',
-    [{label:'下一局',primary:true,fn:function(){hideDrawer();advanceDealer(true);}}]);
+    [{label:'關閉',fn:hideDrawer},
+     {label:'下一局',primary:true,fn:function(){pendingEnd=null;hideDrawer();advanceDealer(true);}}],
+    {pendingLabel:'流局'});
 }
 function advanceDealer(dealerKept){
   if(!dealerKept){
@@ -2068,8 +2091,9 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile){
     }});
   });
   var dealerWon=results.some(function(r){return r.winner===G.dealer;});
-  acts.push({label:'下一局',primary:true,fn:function(){hideDrawer();advanceDealer(dealerWon);}});
-  showDrawer(html,acts);
+  acts.push({label:'關閉',fn:hideDrawer});
+  acts.push({label:'下一局',primary:true,fn:function(){pendingEnd=null;hideDrawer();advanceDealer(dealerWon);}});
+  showDrawer(html,acts,{pendingLabel:'結算'});
 }
 
 
@@ -2170,23 +2194,11 @@ function fitSelfMelds(){
     el.style.setProperty('--self-meld-scale',scale.toFixed(4));
   }
 }
-// 右欄預留位跟動作掣實際闊度同步 (連右邊留白), 最少等於左欄闊,
-// 令副露喺冇/少動作掣嗰陣仍然喺成行正中; 動作掣多嗰陣中欄收窄,
-// 副露跟住縮細, 唔會伸入動作掣底下。
-function syncActionsReserve(){
-  var top=document.querySelector('.self-top');
-  var left=document.querySelector('.self-left');
-  var acts=document.getElementById('actions');
-  var zone=document.querySelector('.self-zone');
-  if(!top||!left||!acts||!zone)return;
-  var reserve=left.offsetWidth;
-  if(acts.children.length&&acts.offsetWidth>0){
-    var rightGap=zone.clientWidth-(acts.offsetLeft+acts.offsetWidth);
-    reserve=Math.max(reserve,acts.offsetWidth+Math.max(0,rightGap));
-  }
-  top.style.setProperty('--actions-reserve',Math.ceil(reserve)+'px');
-  fitSelfMelds();
-}
+// 左右欄同動作掣總闊全部係 CSS 固定預留 (見 .self-top/#actions),
+// 唔再按動作掣實際闊度即時同步預留位 —— 嗰個同步就係副露成日
+// 左右移動、手機出掣畫面移位嘅源頭。呢度只剩副露縮放要跟
+// 中欄闊度 (視窗大細變嗰陣) 重計。
+function syncActionsReserve(){fitSelfMelds();}
 function poolHTML(i){
   var p=G.players[i],base=SEAT_ROT[i];
   return p.discards.map(function(t,idx){
@@ -2288,7 +2300,7 @@ function render(){
   syncActionsReserve();
   fitOppHands();
 }
-function setHint(msg){document.getElementById('hint').textContent=msg;}
+function setHint(msg){var h=document.getElementById('hint');h.textContent=msg;h.title=msg;}
 // 動作掣底色跟動作類型 (見 CSS act-*): 食糊/自摸紅、槓金、碰藍、
 // 上青、叮紫、過灰。搶槓食糊/搶暗槓屬食糊, 要喺槓之前判斷。
 function actionKind(label){
@@ -2302,22 +2314,33 @@ function actionKind(label){
 }
 function showActions(acts){
   var el=document.getElementById('actions');
-  el.innerHTML='';
+  el.innerHTML='';el.classList.remove('compact','compact2');
   acts.forEach(function(a){
     var b=document.createElement('button');
     b.type='button';b.textContent=a.label;
-    b.className='action-btn '+actionKind(a.label)+(a.primary?' primary':'');
+    b.className='action-btn '+(a.kind||actionKind(a.label))+(a.primary?' primary':'');
     b.addEventListener('click',function(){
       // 㩒完即刻清走成排掣先做嘢: 過/碰/上/槓㩒多下、或者留低舊掣
       // 喺其他家回合再㩒, 都唔會重複派回合搞到大相公。
       if(b.disabled)return;
       b.disabled=true;el.innerHTML='';
-      syncActionsReserve();
+      el.classList.remove('compact','compact2');
       a.fn();
     });
     el.appendChild(b);
   });
-  syncActionsReserve();
+  // 成排掣總闊固定: 一行放唔晒就逐級收細字同掣闊 (compact/compact2)
+  // 塞返入一行, 唔好換行向上疊住牌河; 真係再放唔晒先由佢換行。
+  // 判斷換行睇掣嘅 offsetTop 有冇唔同行, 唔使估字闊。
+  function wrapped(){
+    if(el.children.length<2)return false;
+    var top=el.children[0].offsetTop;
+    for(var i=1;i<el.children.length;i++)
+      if(el.children[i].offsetTop!==top)return true;
+    return false;
+  }
+  if(wrapped())el.classList.add('compact');
+  if(wrapped())el.classList.add('compact2');
 }
 // 開新局確認彈窗先可以㩒出面/Esc取消; 四圈彈窗唔可以咁閂,
 // 閂咗會冇掣繼續。showModal 每次都清走呢個標記。
@@ -2383,12 +2406,17 @@ function hideModal(){
   m.hidden=true;
 }
 // ===== 拉劈/結算/流局抽屜: 跟番表一樣由右邊滑入 =====
-// 拉劈可以㩒出面/Esc/關閉掣閂 (escapable); 結算/流局唔可以咁閂,
-// 閂咗會冇掣去下一局, 一定要㩒抽屜底嘅掣。
+// 三款都可以㩒出面/Esc/關閉掣閂, 睇返成張牌桌。結算/流局閂咗
+// 之後, 右下角會留低「查看結算/流局」同「下一局」兩個掣
+// (pendingEnd), 㩒查看就開返成版結算 (連投降掣), 㩒下一局就
+// 直接去下一局, 唔會閂咗冇掣繼續。
 var drawerEscapable=false;
 var drawerLastFocus=null;
+var pendingEnd=null; // {html,acts,label} 結算/流局未去下一局之前保留
 function showDrawer(html,acts,opts){
-  drawerEscapable=!!(opts&&opts.escapable);
+  drawerEscapable=true;
+  if(opts&&opts.pendingLabel)
+    pendingEnd={html:html,acts:acts,label:opts.pendingLabel};
   var d=document.getElementById('info-drawer');
   var wasOpen=d.classList.contains('open');
   // 結算抽屜會喺開住嗰陣重開 (投降結算後), 嗰陣唔好覆寫還原焦點
@@ -2417,7 +2445,7 @@ function showDrawer(html,acts,opts){
   d.classList.add('open');d.setAttribute('aria-hidden','false');
   // 結算/流局聚焦抽屜本身 (讀屏會讀標題), 唔直接聚焦「下一局」,
   // 免得抽屜滑入嗰刻誤㩒 Enter/Space 跳過結算; 拉劈就聚焦關閉掣。
-  if(drawerEscapable){
+  if(opts&&opts.lapi){
     var closeBtn=el.querySelector('.action-btn');
     if(closeBtn){closeBtn.focus();return;}
   }
@@ -2438,6 +2466,18 @@ function hideDrawer(){
   if(!restored&&d.contains(document.activeElement))document.activeElement.blur();
   drawerLastFocus=null;
   d.classList.remove('open');d.setAttribute('aria-hidden','true');
+  // 結算/流局未去下一局就閂咗抽屜 (㩒出面/Esc/關閉掣, 或者開完
+  // 拉劈再閂): 右下角留低查看同下一局掣, 隨時開返或者直接繼續。
+  if(pendingEnd){
+    var pe=pendingEnd;
+    var nextAct=pe.acts[pe.acts.length-1];
+    showActions([
+      {label:'查看'+pe.label,kind:'act-pung',fn:function(){
+        showDrawer(pe.html,pe.acts,{pendingLabel:pe.label});
+      }},
+      {label:nextAct.label,kind:'act-kong',primary:true,fn:nextAct.fn}
+    ]);
+  }
 }
 // 頂欄「開新局」二次確認: 對局中途誤觸唔會即刻清走分數同拉劈紀錄。
 // 取消係主掣兼預設焦點, 確認掣用紅色危險樣式; 㩒出面或 Esc 都係取消。
@@ -2756,7 +2796,7 @@ document.addEventListener('DOMContentLoaded',function(){
   });
   document.getElementById('btn-lapi').addEventListener('click',showLaPi);
   document.getElementById('info-overlay').addEventListener('click',function(){
-    if(drawerEscapable)hideDrawer(); // 結算/流局㩒出面唔閂, 要㩒下一局
+    hideDrawer(); // 拉劈/結算/流局都同番表一樣, 㩒出面就閂
   });
   document.getElementById('btn-fan').addEventListener('click',openFanDrawer);
   document.getElementById('fan-close').addEventListener('click',closeFanDrawer);
@@ -2774,10 +2814,10 @@ document.addEventListener('DOMContentLoaded',function(){
     }
     if(e.key!=='Escape')return;
     // 一次 Esc 只閂最上面嗰層: 番表 > 拉劈/結算抽屜 > 彈窗 > 記錄抽屜。
-    // 結算/流局抽屜同四圈彈窗唔俾 Esc 閂 (閂咗冇掣去下一局),
-    // 拉劈同開新局確認先可以; 最上層唔閂得就唔好跌落去閂下面嗰層。
+    // 結算/流局閂咗會留低查看/下一局掣, 所以同拉劈一樣俾 Esc 閂;
+    // 四圈彈窗唔俾 Esc 閂, 最上層唔閂得就唔好跌落去閂下面嗰層。
     if(fanOpen){closeFanDrawer();return;}
-    if(drawerOpen){if(drawerEscapable)hideDrawer();return;}
+    if(drawerOpen){hideDrawer();return;}
     if(modalOpen){if(modalEscapable)hideModal();return;}
     if(document.getElementById('log-wrap').classList.contains('open'))
       setLogDrawer(false);
@@ -2792,15 +2832,9 @@ document.addEventListener('DOMContentLoaded',function(){
   window.addEventListener('resize',function(){
     if(G){syncActionsReserve();fitOppHands();}
   });
-  if(typeof ResizeObserver!=='undefined'){
-    // 動作掣闊度變 (出掣/清掣/換行) 就同步右欄預留位;
-    // 中欄闊度變就重新計副露縮放。兩者唔會互相觸發循環:
-    // 預留位唔影響動作掣闊度, 副露縮放唔影響中欄闊度。
-    new ResizeObserver(function(){syncActionsReserve();})
-      .observe(document.getElementById('actions'));
-    new ResizeObserver(function(){fitSelfMelds();})
-      .observe(document.getElementById('self-melds'));
-  }
+  // 唔再用 ResizeObserver 監察動作掣/副露大細去同步預留位:
+  // 預留位已經固定, 監察只會喺出掣嗰刻再推郁版面。副露縮放
+  // 喺 render 同視窗 resize 嗰陣重計已經夠。
   newGame();
 });
 
