@@ -72,10 +72,16 @@ body{margin:0;line-height:1.5;color:var(--ink);
   --pool-h:calc(var(--pool-w)*1.4 + 1.2px);
   --meld-w:clamp(13px,min(2.55cqw,4.4cqh),24px);--meld-h:calc(var(--meld-w)*1.4 + 1.2px);
   --hand-w:clamp(23px,4.45cqw,46px)}
-/* ===== 頂部控制列: 左局況 / 中動作提示 / 右按鈕 ===== */
-.topbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+/* ===== 頂部控制列: 左局況 / 中動作提示 / 右按鈕 =====
+   右欄 minmax(max-content,1fr): 夠位嗰陣左右等闊、中央提示置中;
+   手機版五個掣 (連開新局右邊嘅下拉箭嘴) 總闊超過右欄一半嗰陣,
+   右欄自動擴到啱啱容納晒成排掣、左欄收窄, 掣永遠同一行。
+   之前右欄淨係 1fr, 唔夠闊就 flex-wrap 將箭嘴掣擠落下一行,
+   頂欄變兩行高推郁成張牌桌。 */
+.topbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr);
   gap:8px;align-items:center}
 #status{justify-self:start;min-width:0;font-weight:800;font-size:calc(1rem*var(--text-boost,1));
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   letter-spacing:.02em;font-variant-numeric:tabular-nums}
 #status::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;
   background:var(--gold);margin-right:9px;vertical-align:2px;
@@ -89,7 +95,10 @@ body{margin:0;line-height:1.5;color:var(--ink);
   color:var(--ink);background:var(--card);border:1px solid var(--gold-line);
   box-shadow:0 1px 3px rgba(0,0,0,.18)}
 #last-action:empty{visibility:hidden}
-.top-btns{justify-self:end;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* 成排掣唔准換行: 唔夠位由頂欄右欄擴闊/左欄收窄解決 (見 .topbar),
+   唔好俾最後嘅下拉箭嘴掣跌落下一行 */
+.top-btns{justify-self:end;display:flex;gap:8px;flex-wrap:nowrap;justify-content:flex-end}
+.top-btns>.action-btn{flex:none;white-space:nowrap}
 button{font:inherit;cursor:pointer}
 .action-btn{position:relative;min-height:42px;padding:7px 17px;border-radius:999px;font-weight:700;
   border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--ink);
@@ -126,8 +135,8 @@ button{font:inherit;cursor:pointer}
    有任何一項開咗, 箭嘴掣右上角出金點兼金邊, 唔開選單都知。 */
 .auto-menu-wrap{position:relative;flex:none}
 .top-btns .auto-menu-btn{display:inline-flex;align-items:center;justify-content:center;
-  min-width:calc(44px*var(--inv-fit,1));
-  padding-left:calc(10px*var(--inv-fit,1));padding-right:calc(10px*var(--inv-fit,1))}
+  min-width:calc(38px*var(--inv-fit,1));
+  padding-left:calc(6px*var(--inv-fit,1));padding-right:calc(6px*var(--inv-fit,1))}
 .auto-menu-chevron{display:block;width:1.15em;height:1.15em;flex:none;
   transition:transform .18s ease}
 .auto-menu-wrap.open .auto-menu-chevron{transform:rotate(180deg)}
@@ -834,7 +843,12 @@ button{font:inherit;cursor:pointer}
   .action-btn{min-height:max(34px,calc(34px*var(--inv-fit,1)));
     padding:calc(5px*var(--inv-fit,1)) calc(11px*var(--inv-fit,1));
     font-size:calc(.88rem*var(--inv-fit,1))}
-  .top-btns{gap:max(8px,calc(6px*var(--inv-fit,1)))}
+  /* 頂欄五個掣收窄左右 padding 同掣距 (實際各收約3px/1px):
+     成排總闊收窄約44px實際闊, 手機版唔使靠右欄擴闊咁多,
+     中央提示同左邊局況位置唔會俾人推走咁遠; 高度/字體不變 */
+  .top-btns{gap:max(5px,calc(5px*var(--inv-fit,1)))}
+  .top-btns .action-btn{padding-left:calc(8px*var(--inv-fit,1));
+    padding-right:calc(8px*var(--inv-fit,1))}
   /* 動作掣尺寸喺上面 #actions 度定 (實際46px高), 呢度唔再壓細 */
   .self-top{height:calc(var(--meld-h) + 26px)}
   .hand-row{margin-top:2px}
@@ -864,8 +878,8 @@ button{font:inherit;cursor:pointer}
   .table{--pool-w:clamp(5px,min(3.3cqw,calc(8.89cqh - 25px)),30px);
     --pool-h:calc(var(--pool-w)*1.4 + 1.2px)}
 }
-/* 窄舞台: 頂欄按鈕換行變兩行高, 中央區再矮一截, 牌河牌要再收窄少少
-   先入得晒 (正常版面舞台闊≤880px、收緊版面≤820px嗰陣換行) */
+/* 窄舞台: 牌河牌再收窄少少留多啲容差俾中央區 (頂欄掣而家唔換行,
+   呢度嘅收窄純粹係安全邊際, 唔再係因為頂欄變兩行高) */
 @container (max-width:880px) and (min-height:701px){
   .table{--pool-w:clamp(10px,min(3.3cqw,calc(9.5cqh - 45px)),30px);
     --pool-h:calc(var(--pool-w)*1.4 + 1.2px)}
@@ -879,7 +893,7 @@ button{font:inherit;cursor:pointer}
   .p-name{font-size:calc(.85rem*var(--text-boost,1))}
   #status{font-size:calc(.88rem*var(--text-boost,1))}
   #last-action{min-width:100px;padding:1px 10px;font-size:calc(.88rem*var(--text-boost,1))}
-  .top-btns .action-btn{padding:calc(5px*var(--inv-fit,1)) calc(11px*var(--inv-fit,1))}
+  .top-btns .action-btn{padding:calc(5px*var(--inv-fit,1)) calc(8px*var(--inv-fit,1))}
 }
 /* 手機橫向: 舞台全屏高 */
 @media (orientation:landscape) and (max-height:560px){
