@@ -833,16 +833,33 @@ button{font:inherit;cursor:pointer}
    標題高度唔定 (總番徽章縮放、標題換行都影響), JS 量度後寫入
    --settle-head-h (見 fitSettleHeadHeight), 手牌區黐嗰個高度。
    黐住嗰兩層要實色底兼撐滿抽屜闊 (負 margin 抵銷 #info-body
-   嘅18px內邊距, padding 補返對齊), 唔係明細會喺兩邊罅同
-   標題上面透出嚟。 */
+   嘅18px左右內邊距, padding 補返對齊), 唔係明細會喺兩邊罅透出嚟。
+   頂部就唔可以靠負 margin 抵銷: #info-body 有18px上內邊距嗰陣,
+   sticky 標題黐住嘅位置會俾嗰18px頂住, 抽屜最頂留低一條罅,
+   捲動嘅計番行喺標題上面透出嚟 (實測圖: 標題上面見到「底 5」)。
+   所以結算嗰陣抽走 #info-body 嘅上內邊距 (showDrawer 加
+   .settle-open, 見 fitSettleHeadHeight), 標題自己嘅18px上
+   padding 補返, 版面同之前一模一樣, 但標題黐到抽屜最頂,
+   上面冇罅。兩層再用 ::before 將實色底向上/向右伸延封罅:
+   標題向上伸80px (初始位置喺抽屜頂出面俾 overflow 裁走,
+   睇唔到分別), 手牌層向上伸3px封標題同手牌層之間嘅
+   次像素罅 (標題高度量度取整都唔會漏光); 向右伸20px封
+   捲軸嗰邊, 向左就唔伸, 唔好遮住抽屜左邊金線。 */
 @media (orientation:portrait) and (max-width:1024px),
        (orientation:landscape) and (max-height:560px){
+  /* overflow-x:hidden: ::before 向右伸延唔好撐出橫向捲動範圍,
+     結算內容本身唔需要打橫捲 */
+  #info-body.settle-open{padding-top:0;overflow-x:hidden}
   .settle-head{position:sticky;top:0;z-index:6;background:var(--card);
-    margin:-18px -18px 0;padding:18px 18px 0}
+    margin:0 -18px;padding:18px 18px 0}
+  .settle-head::before{content:"";position:absolute;inset:-80px -20px 0 0;
+    background:var(--card);z-index:-1;pointer-events:none}
   .settle-freeze{position:sticky;top:var(--settle-head-h,0px);z-index:5;
     background:var(--card);margin:0 -18px;padding:8px 18px;
     border-bottom:1px solid var(--line);
     box-shadow:0 8px 14px rgba(0,0,0,.16)}
+  .settle-freeze::before{content:"";position:absolute;inset:-3px -20px 0 0;
+    background:var(--card);z-index:-1;pointer-events:none}
   .settle-freeze .settle-tiles{margin:0}
   /* 凍結層底 padding 8px 加分隔線, 計番表頂 margin 收返做2px,
      牌面到底下明細嘅距離同未凍結嗰陣差唔多 */
@@ -3813,10 +3830,15 @@ function fitSettleTotals(){
 // 寫入 --settle-head-h 俾 CSS sticky top 用。標題縮放完先量
 // (fitSettleTotals 之後叫), 開抽屜同 resize 都重計。非結算
 // 抽屜冇標題就清走個變量, 唔好留低舊高度。
+// 同時切換 .settle-open: 手機版結算要抽走 #info-body 嘅上
+// 內邊距, 凍結標題先黐到抽屜最頂 (唔抽走嘅話最頂留一條罅,
+// 捲動內容喺標題上面透出嚟, 見 CSS 凍結嗰段); 拉劈/流局
+// 冇結算標題就還原內邊距。桌面 CSS 唔用呢個 class, 冇影響。
 function fitSettleHeadHeight(){
   var body=document.getElementById('info-body');
   var head=body?body.querySelector('.settle-head'):null;
   if(!body)return;
+  body.classList.toggle('settle-open',!!head);
   if(head)body.style.setProperty('--settle-head-h',head.offsetHeight+'px');
   else body.style.removeProperty('--settle-head-h');
 }
