@@ -183,6 +183,38 @@ button{font:inherit;cursor:pointer}
 .flash-gain,.flash-loss{font-size:clamp(20px,2.4cqw,30px);font-variant-numeric:tabular-nums}
 .flash-gain{color:#7BD88F}
 .flash-loss{color:#FF8A75}
+/* ===== 食/碰/槓/上視覺回饋 (配合上面浮字) =====
+   碰/槓/上: 被拎嗰隻牌由牌河 (暗/補槓就由手牌) 飛去新副露,
+   落點嗰陣成組副露短暫金框; 食糊: 食糊牌飛去贏家手牌右邊,
+   全桌暗一暗、贏家座位浮喺暗層上面金框突出, 約1秒後回復,
+   唔會遮住之後翻開嘅手牌。飛牌同浮字共用 #call-layer
+   (z20, 喺暗層之上), pointer-events:none 唔阻㩒牌。 */
+.fly-tile{position:absolute;margin:0;z-index:2;pointer-events:none;
+  box-shadow:0 10px 22px rgba(0,0,0,.50),0 0 0 2px var(--gold-soft);
+  will-change:transform,opacity}
+.meld.meld-flash{position:relative;z-index:3;border-color:var(--gold);
+  box-shadow:0 0 0 2px var(--gold),0 0 16px rgba(216,182,106,.55);
+  animation:meldFlash .95s ease-out both;
+  animation-delay:var(--feedback-delay,0ms)}
+@keyframes meldFlash{
+  0%{box-shadow:0 0 0 3px var(--gold),0 0 22px rgba(216,182,106,.80)}
+  55%{box-shadow:0 0 0 2px var(--gold),0 0 14px rgba(216,182,106,.50)}
+  100%{box-shadow:0 0 0 0 rgba(216,182,106,0),0 0 0 rgba(216,182,106,0)}}
+.table.win-dim::after{content:"";position:absolute;inset:0;z-index:15;
+  border-radius:inherit;pointer-events:none;background:rgba(5,6,8,.52);
+  opacity:0;animation:winDim 1.05s ease-out both;
+  animation-delay:var(--feedback-delay,0ms)}
+@keyframes winDim{
+  0%{opacity:0}14%{opacity:1}68%{opacity:1}100%{opacity:0}}
+.seat.win-spotlight,.self-zone.win-spotlight{z-index:16;border-radius:14px;
+  box-shadow:inset 0 0 0 2px var(--gold),0 0 22px rgba(216,182,106,.45);
+  animation:winSpot 1.05s ease-out both;
+  animation-delay:var(--feedback-delay,0ms)}
+@keyframes winSpot{
+  0%{box-shadow:inset 0 0 0 2px rgba(216,182,106,0),0 0 0 rgba(216,182,106,0)}
+  14%{box-shadow:inset 0 0 0 2px var(--gold),0 0 26px rgba(216,182,106,.60)}
+  68%{box-shadow:inset 0 0 0 2px var(--gold),0 0 18px rgba(216,182,106,.42)}
+  100%{box-shadow:inset 0 0 0 2px rgba(216,182,106,0),0 0 0 rgba(216,182,106,0)}}
 /* 其他玩家手牌: 方向正向該玩家 (上家左邊直排/下家右邊直排/對家上面橫排),
    副露放手牌前方置中 (上家手牌右邊/下家手牌左邊/對家手牌下面), 花放首位 */
 .opp-main{min-width:0;min-height:0}
@@ -496,7 +528,13 @@ button{font:inherit;cursor:pointer}
 .seat-right .tile.small.rot90,.seat-right .tile.small.rot270{width:calc(var(--meld-w-side)*1.4 + 1.2px);height:var(--meld-w-side)}
 .meld{display:inline-flex;gap:1.5px;background:rgba(0,0,0,.28);
   border:1px solid rgba(244,241,232,.09);padding:2px;border-radius:8px;align-items:center}
-.meld-dark{opacity:.80}
+/* 暗槓牌背: 同其他家手牌牌背 (.opp-back) 同一套灰黑底+金色內框,
+   尺寸跟 .tile.small (含轉向、左右家副露同自己副露縮放), 唔出牌面。
+   自己暗槓三隻牌背加一隻牌面, 其他家四隻牌背, 完局先翻開 (見 meldHTML) */
+.tile.tile-back{background:linear-gradient(160deg,#585E67,#3B3F46 55%,#26292E);
+  border-color:rgba(0,0,0,.42);
+  box-shadow:inset 0 0 0 2px rgba(216,182,106,.50),inset 0 -3px 0 rgba(0,0,0,.26),
+    0 1px 2px rgba(0,0,0,.32)}
 /* ===== 牌局記錄抽屜 (下面事件欄: 㩒開向上展開, 唔推郁牌桌) ===== */
 #log-wrap{position:relative;flex:none;height:86px;z-index:30}
 #log-panel{position:absolute;left:0;right:0;bottom:0;height:100%;
@@ -797,6 +835,10 @@ button{font:inherit;cursor:pointer}
   .action-btn,.hand-tile .tile,#log-panel,.log-chevron,.log-group-chevron,
   #fan-drawer,#info-drawer,.fan-overlay,.drawer-overlay,.fan-panel,.drawer-panel{transition:none}
   .action-btn:hover{transform:none}
+  /* 減少動態: 唔飛牌 (JS 亦會跳過), 金框/暗桌改靜態顯示,
+     由 JS 計時器到時移除, 唔閃唔郁 */
+  .meld.meld-flash,.seat.win-spotlight,.self-zone.win-spotlight{animation:none}
+  .table.win-dim::after{animation:none;opacity:1}
 }
 </style>
 </head>
@@ -1265,7 +1307,7 @@ function later(fn,ms){
 // ===== 叫牌/獎罰浮字 =====
 // 食/碰/槓/上嗰陣喺嗰家座位區浮純文字 (例「碰！」「食糊！」),
 // 唔用對話框、唔遮中央牌河, 停留0.8秒後fade out。獎罰 (連骰、
-// 圍骰、追牌、一台花等即時加減分) 就四家座位區各浮自己實際
+// 圍骰、追牌、一台花、暗槓收底等即時加減分) 就四家座位區各浮自己實際
 // 加減幾多番 (例一台花: 收嗰家「一台花 +15」、其餘三家「-5」),
 // 同座位分數嘅變化對得上; 停留耐少少 (1.1秒) 先fade, 四個數
 // 先掃得晒。同一家短時間內有兩件事 (例槓完補花中一台花、
@@ -1336,12 +1378,239 @@ function clearFlashes(){
   flashTimers=[null,null,null,null];
   var layer=document.getElementById('call-layer');
   if(layer)layer.innerHTML='';
+  clearFeedback(); // 飛牌/金框/暗桌一齊清, 唔好帶入新局
 }
 // 獎罰浮字: 主角嗰家連原因一齊出 (例「追牌 -15」), 其餘家淨出
 // 自己加減幾多。數係嗰家分數嘅實際變化 (收每家5番即係+15)。
 function flashScore(pIdx,delta,label){
   var text=(label?label+' ':'')+(delta>0?'+':'')+delta;
   flashText(pIdx,text,delta>0?'gain':'loss',1100);
+}
+// ===== 食/碰/槓/上視覺回饋: 飛牌 + 副露金框 + 食糊暗桌 =====
+// 浮字之外再加三樣, 全部短暫、唔阻操作:
+// 1) 牌飛去副露: 碰/明槓/上嗰隻由打出者牌河飛去拎牌者新副露
+//    中間嗰隻; 暗槓/補槓就由自己手牌飛去副露 (其他家暗槓飛嘅
+//    係牌背, 唔可以翻出牌面洩漏係邊隻); 食糊就飛去贏家
+//    手牌右邊橫放嗰隻 (自摸由手牌、出統由牌河、搶槓由被搶者
+//    副露/手牌)。飛緊嗰陣落點隻牌先隱藏, 落地先現身, 唔會
+//    見到兩隻一樣嘅牌。
+// 2) 碰/槓/上成組副露短暫金框 (約0.95秒, 飛牌落地先開始)。
+// 3) 食糊全桌暗一暗約1秒, 贏家座位金框突出 (一炮多響多位
+//    贏家一齊突出), 之後回復正常俾人睇翻開嘅手牌同結算。
+// render 會重建座位/副露 DOM (例如碰完 humanTurn 再 render),
+// 所以金框/暗桌/落點隱藏都記低狀態, render 後由
+// applyFeedbackState 重新套返, 動畫用負 delay 由原本開始時間
+// 計, 唔會每次 render 重新閃過。飛牌 clone 喺 #call-layer,
+// render 唔會整走。座標用版面座標 (offset 鏈) 唔用
+// getBoundingClientRect, 手機直向舞台旋轉90度都啱位
+// (同 flashAnchor 同一道理); 牌河容器有 translate 置中,
+// offset 唔包 transform, 要手動扣返一半。
+var FLY_MS=430,MELD_FLASH_MS=950,WIN_DIM_MS=1050;
+var meldFlashState=null,winSpotState=null,flyHides=[],feedbackTimers=[];
+function reducedMotion(){
+  return !!(window.matchMedia&&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+function seatElOf(pIdx){
+  return pIdx===0?document.querySelector('.self-zone')
+    :document.getElementById(pIdx===1?'seat-right':pIdx===2?'seat-top':'seat-left');
+}
+function poolElOf(pIdx){
+  return document.getElementById(
+    pIdx===0?'pool-bottom':pIdx===1?'pool-right':pIdx===2?'pool-top':'pool-left');
+}
+function meldElOf(pIdx,index){
+  var box=pIdx===0?document.getElementById('self-melds')
+    :(seatElOf(pIdx)?seatElOf(pIdx).querySelector('.seat-melds'):null);
+  return box?box.querySelectorAll('.meld')[index]||null:null;
+}
+function layoutRect(el){
+  if(!el)return null;
+  var table=document.querySelector('.table'),x=0,y=0,node=el;
+  while(node&&node!==table){
+    x+=node.offsetLeft;y+=node.offsetTop;
+    if(node.classList){
+      if(node.classList.contains('pool-bottom')||node.classList.contains('pool-top'))
+        x-=node.offsetWidth/2;
+      if(node.classList.contains('pool-left')||node.classList.contains('pool-right'))
+        y-=node.offsetHeight/2;
+    }
+    node=node.offsetParent;
+  }
+  return {x:x,y:y,w:el.offsetWidth,h:el.offsetHeight};
+}
+function rotOfEl(el,fallback){
+  if(el&&el.classList){
+    if(el.classList.contains('rot90'))return 90;
+    if(el.classList.contains('rot180'))return 180;
+    if(el.classList.contains('rot270'))return 270;
+    if(el.classList.contains('tile'))return 0;
+  }
+  return fallback||0;
+}
+// 飛牌起點: 喺狀態改變/render 之前影低位置同方向。
+// 牌河最後一隻 (被上/碰/槓/食嗰隻)、自己手牌、其他家手牌
+// (牌背位置, 飛嗰陣先翻出牌面)、被搶槓者副露中間嗰隻。
+function capturePoolTile(from){
+  var pool=poolElOf(from);
+  var el=pool&&pool.children.length?pool.children[pool.children.length-1]:null;
+  return el?{rect:layoutRect(el),rot:rotOfEl(el,SEAT_ROT[from])}:null;
+}
+function captureHandTile(pIdx,tile){
+  if(pIdx===0){
+    var btn=document.querySelector('#hand .hand-tile[data-tile="'+tile+'"]');
+    var el=btn?btn.querySelector('.tile'):null;
+    return el?{rect:layoutRect(el),rot:0}:null;
+  }
+  var seat=seatElOf(pIdx);
+  var hand=seat?seat.querySelector('.opp-hand'):null;
+  var back=hand&&hand.children.length?hand.children[hand.children.length-1]:null;
+  return back?{rect:layoutRect(back),rot:SEAT_ROT[pIdx]}:null;
+}
+function captureMeldTile(pIdx,tile){
+  var p=G.players[pIdx];
+  for(var i=0;i<p.melds.length;i++){
+    if(p.melds[i].tile===tile){
+      var meld=meldElOf(pIdx,i);
+      var el=meld&&meld.children.length?meld.children[1]||meld.children[0]:null;
+      if(el)return {rect:layoutRect(el),rot:rotOfEl(el,SEAT_ROT[pIdx])};
+    }
+  }
+  return captureHandTile(pIdx,tile);
+}
+function feedbackLater(fn,ms){
+  var tok=G?G.token:0;
+  feedbackTimers.push(setTimeout(function(){
+    if(G&&G.token===tok)fn();
+  },ms));
+}
+// 將牌由起點飛去落點元素; 落點先隱藏 (flyHides, render 後
+// 重新套用), 落地先現身。減少動態就唔飛, 直接現身。
+function flyTileTo(tile,src,destEl,destRot,hideKey,faceDown){
+  if(!src||!src.rect||!destEl||reducedMotion()||!destEl.animate)return false;
+  var dest=layoutRect(destEl);
+  if(!dest||!dest.w||!src.rect.w)return false;
+  var layer=document.getElementById('call-layer');
+  if(!layer)return false;
+  var holder=document.createElement('div');
+  // faceDown: 其他家暗槓, 飛嘅係牌背, 唔出牌面 (同副露四隻牌背一致)
+  holder.innerHTML=faceDown?
+    '<span class="tile small tile-back'+rotCls(src.rot)+'" aria-hidden="true"></span>':
+    tileHTML(tile,'small'+rotCls(src.rot));
+  var el=holder.firstChild;
+  el.className+=' fly-tile';
+  el.setAttribute('aria-hidden','true');
+  el.removeAttribute('role');el.removeAttribute('aria-label');
+  el.style.left=src.rect.x+'px';el.style.top=src.rect.y+'px';
+  el.style.width=src.rect.w+'px';el.style.height=src.rect.h+'px';
+  layer.appendChild(el);
+  if(hideKey)flyHides.push({key:hideKey,until:Date.now()+FLY_MS});
+  applyFeedbackState();
+  var dx=(dest.x+dest.w/2)-(src.rect.x+src.rect.w/2);
+  var dy=(dest.y+dest.h/2)-(src.rect.y+src.rect.h/2);
+  var scale=Math.max(dest.w,dest.h)/Math.max(src.rect.w,src.rect.h);
+  var turn=((destRot-src.rot+540)%360)-180;
+  var lift=Math.min(26,Math.max(10,Math.hypot(dx,dy)*0.08));
+  el.animate([
+    {transform:'translate(0,0) rotate(0deg) scale(1)',opacity:1,offset:0},
+    {transform:'translate('+(dx*0.55)+'px,'+(dy*0.55-lift)+'px) rotate('+
+      (turn*0.55)+'deg) scale('+((1+scale)/2)+')',opacity:1,offset:0.55},
+    {transform:'translate('+dx+'px,'+dy+'px) rotate('+turn+'deg) scale('+scale+')',
+      opacity:1,offset:1}
+  ],{duration:FLY_MS,easing:'cubic-bezier(.22,.75,.3,1)',fill:'forwards'});
+  feedbackLater(function(){
+    if(el.parentNode)el.parentNode.removeChild(el);
+    flyHides=flyHides.filter(function(h){return h.key!==hideKey;});
+    var landed=hideKey?destElForHideKey(hideKey):null;
+    if(landed)landed.style.opacity=''; // 落地現身 (render 重建過就係新元素)
+    applyFeedbackState();
+  },FLY_MS+30);
+  return true;
+}
+// 碰/槓/上: 飛牌落地先金框成組副露; 冇飛到就即刻金框。
+// faceDown 只俾其他家暗槓用: 飛牌背落副露, 唔洩漏牌面。
+function meldFeedback(pIdx,meldIndex,tile,src,destTileIdx,faceDown){
+  var meld=meldElOf(pIdx,meldIndex);
+  var destEl=meld&&meld.children.length?
+    meld.children[destTileIdx]||meld.children[1]||meld.children[0]:null;
+  var flew=flyTileTo(tile,src,destEl,SEAT_ROT[pIdx],
+    'meld:'+pIdx+':'+meldIndex+':'+(destTileIdx||0),faceDown);
+  meldFlashState={player:pIdx,index:meldIndex,
+    start:Date.now()+(flew?FLY_MS-40:0),dur:MELD_FLASH_MS};
+  applyFeedbackState();
+  feedbackLater(applyFeedbackState,(flew?FLY_MS:0)+MELD_FLASH_MS+60);
+}
+// 食糊: 全桌暗一暗突出贏家 + 食糊牌飛去每位贏家手牌右邊。
+// srcs 同 winners 一一對應 (起點喺 resolveWins 改狀態前影低)。
+function winFeedback(winners,tile,srcs){
+  winSpotState={winners:winners.slice(),start:Date.now(),dur:WIN_DIM_MS};
+  winners.forEach(function(w,i){
+    var seat=seatElOf(w);
+    var destEl=w===0?document.querySelector('#hand .win-side')
+      :(seat?seat.querySelector('.opp-hand .win-side'):null);
+    flyTileTo(tile,srcs?srcs[i]:null,destEl,(SEAT_ROT[w]+90)%360,'win:'+w);
+  });
+  applyFeedbackState();
+  feedbackLater(applyFeedbackState,WIN_DIM_MS+60);
+}
+function destElForHideKey(key){
+  var parts=key.split(':');
+  if(parts[0]==='meld'){
+    var m=meldElOf(+parts[1],+parts[2]);
+    return m&&m.children.length?m.children[+parts[3]]||null:null;
+  }
+  if(parts[0]==='win'){
+    var s=seatElOf(+parts[1]);
+    return +parts[1]===0?document.querySelector('#hand .win-side')
+      :(s?s.querySelector('.opp-hand .win-side'):null);
+  }
+  return null;
+}
+// render 重建 DOM 之後重新套用金框/暗桌/落點隱藏; 過期就清走。
+function applyFeedbackState(){
+  var now=Date.now(),table=document.querySelector('.table');
+  if(meldFlashState&&now>=meldFlashState.start+meldFlashState.dur)
+    meldFlashState=null;
+  var flashMeld=(meldFlashState&&now>=meldFlashState.start)?
+    meldElOf(meldFlashState.player,meldFlashState.index):null;
+  document.querySelectorAll('.meld.meld-flash').forEach(function(el){
+    if(el!==flashMeld)el.classList.remove('meld-flash');
+  });
+  if(flashMeld){
+    flashMeld.classList.add('meld-flash');
+    flashMeld.style.setProperty('--feedback-delay',
+      (-(now-meldFlashState.start))+'ms');
+  }
+  if(winSpotState&&now>=winSpotState.start+winSpotState.dur)winSpotState=null;
+  if(table){
+    table.classList.toggle('win-dim',!!winSpotState);
+    if(winSpotState)table.style.setProperty('--feedback-delay',
+      (-(now-winSpotState.start))+'ms');
+  }
+  for(var i=0;i<4;i++){
+    var seat=seatElOf(i);
+    if(!seat)continue;
+    var spot=!!(winSpotState&&winSpotState.winners.indexOf(i)>=0);
+    seat.classList.toggle('win-spotlight',spot);
+    if(spot)seat.style.setProperty('--feedback-delay',
+      (-(now-winSpotState.start))+'ms');
+  }
+  flyHides=flyHides.filter(function(h){return now<h.until;});
+  flyHides.forEach(function(h){
+    var el=destElForHideKey(h.key);
+    if(el)el.style.opacity='0';
+  });
+}
+function clearFeedback(){
+  meldFlashState=null;winSpotState=null;flyHides=[];
+  feedbackTimers.forEach(function(t){clearTimeout(t);});
+  feedbackTimers=[];
+  var table=document.querySelector('.table');
+  if(table)table.classList.remove('win-dim');
+  for(var i=0;i<4;i++){
+    var seat=seatElOf(i);
+    if(seat)seat.classList.remove('win-spotlight');
+  }
 }
 function newGame(){
   G={
@@ -1756,11 +2025,20 @@ function finishKong(pIdx,opt){
   // 莊家未打第一隻牌就槓, 之後補牌自摸唔係摸第一隻牌, 唔算天糊
   if(pIdx===G.dealer&&G.discardCount===0)G.dealerKongedBeforeFirstDiscard=true;
   var p=G.players[pIdx];
+  // 飛牌起點喺拎走手牌之前影低; 暗槓新副露排最後, 補槓就係
+  // 原本碰嗰組 (變四隻), 落點都係第四隻 (自己暗槓嗰組牌面排
+  // 最後, 其他家暗槓就係第四隻牌背, 飛牌亦用牌背)
+  var kongSrc=captureHandTile(pIdx,opt.tile);
+  var kongMeldIdx=opt.type==='dark'?p.melds.length
+    :p.melds.findIndex(function(x){return x.kind==='trip'&&x.tile===opt.tile;});
   if(opt.type==='dark'){
     if(p.hand.filter(function(t){return t===opt.tile;}).length!==4)return;
     p.hand=p.hand.filter(function(t){return t!==opt.tile;});
     p.melds.push({kind:'kong',tile:opt.tile,kongType:'dark',claimed:null});
-    log(NAMES[pIdx]+' 暗槓 '+tileName(opt.tile));
+    // 其他家暗槓唔寫邊隻牌: 副露四隻牌背, 記錄都唔可以洩漏,
+    // 要牌局結束翻開先知。自己暗槓就寫明, 同副露嗰隻牌面對得上。
+    log(NAMES[pIdx]+' 暗槓'+(pIdx===0?' '+tileName(opt.tile):'')+
+      '，收每家一底（5 番）。');
   }else{
     if(p.hand.indexOf(opt.tile)<0)return;
     p.hand.splice(p.hand.indexOf(opt.tile),1);
@@ -1768,9 +2046,16 @@ function finishKong(pIdx,opt){
     m.kind='kong';m.kongType='add';
     log(NAMES[pIdx]+' 補槓 '+tileName(opt.tile));
   }
-  flashText(pIdx,'槓！','kong'); // 補牌摸花中獎罰會排喺呢個浮字之後出
+  flashText(pIdx,'槓！','kong'); // 收底/補牌摸花中獎罰會排喺呢個浮字之後出
+  // 暗槓即時收每家一底 (5 番, 合共 +15), 同圍骰/一台花一樣
+  // 即時過數、唔入拉劈; 搶槓成功嗰陣 finishKong 唔會行, 唔收。
+  // 明槓/補槓唔收。浮字: 暗槓者「暗槓 +15」排喺「槓！」之後,
+  // 其餘三家各「-5」。
+  if(opt.type==='dark')transferAll(pIdx,5,'暗槓');
   var t=drawFor(pIdx,'kong');
   render();
+  meldFeedback(pIdx,kongMeldIdx,opt.tile,kongSrc,3,
+    opt.type==='dark'&&pIdx!==0);
   if(t===null){endDrawGame();return;}
   if(pIdx===0)humanTurn();
   else{setHint('');later(function(){aiTurn(pIdx);},600);}
@@ -1955,6 +2240,9 @@ function takeClaim(pIdx,want,tile,from){
   G.phase='turn';
   G.chase=null; // 上/碰/明槓中斷追牌, 追牌不成立
   if(pIdx===0)G.drawnTile=null;
+  // 飛牌起點: 被拎嗰隻喺打出者牌河嘅位置, 拎走之前影低;
+  // 新副露排喺現有副露之後
+  var claimSrc=capturePoolTile(from),claimMeldIdx=p.melds.length;
   G.players[from].discards.pop();G.players[from].discardDing.pop(); // 拎走被上/碰/槓嗰隻
   G.lastDiscard=null;G.pendingClaim=null;
   if(want==='pung'||want==='kong'){
@@ -1982,6 +2270,8 @@ function takeClaim(pIdx,want,tile,from){
     G.turn=pIdx;
   }
   sortTiles(p.hand);render();
+  // 牌由牌河飛去新副露中間嗰隻, 落地成組金框 (碰/槓/上同一套)
+  meldFeedback(pIdx,claimMeldIdx,tile,claimSrc,1);
   if(pIdx===0)humanTurn();
   else{setHint('');later(function(){aiTurn(pIdx);},600);}
 }
@@ -2072,6 +2362,14 @@ function humanDiscard(tile){
 // ===== 結算: 計番 + 拉劈/投降 =====
 function resolveWins(winners,winTile,from,special){
   if(G.handOver)return;
+  // 食糊飛牌起點喺改狀態/render 之前影低: 自摸由贏家手牌、
+  // 出統由出統者牌河最後一隻、搶槓由被搶者副露 (暗槓就手牌);
+  // 一炮多響每位贏家各飛一隻去自己手牌右邊
+  var winSrcs=winners.map(function(w){
+    if(from===null)return captureHandTile(w,winTile);
+    if(special==='qiangGang')return captureMeldTile(from,winTile);
+    return capturePoolTile(from);
+  });
   G.handOver=true;G.phase='over';showActions([]);
   // 食糊即刻清走爭牌提示同待決爭牌: 閂結算畫面返牌桌, 唔可以仲問
   // 「上家打XX，你是否要？」; 最後打出提示亦清走, 食糊牌改放喺
@@ -2126,6 +2424,9 @@ function resolveWins(winners,winTile,from,special){
   var settleLog=applyLaPi(payments,winners);
   updateLossStreaks(payments,winners);
   render();
+  // 食糊回饋: 全桌暗一暗突出贏家, 食糊牌飛去贏家手牌右邊;
+  // 結算抽屜900ms後先滑入, 暗桌啱啱淡出, 唔會遮結算
+  winFeedback(winners,winTile,winSrcs);
   // 音效以你嘅角度: 你食糊/自摸播贏聲, 你出統 (含被搶槓) 播出統聲; 其他家之間食糊唔播
   if(winners.indexOf(0)>=0)playWinSound();
   else if(from===0)playDealInSound();
@@ -2313,7 +2614,7 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile,revealF
         'aria-label="'+(selfDraw?'自摸牌 ':'食糊牌 ')+tileName(winTile)+'，放在手牌右邊"');
     // 手牌一行喺上面, 副露 (分組顯示, 被上/碰嗰隻喺組中間) 加花一行喺下面;
     // 冇副露又冇花就淨係手牌一行。牌太多嗰陣 CSS 會成行縮細, 唔會換行。
-    var meldRowHTML=p.melds.map(function(m){return meldHTML(m,0);}).join('')+
+    var meldRowHTML=p.melds.map(function(m){return meldHTML(m,0,r.winner);}).join('')+
       (p.flowers.length?'<span class="settle-flowers">'+
         p.flowers.map(function(f){return flowerHTML(f,'small');}).join('')+'</span>':'');
     // 牌型明細唔再加標題; 一炮多響先標邊家, 分得清邊副牌邊張表。
@@ -2369,7 +2670,7 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile,revealF
 // ===== 畫面 =====
 var SEAT_ROT={0:0,1:270,2:180,3:90}; // 牌面正向嗰家: 牌底向嗰家、牌頂向枱心 (上家/下家牌河亦然)
 function rotCls(rot){return rot?' rot'+rot:'';}
-function meldHTML(m,rot){
+function meldHTML(m,rot,owner){
   var tiles;
   if(m.kind==='seq'){
     tiles=[m.tile,m.tile+1,m.tile+2];
@@ -2380,10 +2681,24 @@ function meldHTML(m,rot){
     }
   }else if(m.kind==='trip')tiles=[m.tile,m.tile,m.tile];
   else tiles=[m.tile,m.tile,m.tile,m.tile];
-  // 被上/碰嗰隻照放中間, 唔高亮
-  return '<span class="meld'+(m.kind==='kong'&&m.kongType==='dark'?' meld-dark':'')+'">'+
-    tiles.map(function(t){
-      return tileHTML(t,'small'+rotCls(rot||0));
+  // 暗槓跟視角顯示: 暗槓者自己 (單機即係你, owner===0) 見
+  // 三隻牌背加一隻牌面 (牌面排最後); 其他三家暗槓只見四隻
+  // 牌背, 唔知係邊隻 (記錄/飛牌都唔洩漏, 見 finishKong)。
+  // 牌局結束 (食糊/流局, G.handOver) 自動翻開四隻牌面, 結算
+  // 抽屜入面贏家副露亦然。自己叮牌後睇到其他家手牌, 暗槓
+  // 照樣四隻牌背, 要完局先翻。被上/碰嗰隻照放中間, 唔高亮。
+  var isDark=m.kind==='kong'&&m.kongType==='dark';
+  var faceCount=!isDark||(G&&G.handOver)?tiles.length:(owner===0?1:0);
+  return '<span class="meld'+(isDark?' meld-dark':'')+'"'+
+    (isDark?' role="img" aria-label="暗槓'+
+      (faceCount?' '+tileName(m.tile):'（未翻開）')+'"':'')+'>'+
+    tiles.map(function(t,idx){
+      if(idx<tiles.length-faceCount)
+        return '<span class="tile small tile-back'+rotCls(rot||0)+
+          '" aria-hidden="true"></span>';
+      var html=tileHTML(t,'small'+rotCls(rot||0));
+      // 暗槓成組已有 aria-label, 入面牌面唔再重複報讀
+      return isDark?html.replace('role="img"','aria-hidden="true"'):html;
     }).join('')+'</span>';
 }
 // 座位名旁只留莊家標記; 玩家動作/狀態 (摸打中、食糊過水、碰過水、
@@ -2453,7 +2768,7 @@ function seatHTML(i){
   var meldsBlock='<div class="seat-melds" aria-label="'+NAMES[i]+'副露">'+
     (p.flowers.length?'<div class="seat-flowers">'+
       p.flowers.map(function(f){return flowerHTML(f,'small'+rotCls(rot));}).join('')+'</div>':'')+
-    p.melds.map(function(m){return meldHTML(m,rot);}).join('')+
+    p.melds.map(function(m){return meldHTML(m,rot,i);}).join('')+
     '</div>';
   var headBlock='<div class="seat-headwrap"><div class="seat-head"><span class="p-name">'+wind+' '+NAMES[i]+'</span>'+badgesHTML(i)+
     '<span class="p-score">'+fmt(p.score)+' 番</span></div>'+debtHTML(i)+
@@ -2588,7 +2903,7 @@ function render(){
   document.getElementById('self-melds').innerHTML=
     (p.flowers.length?'<span class="self-flowers">'+
       p.flowers.map(function(f){return flowerHTML(f,'small');}).join('')+'</span>':'')+
-    p.melds.map(function(m){return meldHTML(m,0);}).join('');
+    p.melds.map(function(m){return meldHTML(m,0,0);}).join('');
   var waits=(!p.qiHu&&p.hand.length%3===1)?waitingTiles(p.hand,p.melds):[];
   // 顯示前再排一次 (萬→筒→索→字, 同花由細至大), 保證任何流程之後都啱序;
   // 摸到嗰隻抽出嚟放最右分隔高亮
@@ -2654,6 +2969,7 @@ function render(){
   syncActionsReserve();
   fitOppHands();
   fitSelfHandWin();
+  applyFeedbackState(); // 重建 DOM 後重新套返金框/暗桌/飛牌落點隱藏
 }
 // 自己食糊牌喺手牌右邊: 手牌加橫放食糊牌如果闊過手牌區
 // (窄窗/多牌嗰陣), 食糊牌會俾擠出牌桌右邊或者俾右下角掣
@@ -2901,7 +3217,7 @@ var FAN_TABLE=[
 ['無字花','8 番','沒有花、沒有番子，已包括無字與無花，不再另外計算；有缺一門、缺五或斷么仍計算。','2m 3m 4m  5t 6t 7t  8s 8s'],
 ['平糊','5 番','五組順子加一對眼，沒有刻子；番子可以為眼。','1t 2t 3t  1m 2m 3m  4s 5s 6s  7m 8m 9m  2s 3s 4s  east east'],
 ['無字花大平','15 番','沒有花、沒有番子的平糊，已包括無字，不再另外計算無字花與平糊。','1t 2t 3t  1m 2m 3m  4s 5s 6s  7m 8m 9m  2s 3s 4s  5t 5t'],
-['槓／暗槓','1／2 番','每組槓 +1 番，暗槓 +2 番。','5m 5m 5m 5m'],
+['槓／暗槓','1／2 番','每組槓 +1 番，暗槓 +2 番。暗槓即時收每家一底（5 番）；自己暗槓副露顯示三隻牌背加一隻牌面，其他三家暗槓只見四隻牌背，牌局結束後自動翻開。','5m 5m 5m 5m'],
 ['搶槓','5 番','只有十三么可以搶槓：食其他三家補槓的那隻牌，或者搶暗槓；搶暗槓搶不到就企糊（見下方流程備註）。一般牌型不可以搶槓。','7t-hl-h'],
 ['門清','5 番','沒有上、沒有碰；槓不影響門清。','2m 3m 4m  3t 4t 5t  4s 5s 6s'],
 ['將眼','2 番','以二、五或八為眼；食糊牌組成的眼不計算（此時計算獨獨或假獨）。','2m 2m  或  5t 5t  或  8s 8s'],
@@ -3083,6 +3399,7 @@ function buildFanDrawer(){
     '<p><b>上牌／碰牌</b>：上牌只可以上上家。自己本巡打過的牌，同一巡其他家再打同一隻牌，不可以上，也不可以碰（例如自己打一萬，下家、對家出牌後上家打一萬，即使手持二三萬也不可以上，手持一對一萬也不可以碰），須等自己摸牌後才解除；食糊不受影響。</p>'+
     '<p><b>食替禁打</b>：碰牌後本巡不可以打出同一隻牌；上牌後不可以打出所上的那隻牌，也不可以打上牌型另一端的牌（例如手持234萬，上1萬組成123萬，本巡不可以打4萬）。如果上／碰後沒有其他牌可以合法打出，該上／碰不會出現。</p>'+
     '<p><b>補牌</b>：摸到花即補花；槓後補一隻，補到花再補一隻，如此類推。叮牌之後不可以槓。</p>'+
+    '<p><b>暗槓</b>：暗槓即時收每家一底（5 番）。自己暗槓副露顯示三隻牌背加一隻牌面，其他三家暗槓只見四隻牌背，牌局結束後自動翻開。</p>'+
     '<p><b>搶槓</b>：只有十三么可以搶槓，一般牌型不可以。十三么搶暗槓搶不到就企糊，整局只可以摸打，不可以換手牌、不可以食糊。</p>'+
     '<p><b>流局</b>：莊家連莊，連莊數加一（例如第一次做莊流局，下局連莊2）。</p>'+
     '<p><b>追牌</b>：同一巡內四家依次跟打同一隻牌，先打的那家立即賠每家 5 番；中途有人上、碰、槓或食糊，追牌不成立。追牌成功時，記錄才會顯示。</p>'+
