@@ -612,16 +612,22 @@ button{font:inherit;cursor:pointer}
 .fan-table td{padding:.32em 8px;border-bottom:1px solid var(--line)}
 .fan-num{text-align:right;font-weight:800;color:var(--gold-text)}
 /* 結算分區: 牌型與計番 / 付款與拉劈 / 目前分數, 區與區之間一條
-   分隔線加區題, 唔再成版文字連住; 總番獨立成一塊金色底大字,
-   係成版最突出嗰個數字, 計番明細逐項退返做次要資訊 */
+   分隔線加區題, 唔再成版文字連住; 總番唔放計番表下面 (明細長
+   嗰陣要拉落去先見到), 改放標題右上角金色底大字, 一開結算就
+   一眼睇到, 計番明細逐項退返做次要資訊。一炮多響多家食糊就
+   右上角逐家一個徽章 (標明邊家), 唔使拉落去逐段搵。 */
 .settle-section{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .settle-section-title{margin:0 0 8px;font-size:.9em;font-weight:800;
   letter-spacing:.06em;color:var(--ink-dim)}
-.settle-total{display:flex;align-items:center;justify-content:space-between;gap:12px;
-  margin-top:12px;padding:.55em .8em;border-radius:14px;
+.settle-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.settle-head-main{min-width:0}
+.settle-totals{flex:none;display:flex;flex-direction:column;gap:6px}
+.settle-total{display:flex;flex-direction:column;align-items:flex-end;gap:2px;
+  padding:.5em .8em;border-radius:14px;
   background:var(--gold-soft);border:1px solid var(--gold-line)}
-.settle-total-label{font-weight:800;letter-spacing:.03em}
-.settle-total-num{font-size:2.3em;font-weight:900;line-height:1;color:var(--gold-text);
+.settle-total-label{font-size:.82em;font-weight:800;letter-spacing:.03em;
+  color:var(--ink-dim);white-space:nowrap}
+.settle-total-num{font-size:2.1em;font-weight:900;line-height:1;color:var(--gold-text);
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .settle-total-num small{font-size:.42em;font-weight:800;margin-left:.18em}
 /* 結算牌面分兩行: 手牌一行喺上面, 副露(+花)一行喺下面, 兩行都唔換行。
@@ -645,7 +651,7 @@ button{font:inherit;cursor:pointer}
 .settle-row .tile.win-tile{flex:0 1 39.2px;width:39.2px;aspect-ratio:56/40;
   margin-left:2px;align-self:center}
 /* 結算標題下面一行: 出統者係邊個, 自摸就寫自摸 */
-.settle-from{font-weight:800;color:var(--gold-text);letter-spacing:.03em;margin:-4px 0 10px}
+.settle-from{font-weight:800;color:var(--gold-text);letter-spacing:.03em;margin:-4px 0 0}
 /* 拉劈: 每對一行, 左債主、右債仔, 中間大字欠數加下面「拉N」 */
 .lapi-rows{display:flex;flex-direction:column;gap:10px;margin:4px 0 2px}
 .lapi-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;
@@ -656,7 +662,7 @@ button{font:inherit;cursor:pointer}
 .lapi-amt{display:block;font-size:1.9em;font-weight:800;color:var(--ink)}
 .lapi-count{display:block;font-size:.92em;font-weight:700;color:var(--ink-dim);margin-top:2px}
 .settle-lines{font-size:.92em;margin:10px 0;color:var(--ink-dim);line-height:1.65}
-/* 付款明細貼住總番下面 (莊家付款另加莊家番嗰陣先出現) */
+/* 付款明細貼住計番表下面 (莊家付款另加莊家番嗰陣先出現) */
 .settle-pay{margin:8px 0 0}
 .settle-scores{display:flex;flex-wrap:wrap;gap:8px;margin:0;
   font-variant-numeric:tabular-nums}
@@ -2109,8 +2115,16 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile,revealF
       aiSurrenderLines.push(NAMES[i]+' 投降結算給 '+NAMES[w]+' '+fmt(amt)+' 番。');
     });
   }
-  var html='<h2>'+results.map(function(r){return NAMES[r.winner];}).join('、')+' 食糊</h2>'+
-    '<div class="settle-from">'+(selfDraw?'自摸':'出統：'+NAMES[from])+'</div>';
+  // 總番放標題右上角: 一開結算就見到, 唔使拉過成張計番表先搵到。
+  // 一炮多響就逐家一個徽章標明邊家嘅總番。
+  var html='<div class="settle-head"><div class="settle-head-main">'+
+    '<h2>'+results.map(function(r){return NAMES[r.winner];}).join('、')+' 食糊</h2>'+
+    '<div class="settle-from">'+(selfDraw?'自摸':'出統：'+NAMES[from])+'</div></div>'+
+    '<div class="settle-totals">'+results.map(function(r){
+      return '<div class="settle-total"><span class="settle-total-label">'+
+        (results.length>1?NAMES[r.winner]+' 總番':'牌型總番'+(selfDraw?'（每家）':''))+
+        '</span><span class="settle-total-num">'+r.scored.total+'<small>番</small></span></div>';
+    }).join('')+'</div></div>';
   results.forEach(function(r){
     var p=G.players[r.winner];
     // 食糊牌抽出嚟橫放手牌右邊貼近高亮 (同牌桌一致), 唔好排序
@@ -2145,10 +2159,7 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile,revealF
     });
     html+='<table class="fan-table">'+sortedItems.map(function(x){
       return '<tr><td>'+x[0]+'</td><td class="fan-num">'+x[1]+'</td></tr>';
-    }).join('')+'</table>'+
-      '<div class="settle-total"><span class="settle-total-label">牌型總番'+
-      (selfDraw?'（每家）':'')+'</span><span class="settle-total-num">'+
-      r.scored.total+'<small>番</small></span></div>';
+    }).join('')+'</table>';
     // 付款明細: 付款方係莊家嗰陣另加莊家番, 嗰部分唔屬於牌型
     // 番數, 計番表唔會列; 逐筆列明牌型番＋莊家番＝實際付款,
     // 先同下面拉劈記錄嘅番數對得上。食糊者係莊家嗰陣, 莊家/
