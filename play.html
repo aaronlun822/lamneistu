@@ -120,7 +120,7 @@ button{font:inherit;cursor:pointer}
   .action-btn.danger:hover{border-color:#B3261E}
 }
 /* ===== 右上角自動功能下拉選單 (開新局右邊箭嘴掣) =====
-   自動食糊/不上碰槓/自動摸切三個開關, 預設全關, 隨時切換。
+   自動食糊/不上碰槓/自動摸切三個開關, 每局重置預設全關, 隨時切換。
    選單浮喺頂欄下面右對齊, 唔推郁牌桌; 尺寸乘 --inv-fit 補償
    手機舞台縮放, 實際顯示同觸控大細同頂欄其他掣一致。
    有任何一項開咗, 箭嘴掣右上角出金點兼金邊, 唔開選單都知。 */
@@ -1402,8 +1402,8 @@ function playDealInSound(){
 }
 
 var G=null;
-// 右上角下拉選單三個自動功能, 預設全關, 玩家隨時切換, 跨局保留
-// (開新局唔重置, 同音效開關一樣係玩家偏好, 唔係牌局狀態):
+// 右上角下拉選單三個自動功能, 預設全關, 玩家隨時切換, 每局重置
+// (startHand 開局時三個一併關閉, 見下面; 局內切換即時生效):
 // win=自動食糊 (食出/自摸/搶槓都自動食, 搶暗槓除外, 見 doKong);
 // noClaim=不上碰槓 (唔彈上/碰/槓提示自動過, 食糊照問);
 // autoDiscard=自動摸切 (自己摸牌後即刻打摸到嗰隻)。
@@ -1817,6 +1817,10 @@ function menqingOf(p){ return isMenqing(p.melds); }
 
 function startHand(){
   G.token=++handSeq;
+  // 自動功能每局重置: 自動食糊/不上碰槓/自動摸切開局一律關閉,
+  // 玩家要喺今局用就重新開; 選單開關同箭嘴掣金點即時同步。
+  autoOpts={win:false,noClaim:false,autoDiscard:false};
+  syncAutoMenu();
   G.resolvedDiscard=-1;
   pendingEnd=null;
   clearFlashes(); // 上一局浮字唔好帶入新局; 本局連骰/一台花浮字喺下面先出
