@@ -780,18 +780,23 @@ button{font:inherit;cursor:pointer}
 /* 結算牌面分兩行: 手牌一行喺上面, 副露(+花)一行喺下面, 兩行都唔換行。
    牌闊上限28px, 一行放唔晒就成行等比例縮細 (flex shrink + aspect-ratio
    跟住縮高), 所以最極端情況 (17隻手牌 / 五組槓 / 副露加八隻花) 都係
-   一行入得晒, 只係牌細啲, 唔會迫爆抽屜。 */
+   一行入得晒, 只係牌細啲, 唔會迫爆抽屜。
+   手牌按計番拆牌分組 (眼/每組順刻各一組, 見 settleHandGroups):
+   組內牌距3px, 組與組之間9px (同副露組距一樣), 一眼分得清邊啲
+   牌係一組; 食糊牌自成一組喺最右, 同前一組同樣隔9px。 */
 .settle-tiles{display:flex;flex-direction:column;gap:7px;margin:8px 0}
 .settle-row{display:flex;flex-wrap:nowrap;gap:3px;align-items:center}
-.settle-row-meld{gap:9px}
+.settle-row-hand,.settle-row-meld{gap:9px}
+.settle-group{display:inline-flex;gap:3px;align-items:center;flex:0 1 auto;min-width:0}
 .settle-row .tile{flex:0 1 28px;width:28px;height:auto;aspect-ratio:40/57.2;min-width:0}
+.settle-group .tile{flex:1 1 28px}
 .settle-row .meld{flex:0 1 auto;min-width:0;background:var(--card2);border-color:var(--line)}
 .settle-row .meld .tile{flex:1 1 28px}
 .settle-flowers{display:inline-flex;gap:3px;flex:0 1 auto;min-width:0;align-items:center}
 .settle-flowers .tile{flex:1 1 28px}
 /* 結算時被糊嗰隻 (自摸就係摸到嗰隻): 唔排返入手牌中間, 抽出嚟
-   橫放喺手牌右邊貼近手牌 (只隔約5px) 金框高亮, 同牌桌上自己
-   手牌右邊嗰隻一致, 食糊嗰刻喺結算畫面都一眼見到 */
+   橫放喺手牌右邊 (同前一組隔一個組距9px) 金框高亮, 同牌桌上
+   自己手牌右邊嗰隻一致, 食糊嗰刻喺結算畫面都一眼見到 */
 .settle-tiles .tile.win-tile{outline:3px solid var(--gold);background:#FBF2D8;
   box-shadow:0 6px 14px rgba(0,0,0,.35),0 0 0 4px var(--gold-soft);
   position:relative;z-index:1}
@@ -803,7 +808,8 @@ button{font:inherit;cursor:pointer}
    會俾 --meld-w (約22px) 蓋過, 闊39.2×高22 成隻壓扁咗。
    呢條規則同 .tile.small.rot90 同特異性但排後面, 所以贏到。 */
 .settle-row .tile.win-tile{flex:0 1 40.04px;width:40.04px;height:auto;
-  aspect-ratio:57.2/40;margin-left:2px;align-self:center}
+  aspect-ratio:57.2/40;align-self:center}
+.settle-group-win .tile.win-tile{flex:1 1 40.04px}
 /* 結算標題下面一行: 出統者係邊個, 自摸就寫自摸 */
 .settle-from{font-weight:800;color:var(--gold-text);letter-spacing:.03em;margin:-4px 0 0}
 /* 拉劈: 每對一行, 左債主、右債仔, 中間大字欠數加下面「拉N」 */
@@ -816,6 +822,32 @@ button{font:inherit;cursor:pointer}
 .lapi-amt{display:block;font-size:1.9em;font-weight:800;color:var(--ink)}
 .lapi-count{display:block;font-size:.92em;font-weight:700;color:var(--ink-dim);margin-top:2px}
 .settle-lines{font-size:.92em;margin:10px 0;color:var(--ink-dim);line-height:1.65}
+/* 手機版結算凍結手牌+副露及以上部分: 手機抽屜矮, 拉落去睇計番
+   明細嗰陣手牌捲走咗, 㩒牌型項目高亮邊啲牌都睇唔到。所以標題
+   (連總番) 黐住抽屜頂、手牌+副露黐住標題下面, 明細喺下面捲;
+   一炮多響逐位贏家嘅手牌+副露喺自己嗰區入面黐住, 拉到下一家
+   就換下一家嘅牌黐住, 標題就全程黐住; 拉劈喺最後一位贏家
+   嗰區入面, 捲到拉劈嗰陣嗰家手牌+副露都仲凍結住。桌面抽屜夠高唔使凍結,
+   照舊成版捲。手機判定同舞台縮放嗰兩條 media query 一致
+   (直向強制橫向 / 橫向矮屏)。
+   標題高度唔定 (總番徽章縮放、標題換行都影響), JS 量度後寫入
+   --settle-head-h (見 fitSettleHeadHeight), 手牌區黐嗰個高度。
+   黐住嗰兩層要實色底兼撐滿抽屜闊 (負 margin 抵銷 #info-body
+   嘅18px內邊距, padding 補返對齊), 唔係明細會喺兩邊罅同
+   標題上面透出嚟。 */
+@media (orientation:portrait) and (max-width:1024px),
+       (orientation:landscape) and (max-height:560px){
+  .settle-head{position:sticky;top:0;z-index:6;background:var(--card);
+    margin:-18px -18px 0;padding:18px 18px 0}
+  .settle-freeze{position:sticky;top:var(--settle-head-h,0px);z-index:5;
+    background:var(--card);margin:0 -18px;padding:8px 18px;
+    border-bottom:1px solid var(--line);
+    box-shadow:0 8px 14px rgba(0,0,0,.16)}
+  .settle-freeze .settle-tiles{margin:0}
+  /* 凍結層底 padding 8px 加分隔線, 計番表頂 margin 收返做2px,
+     牌面到底下明細嘅距離同未凍結嗰陣差唔多 */
+  .settle-win .fan-table{margin-top:2px}
+}
 /* 矮舞台 (手機橫向同矮視窗): 收緊。門檻由540px推到700px: 541-700px
    嗰段如果用正常版面 (事件欄86px+大副露/手牌), 中央區剩得太少,
    上下牌河要縮到睇唔清先入得晒; 用收緊版面騰返高度俾牌河。
@@ -2902,15 +2934,26 @@ function applySettleFocus(row){
   if(rowBtn)rowBtn.setAttribute('aria-expanded','true');
   tilesBox.classList.add('focusing');
   // 手牌逐隻對返組: 邊組涉及邊啲牌由引擎俾 (spec.sets/eye/hand),
-  // 呢度喺手牌行入面拎返嗰啲牌面嘅實體牌。同一牌面有幾隻嗰陣
-  // 優先拎食糊牌嗰隻 (橫放金框嗰隻), 唔好明明食嗰隻組成牌型
-  // 反而俾佢變暗、隔籬同面嗰隻突出。
+  // 呢度喺手牌行入面拎返嗰啲牌面嘅實體牌。手牌而家分咗組顯示
+  // (data-settle-group 對返 scored.sets index / eye, 食糊牌自成
+  // 一組但帶返佢所屬組嘅標記), 拎牌要優先拎返嗰組入面嘅實體牌:
+  // 同一牌面分佈喺唔同組嗰陣 (例234加22眼), 淨按牌面拎會拎咗
+  // 順子嗰隻2嚟當眼高亮, 分咗組之後一眼就睇得出拎錯組。
+  // 同組同一牌面有幾隻嗰陣優先拎食糊牌嗰隻 (橫放金框嗰隻),
+  // 唔好明明食嗰隻組成牌型反而俾佢變暗、隔籬同面嗰隻突出。
+  // 嗰組拎唔到先退返全手牌按牌面拎 (特殊牌型冇組標記對應)。
   var handEls=[].slice.call(
     tilesBox.querySelectorAll('.settle-row-hand .tile'));
   var used=new Set();
-  function takeHand(id){
+  function takeHand(id,groupKey){
     var cand=handEls.filter(function(el){
       return !used.has(el)&&+el.getAttribute('data-tile')===id;});
+    if(groupKey!==undefined&&groupKey!==null){
+      var inGroup=cand.filter(function(el){
+        var g=el.closest('.settle-group');
+        return g&&g.getAttribute('data-settle-group')===String(groupKey);});
+      if(inGroup.length)cand=inGroup;
+    }
     if(!cand.length)return null;
     var el=cand.filter(function(x){
       return x.classList.contains('win-tile');})[0]||cand[0];
@@ -2929,14 +2972,14 @@ function applySettleFocus(row){
       var s=data.scored.sets[si];
       var ids=s.kind==='seq'?[s.tile,s.tile+1,s.tile+2]:[s.tile,s.tile,s.tile];
       ids.forEach(function(id){
-        var el=takeHand(id);
+        var el=takeHand(id,si);
         if(el&&(!only||only.indexOf(id)>=0))hl(el);
       });
     }
   });
   if(spec.eye){
     [data.scored.eye,data.scored.eye].forEach(function(id){
-      var el=takeHand(id);
+      var el=takeHand(id,'eye');
       if(el&&(!spec.only||!spec.only.eye||
               spec.only.eye.indexOf(id)>=0))hl(el);
     });
@@ -3044,6 +3087,112 @@ function initSettleFocus(){
     }
   });
 }
+// 結算手牌分組: 按計番嗰陣揀中嘅拆牌將手牌分成一組組顯示,
+// 組與組之間留小空格 (CSS .settle-row-hand gap), 唔使自己喺
+// 一排牌入面估邊啲係一組。回傳 {groups:[{key,tiles}...],winKey}:
+// groups 係抽走食糊牌之後剩低嘅手牌組 (食糊牌所屬嗰組就少一隻,
+// 例北北加橫放北), winKey 係食糊牌所屬組嘅 key, 俾逐項高亮
+// 對返組拎牌 (見 applySettleFocus)。
+// 一般牌型 (含嚦咕雙食一般邊): 眼一組、每組暗順/暗刻一組,
+// 按組嘅第一隻牌排序, 盡量保持原本由細到大嘅次序, 只係將
+// 交錯嘅順子 (例123加234) 拆返開各自成組; 眼同順子同一起點
+// 嗰陣眼排先 (例11 123)。食糊牌屬邊組跟 scored.placement
+// (計番嗰陣已經定好), 唔靠牌面估, 同面牌分佈喺唔同組都唔會抽錯。
+// 嚦咕: 每對/刻一組按牌面排序。十三么/十六不搭冇一般拆牌,
+// 跟番表例子嘅分法: 十六不搭按萬/筒/索/番子分組; 十三么
+// 一九分門、額外嗰組順刻、番子 (眼喺入面) 各一組。
+// 分組結果同剩低手牌對唔返 (牌數/牌面唔吻合) 就退返成手
+// 排序一組顯示, 唔好出錯牌。
+function settleHandGroups(scored,tiles,restTiles,winTile,meldCount){
+  var groups=null,winKey=null;
+  function removeWin(list,keyOf){
+    // 由所屬組抽走食糊牌; keyOf 俾唔到就抽第一組有嗰隻牌嘅
+    var target=null;
+    if(keyOf!==null&&keyOf!==undefined)
+      target=list.filter(function(g){return g.key===keyOf;})[0]||null;
+    if(!target||target.tiles.indexOf(winTile)<0)
+      target=list.filter(function(g){
+        return g.tiles.indexOf(winTile)>=0;})[0]||null;
+    if(target){
+      target.tiles.splice(target.tiles.indexOf(winTile),1);
+      winKey=target.key;
+    }
+    return list.filter(function(g){return g.tiles.length>0;});
+  }
+  if(scored&&scored.sets&&scored.eye!==undefined&&scored.eye!==null){
+    groups=[{key:'eye',tiles:[scored.eye,scored.eye],sort:scored.eye,eyeFirst:0}];
+    scored.sets.forEach(function(s,si){
+      if(s.fromMeld||si<meldCount)return; // 副露組喺副露行顯示, 唔入手牌
+      groups.push({key:String(si),sort:s.tile,eyeFirst:1,
+        tiles:s.kind==='seq'?[s.tile,s.tile+1,s.tile+2]:[s.tile,s.tile,s.tile]});
+    });
+    groups.sort(function(a,b){
+      return a.sort-b.sort||a.eyeFirst-b.eyeFirst;});
+    var winGroupKey=scored.placement===-1?'eye'
+      :(scored.placement>=0?String(meldCount+scored.placement):null);
+    groups=removeWin(groups,winGroupKey);
+  }else if(scored&&scored.form==='likku'){
+    var byTile={};
+    tiles.forEach(function(t){(byTile[t]=byTile[t]||[]).push(t);});
+    groups=Object.keys(byTile).map(Number).sort(function(a,b){return a-b;})
+      .map(function(t){return {key:'likku-'+t,tiles:byTile[t]};});
+    groups=removeWin(groups,'likku-'+winTile);
+  }else if(scored&&scored.form==='sapLuk'){
+    var cats={m:[],t:[],s:[],z:[]};
+    sortTiles(tiles.slice()).forEach(function(t){
+      cats[tileSuit(t)].push(t);});
+    groups=['m','t','s','z'].map(function(k){
+      return {key:'sapLuk-'+k,tiles:cats[k]};});
+    groups=removeWin(groups,'sapLuk-'+tileSuit(winTile));
+  }else if(scored&&scored.form==='sapSaam'){
+    var yao=[0,8,9,17,18,26,27,28,29,30,31,32,33];
+    var rest=tiles.slice(),catGroups={m:[],t:[],s:[],z:[]};
+    yao.forEach(function(t){
+      var i=rest.indexOf(t);
+      if(i>=0){rest.splice(i,1);catGroups[tileSuit(t)].push(t);}
+    });
+    // 剩低四隻 = 一組順/刻加眼嗰隻重複么九番子: 眼入返所屬門,
+    // 順/刻自成一組排喺索一九同番子之間 (跟番表例子)
+    var setGroup=null;
+    for(var d=0;d<rest.length&&!setGroup;d++){
+      if(yao.indexOf(rest[d])<0)continue;
+      var cand=rest.slice();cand.splice(d,1);sortTiles(cand);
+      var isSet=(cand[0]===cand[1]&&cand[1]===cand[2])||
+        (cand[0]<27&&tileRank(cand[0])<=7&&
+         cand[1]===cand[0]+1&&cand[2]===cand[0]+2);
+      if(isSet){
+        catGroups[tileSuit(rest[d])].push(rest[d]);
+        sortTiles(catGroups[tileSuit(rest[d])]);
+        setGroup={key:'sapSaam-set',tiles:cand};
+      }
+    }
+    if(setGroup){
+      groups=[
+        {key:'sapSaam-m',tiles:catGroups.m},
+        {key:'sapSaam-t',tiles:catGroups.t},
+        {key:'sapSaam-s',tiles:catGroups.s},
+        setGroup,
+        {key:'sapSaam-z',tiles:catGroups.z}];
+      // 食糊牌優先當係么九/眼嗰邊抽走 (例食南就係番子嗰組少隻南),
+      // 順/刻組有同面牌都唔抽嗰組, 保持嗰組完整好認
+      var catKey='sapSaam-'+tileSuit(winTile);
+      var catGroup=groups.filter(function(g){return g.key===catKey;})[0];
+      groups=removeWin(groups,
+        catGroup&&catGroup.tiles.indexOf(winTile)>=0?catKey:null);
+    }
+  }
+  // 對數: 分組加食糊牌要同成手牌一模一樣, 唔係就退返排序一組
+  var flat=[];
+  (groups||[]).forEach(function(g){flat=flat.concat(g.tiles);});
+  flat.push(winTile);sortTiles(flat);
+  var full=sortTiles(tiles.slice());
+  if(!groups||flat.length!==full.length||
+     flat.some(function(t,i){return t!==full[i];})){
+    return {groups:[{key:'all',tiles:sortTiles(restTiles.slice())}],
+            winKey:'all'};
+  }
+  return {groups:groups,winKey:winKey};
+}
 function showSettlement(results,payments,settleLog,selfDraw,from,winTile,revealFirst){
   // AI 投降自動結算要喺產生結算 HTML 之前完成, 投降記錄先至
   // 同結算內容對得上。人類投降就俾掣揀
@@ -3078,17 +3227,27 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile,revealF
   });
   results.forEach(function(r,ri){
     var p=G.players[r.winner];
-    // 食糊牌抽出嚟橫放手牌右邊貼近高亮 (同牌桌一致), 唔好排序
+    // 食糊牌抽出嚟橫放手牌右邊高亮 (同牌桌一致), 唔好排序
     // 排返入手牌中間: 結算抽屜一開就遮住牌桌右邊, 如果結算入面
     // 都唔喺右邊, 玩家食糊嗰刻根本見唔到食糊牌喺手牌右邊。
-    // 有重複牌只抽一隻, 其餘照留喺手牌入面。
+    // 有重複牌只抽一隻, 其餘照留喺手牌入面。剩低手牌按拆牌
+    // 分組顯示, 組與組之間留小空格 (settleHandGroups); 食糊牌
+    // 自成一組喺最右, 同前一組同樣隔一個組距, 但帶返所屬組
+    // 標記俾逐項高亮對組。
     var restTiles=r.tiles.slice(),winIdx=restTiles.indexOf(winTile);
     if(winIdx>=0)restTiles.splice(winIdx,1);
-    var handHTML=sortTiles(restTiles).map(function(t){
-      return tileHTML(t,'small');
-    }).join('')+tileHTML(winTile,'small win-tile rot90')
-      .replace('aria-label="'+tileName(winTile)+'"',
-        'aria-label="'+(selfDraw?'自摸牌 ':'食糊牌 ')+tileName(winTile)+'，放在手牌右邊"');
+    var handGroups=settleHandGroups(r.scored,r.tiles,restTiles,winTile,
+      p.melds.length);
+    var handHTML=handGroups.groups.map(function(g){
+      return '<span class="settle-group" data-settle-group="'+g.key+'">'+
+        g.tiles.map(function(t){return tileHTML(t,'small');}).join('')+
+        '</span>';
+    }).join('')+'<span class="settle-group settle-group-win"'+
+      ' data-settle-group="'+handGroups.winKey+'">'+
+      tileHTML(winTile,'small win-tile rot90')
+        .replace('aria-label="'+tileName(winTile)+'"',
+          'aria-label="'+(selfDraw?'自摸牌 ':'食糊牌 ')+tileName(winTile)+'，放在手牌右邊"')+
+      '</span>';
     // 手牌一行喺上面, 副露 (分組顯示, 被上/碰嗰隻喺組中間) 加花一行喺下面;
     // 冇副露又冇花就淨係手牌一行。牌太多嗰陣 CSS 會成行縮細, 唔會換行。
     var meldRowHTML=p.melds.map(function(m,mi){
@@ -3096,12 +3255,16 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile,revealF
       (p.flowers.length?'<span class="settle-flowers">'+
         p.flowers.map(function(f){return flowerHTML(f,'small');}).join('')+'</span>':'');
     // 牌型明細唔再加標題; 一炮多響先標邊家, 分得清邊副牌邊張表。
+    // 邊家標題加手牌/副露包入 .settle-freeze: 手機版黐住標題
+    // 下面凍結 (見 CSS), 拉明細嗰陣仲睇到牌面高亮; 桌面就係
+    // 普通一層, 版面同之前一樣。
     html+='<section class="settle-section settle-win" data-settle-idx="'+ri+'">'+
+      '<div class="settle-freeze">'+
       (results.length>1?'<h3 class="settle-section-title">'+NAMES[r.winner]+'</h3>':'')+
       '<div class="settle-tiles" aria-label="'+NAMES[r.winner]+'手牌、副露與花">'+
       '<div class="settle-row settle-row-hand">'+handHTML+'</div>'+
       (meldRowHTML?'<div class="settle-row settle-row-meld">'+meldRowHTML+'</div>':'')+
-      '</div>';
+      '</div></div>';
     // 計番排序: 底 5 番永遠最上面 (嚦咕雙食兩邊各有一個底, 兩個都排最上),
     // 其餘由小番數至大番數; 同番數保持引擎原本次序 (sort 穩定)。
     var sortedItems=r.scored.items.slice().sort(function(a,b){
@@ -3135,12 +3298,18 @@ function showSettlement(results,payments,settleLog,selfDraw,from,winTile,revealF
     html+='<table class="fan-table">'+rowsHTML+'</table>';
     // 付款方係莊家另加嘅莊家番唔喺度出付款明細, 改喺下面拉劈行
     // 尾標「（莊 +x 番）」(見 applyLaPi), 計番表淨係牌型番數。
+    // 拉劈區放喺最後一位贏家嗰區入面 (唔係平排喺出面): 手機版
+    // 凍結層 sticky 嘅活動範圍係所屬嗰區, 拉劈喺區外嘅話捲到
+    // 拉劈嗰陣手牌+副露會俾區底推出去, 得返標題凍結; 放喺區入面
+    // 就捲到最底都凍結住。版面同平排嗰陣一樣。
+    if(ri===results.length-1){
+      var payLines=settleLog.concat(aiSurrenderLines);
+      if(payLines.length)
+        html+='<section class="settle-section"><h3 class="settle-section-title">拉劈</h3>'+
+          '<div class="settle-lines">'+payLines.map(function(x){return '<div>'+x+'</div>';}).join('')+'</div></section>';
+    }
     html+='</section>';
   });
-  var payLines=settleLog.concat(aiSurrenderLines);
-  if(payLines.length)
-    html+='<section class="settle-section"><h3 class="settle-section-title">拉劈</h3>'+
-      '<div class="settle-lines">'+payLines.map(function(x){return '<div>'+x+'</div>';}).join('')+'</div></section>';
   var acts=[];
   // 投降: 你可揀, AI 自動
   surrenderEligible(0).forEach(function(w){
@@ -3639,6 +3808,18 @@ function fitSettleTotals(){
   var scale=(avail-gaps)/(natural-gaps);
   if(scale>0&&scale<1)totals.style.fontSize=scale.toFixed(4)+'em';
 }
+// 手機版結算凍結: 手牌+副露黐喺標題下面嗰個高度要跟標題實際
+// 高度 (總番徽章縮放、標題換行、手機字體補償都影響), 量度後
+// 寫入 --settle-head-h 俾 CSS sticky top 用。標題縮放完先量
+// (fitSettleTotals 之後叫), 開抽屜同 resize 都重計。非結算
+// 抽屜冇標題就清走個變量, 唔好留低舊高度。
+function fitSettleHeadHeight(){
+  var body=document.getElementById('info-body');
+  var head=body?body.querySelector('.settle-head'):null;
+  if(!body)return;
+  if(head)body.style.setProperty('--settle-head-h',head.offsetHeight+'px');
+  else body.style.removeProperty('--settle-head-h');
+}
 function showDrawer(html,acts,opts){
   drawerEscapable=true;
   if(opts&&opts.pendingLabel)
@@ -3652,6 +3833,7 @@ function showDrawer(html,acts,opts){
   var body=document.getElementById('info-body');
   body.innerHTML=html;body.scrollTop=0;
   fitSettleTotals(); // 結算總番並排放唔落就縮細 (其他抽屜冇呢排, 自動跳過)
+  fitSettleHeadHeight(); // 手機凍結手牌黐標題下面嘅高度跟標題實高
   var panel=document.getElementById('info-panel');
   var title=body.querySelector('h2');
   if(title){title.id='info-title';panel.setAttribute('aria-labelledby','info-title');}
@@ -4109,6 +4291,7 @@ document.addEventListener('DOMContentLoaded',function(){
   window.addEventListener('resize',function(){
     if(G){syncActionsReserve();fitOppHands();fitSelfHandWin();}
     fitSettleTotals(); // 結算抽屜開住轉大細, 總番並排跟住重計縮放
+    fitSettleHeadHeight(); // 標題高度變咗, 手機凍結黐位跟住重計
   });
   // 唔再用 ResizeObserver 監察動作掣/副露大細去同步預留位:
   // 預留位已經固定, 監察只會喺出掣嗰刻再推郁版面。副露縮放
