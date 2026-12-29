@@ -431,11 +431,18 @@ button{font:inherit;cursor:pointer}
   background:var(--panel);border:1px solid transparent;border-radius:999px;padding:3px 13px}
 #self-info.active{border-color:var(--gold);background:var(--panel-deep)}
 #self-info .p-debt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-#waits{font-weight:700;font-size:calc(.92rem*var(--text-boost,1));line-height:1.2;display:flex;flex-wrap:nowrap;gap:3px;align-items:center;
-  color:var(--table-ink);flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden}
-/* 叫糊牌比副露牌細一截; 叫糊牌好多嗰陣牌面等比例收窄, 唔換行撐高左欄 */
-#waits .tile.small{width:calc(var(--meld-w)*.78);height:calc(var(--meld-h)*.78);
-  flex:0 1 auto;min-width:0}
+/* 叫糊唔參與 flex 收縮 (flex:none): 左欄闊度固定, 資訊膠囊同叫糊
+   兩邊都係 flex-shrink:1 嗰陣, 欠數文字一長, 叫糊牌就跟住俾人
+   壓窄 —— 而牌高係固定值唔跟住縮, 結果壓到得返一條條幼線。
+   而家收縮全部由資訊膠囊承擔 (欠數 ellipsis), 叫糊牌保持原比例;
+   真係叫好多隻、連欠數縮到冇都放唔晒嗰陣, JS 調 --wait-scale
+   闊高一齊等比例縮細 (見 fitWaits), 唔會再壓扁。 */
+#waits{font-weight:700;font-size:calc(.92rem*var(--text-boost,1));line-height:1.2;display:flex;flex-wrap:nowrap;
+  gap:calc(3px*var(--wait-scale,1));align-items:center;
+  color:var(--table-ink);flex:none;white-space:nowrap}
+/* 叫糊牌比副露牌細一截 */
+#waits .tile.small{width:calc(var(--meld-w)*.78*var(--wait-scale,1));
+  height:calc(var(--meld-h)*.78*var(--wait-scale,1));flex:none}
 #hint{font-weight:800;font-size:calc(.92rem*var(--text-boost,1));color:var(--gold);letter-spacing:.02em;
   min-width:0;max-width:100%;height:1.5em;line-height:1.5;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -458,6 +465,9 @@ button{font:inherit;cursor:pointer}
   padding:calc(2px*var(--self-meld-scale,1));
   border-radius:calc(8px*var(--self-meld-scale,1))}
 .self-flowers{display:flex;gap:calc(2px*var(--self-meld-scale,1));align-items:center;flex:none}
+/* 副露組唔參與 flex 收縮: 超闊嗰陣成行等比例縮 (fitSelfMelds),
+   唔好俾 flex 逐組壓窄搞到量度唔準 */
+#self-melds>*{flex:none}
 /* 右欄只係預留位: 動作掣本身仍然絕對定位浮喺手牌右上方 (見 #actions),
    預留位保證副露唔會伸入動作掣底下 */
 .self-actions-reserve{min-width:0;height:1px}
@@ -1859,7 +1869,7 @@ function newGame(){
   G={
     players:NAMES.map(function(n,i){return{
       name:n,hand:[],melds:[],flowers:[],discards:[],discardDing:[],score:0,
-      ding:null,dingAt:-99,passWin:false,passPung:[],discardedThisRound:[],noDiscard:[],qiHu:false,taiHua:false,
+      ding:null,dingAt:-99,passWin:false,passPung:[],discardedThisRound:[],noDiscard:[],qiHu:false,taiHua:false,drawnTile:null,lastDrawn:null,
       lossStreak:{},surrenderNext:{}
     };}),
     debt:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], // debt[a][b]=a欠b
@@ -1967,7 +1977,7 @@ function startHand(){
   for(var j=wall.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1));var tmp=wall[j];wall[j]=wall[r];wall[r]=tmp;}
   G.wall=wall;
   G.players.forEach(function(p){
-    p.hand=[];p.melds=[];p.flowers=[];p.discards=[];p.discardDing=[];p.ding=null;p.passWin=false;p.passPung=[];p.discardedThisRound=[];p.noDiscard=[];p.qiHu=false;p.taiHua=false;
+    p.hand=[];p.melds=[];p.flowers=[];p.discards=[];p.discardDing=[];p.ding=null;p.passWin=false;p.passPung=[];p.discardedThisRound=[];p.noDiscard=[];p.qiHu=false;p.taiHua=false;p.drawnTile=null;p.lastDrawn=null;
   });
   // 擲骰: 連骰/圍骰; 結果存起成局顯示喺中央面板右邊 (跟擲出次序, 唔排序)
   var dice=[1,2,3].map(function(){return 1+Math.floor(Math.random()*6);});
@@ -2072,6 +2082,7 @@ function drawFor(pIdx,kind){
   // 食替禁打只限上/碰後即刻嗰隻打牌: 一摸牌 (自己回合摸、槓後補牌)
   // 就解除, 之後打返嗰啲牌冇問題
   p.noDiscard=[];
+  p.drawnTile=null;
   if(pIdx===0)G.drawnTile=null;
   G.drawKind=kind||'normal';
   var drawn=drawHandTileFromWall(G.wall);
@@ -2083,6 +2094,7 @@ function drawFor(pIdx,kind){
   if(drawn.tile===null)return null;
   p.hand.push(drawn.tile); sortTiles(p.hand);
   p.lastDrawn=drawn.tile;
+  p.drawnTile=drawn.tile; // 四家都記低今巡摸到邊隻, 叫糊提示摸牌時靠佢還原摸牌前手牌 (見 displayWaits)
   if(pIdx===0)G.drawnTile=drawn.tile;
   return drawn.tile;
 }
@@ -2375,6 +2387,7 @@ function doDiscard(pIdx,tile,isDingDiscard){
   G.phase='discarded'; // 打完牌唔再係自己摸打階段, 動作掣唔會俾 render 補返出嚟
   p.noDiscard=[]; // 食替禁打只限上/碰後即刻嗰隻, 打完即解除
   p.hand.splice(idx,1);
+  p.drawnTile=null;
   if(pIdx===0)G.drawnTile=null;
   p.discards.push(tile);p.discardDing.push(!!isDingDiscard);
   // 自己今巡打過嘅牌, 同一巡其他家再打同一隻都唔可以上返、唔可以
@@ -2550,6 +2563,7 @@ function takeClaim(pIdx,want,tile,from){
   }
   G.phase='turn';
   G.chase=null; // 上/碰/明槓中斷追牌, 追牌不成立
+  p.drawnTile=null; // 上/碰後未打冇摸牌嗰隻 (明槓補牌 drawFor 會再 set)
   if(pIdx===0)G.drawnTile=null;
   // 飛牌起點: 被拎嗰隻喺打出者牌河嘅位置, 拎走之前影低;
   // 新副露排喺現有副露之後
@@ -3496,6 +3510,25 @@ function winSideHTML(wr,cls,rot){
     .replace('aria-label="'+tileName(wr.tile)+'"',
       'aria-label="食糊牌 '+tileName(wr.tile)+'"');
 }
+// 叫糊提示顯示邊啲牌 (自己同其他三家共用)。
+// waitingTiles 只認叫糊狀態嘅手牌隻數 (16-3×副露, 即 %3==1):
+// 摸完牌未打嗰陣手牌多一隻 (%3==2), 直接叫 waitingTiles 會回空,
+// 提示就喺自己諗打邊隻嗰陣消失, 打完先再出返 —— 之前就係咁。
+// 而家摸牌未打就用「手牌減摸到嗰隻」還原摸牌前手牌嚟計,
+// 顯示摸牌前叫緊邊啲 (打返摸到嗰隻就係返去嗰個叫糊; 打其他牌
+// 之後 render 按新牌型再計)。上/碰後未打冇摸牌嗰隻
+// (drawnTile 係 null), 叫咩要睇打邊隻先定, 唔顯示舊叫糊誤導。
+// 槓後補牌一樣: 減補牌嗰隻, 按槓完嘅副露同手牌計, 唔係槓之前嗰個。
+function displayWaits(pIdx){
+  var p=G.players[pIdx];
+  if(p.qiHu||G.handOver)return [];
+  if(p.hand.length%3===1)return waitingTiles(p.hand,p.melds);
+  if(p.hand.length%3===2&&p.drawnTile!==null&&p.drawnTile!==undefined){
+    var rest=p.hand.slice(),idx=rest.indexOf(p.drawnTile);
+    if(idx>=0){rest.splice(idx,1);return waitingTiles(rest,p.melds);}
+  }
+  return [];
+}
 function seatHTML(i){
   var p=G.players[i],rot=SEAT_ROT[i];
   var wind=WINDCH[(i-G.dealer+4)%4];
@@ -3521,12 +3554,12 @@ function seatHTML(i){
     '手牌 '+(displayHand.length+(wr?1:0))+' 隻'+
     (reveal?(G.handOver?'（結算翻開）':'（叮牌後可見）'):'')+'">'+handTiles+'</div>';
   // 自己叮牌後, 其他家叫糊就喺嗰家座位區顯示叫邊啲牌 (同自己
-  // 叫糊提示一樣)。企糊唔可以食糊唔顯示; 摸完牌未打嗰陣手牌
-  // 隻數唔係叫糊狀態, waitingTiles 會回空, 打完先再顯示。
-  // 結算後唔再顯示叫糊, 專心睇翻開嘅手牌同食糊牌。
+  // 叫糊提示一樣, 見 displayWaits: 嗰家摸完牌未打都照顯示摸牌前
+  // 叫緊邊啲, 唔會消失)。企糊唔可以食糊唔顯示; 結算後唔再顯示
+  // 叫糊, 專心睇翻開嘅手牌同食糊牌。
   var waitsBlock='';
   if(G.players[0].ding&&!G.handOver&&!p.qiHu){
-    var oppWaits=waitingTiles(p.hand,p.melds);
+    var oppWaits=displayWaits(i);
     if(oppWaits.length){
       waitsBlock='<div class="opp-waits" aria-label="'+NAMES[i]+'叫糊：'+
         oppWaits.map(tileName).join('、')+'">'+
@@ -3603,19 +3636,58 @@ function fitSelfMelds(){
   if(!(avail>0))avail=el.parentElement.clientWidth;
   if(avail<=0)return;
   el.style.setProperty('--self-meld-scale','1');
-  var last=el.children[el.children.length-1];
+  var first=el.children[0],last=el.children[el.children.length-1];
   var cs=getComputedStyle(el);
-  // last.offsetLeft 已包左邊 border+padding, 只補右邊 padding+border
-  var total=last.offsetLeft+last.offsetWidth+
-    parseFloat(cs.paddingRight)+parseFloat(cs.borderRightWidth);
+  // 真實總闊要由第一組左邊量到最後一組右邊, 再加左右 padding/border。
+  // 之前只量 last 嘅右邊位置: el 係 fit-content + max-width:100% +
+  // justify-content:center, 內容超闊嗰陣 el 闊度俾中欄截住、內容置中
+  // 左右兩邊一齊溢出, last 右邊只超出中欄「溢出量嘅一半」,
+  // 計出嚟嘅 total 比真實總闊細, scale 縮唔夠, 兩邊照樣俾
+  // overflow:hidden 裁走半組牌 (花多+副露多嗰陣最明顯)。
+  var border=parseFloat(cs.borderLeftWidth)+parseFloat(cs.borderRightWidth);
+  var total=(last.offsetLeft+last.offsetWidth-first.offsetLeft)+
+    parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+border;
+  // border 唔跟 scale 縮, 分子分母一齊扣走先準; 再留 1px 容差,
+  // 免得取整之後仲差少少俾人裁邊
   if(total>avail+0.5)
-    el.style.setProperty('--self-meld-scale',(avail/total).toFixed(4));
+    el.style.setProperty('--self-meld-scale',
+      ((avail-border-1)/(total-border)).toFixed(4));
+}
+// 叫糊提示: 牌唔再俾 flex 壓窄 (見 #waits CSS), 收縮由資訊膠囊
+// 欠數 ellipsis 承擔; 叫嘅牌多到欠數縮到冇都放唔晒嗰陣, 先喺度
+// 調 --wait-scale 闊高一齊等比例縮細, 保證成行入得晒左欄。
+function fitWaits(){
+  var el=document.getElementById('waits');
+  if(!el)return;
+  el.style.removeProperty('--wait-scale');
+  if(!el.children.length)return;
+  var row=el.parentElement,info=document.getElementById('self-info');
+  if(!row||!info)return;
+  // 資訊膠囊最窄闊度: 名+徽章+分數+padding/border (欠數可以縮到冇)
+  var cs=getComputedStyle(info);
+  var infoMin=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+
+    parseFloat(cs.borderLeftWidth)+parseFloat(cs.borderRightWidth);
+  var gap=parseFloat(cs.columnGap)||0,n=0;
+  Array.prototype.forEach.call(info.children,function(c){
+    if(c.classList.contains('p-debt'))return;
+    infoMin+=c.offsetWidth;n++;
+  });
+  if(n>1)infoMin+=gap*(n-1);
+  // 叫糊自然闊 (scale=1): 「叫糊：」標籤唔縮, 牌同牌距一齊縮
+  var label=el.querySelector('.waits-label');
+  var labelW=label?label.offsetWidth:0,tilesW=0;
+  el.querySelectorAll('.tile').forEach(function(t){tilesW+=t.offsetWidth;});
+  var scalable=tilesW+3*(el.children.length-1);
+  var budget=row.clientWidth-infoMin-10; // 10 = .self-left-row 欄距
+  if(scalable>0&&labelW+scalable>budget)
+    el.style.setProperty('--wait-scale',
+      Math.max(.2,(budget-labelW)/scalable).toFixed(4));
 }
 // 左右欄同動作掣總闊全部係 CSS 固定預留 (見 .self-top/#actions),
 // 唔再按動作掣實際闊度即時同步預留位 —— 嗰個同步就係副露成日
 // 左右移動、手機出掣畫面移位嘅源頭。呢度只剩副露縮放要跟
 // 中欄闊度 (視窗大細變嗰陣) 重計。
-function syncActionsReserve(){fitSelfMelds();}
+function syncActionsReserve(){fitSelfMelds();fitWaits();}
 function poolHTML(i){
   var p=G.players[i],base=SEAT_ROT[i];
   // 食出嗰隻已移去食糊者手牌右邊橫放, 牌河唔再重複顯示同一隻
@@ -3692,7 +3764,7 @@ function render(){
     (p.flowers.length?'<span class="self-flowers">'+
       p.flowers.map(function(f){return flowerHTML(f,'small');}).join('')+'</span>':'')+
     p.melds.map(function(m){return meldHTML(m,0,0);}).join('');
-  var waits=(!p.qiHu&&p.hand.length%3===1)?waitingTiles(p.hand,p.melds):[];
+  var waits=displayWaits(0); // 摸牌未打照顯示摸牌前叫糊, 唔消失 (見 displayWaits)
   // 顯示前再排一次 (萬→筒→索→字, 同花由細至大), 保證任何流程之後都啱序;
   // 摸到嗰隻抽出嚟放最右分隔高亮
   var handTiles=sortTiles(p.hand.slice()),drawnHTML='';
@@ -3748,7 +3820,8 @@ function render(){
   }
   var waitEl=document.getElementById('waits');
   if(waits.length&&!G.handOver){
-    waitEl.innerHTML='叫糊：'+waits.map(function(t){return tileHTML(t,'small');}).join(' ');
+    waitEl.innerHTML='<span class="waits-label">叫糊：</span>'+
+      waits.map(function(t){return tileHTML(t,'small');}).join('');
   }else waitEl.innerHTML='';
   // 保險: 自己摸打階段如果動作掣俾其他流程清走咗, 即刻補返
   // (有四隻/碰完仲有嗰隻嗰陣, 每個自己回合都一定要有槓掣㩒)
