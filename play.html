@@ -3647,12 +3647,22 @@ function centerHTML(){
 // (牌、摸牌分隔、禁打、disabled、食糊牌全部包晒) 冇變就唔重建,
 // hover/焦點/㩒緊狀態原封不動, click listener 沿用舊嗰啲。
 var lastHandHTML=null;
+// 局數用中文數字 (第八局、第十六局…); 連莊局數可以去到兩位數,
+// NUMCH 淨係一至九, 呢度補埋十位, 三位數就照出阿拉伯數字
+function handNoCH(n){
+  if(n<10)return NUMCH[n-1]||String(n);
+  if(n<20)return '十'+(n%10?NUMCH[n%10-1]:'');
+  if(n<100)return NUMCH[Math.floor(n/10)-1]+'十'+(n%10?NUMCH[n%10-1]:'');
+  return String(n);
+}
 function render(){
   if(!G)return;
-  // 圈風同牌山剩餘數字喺中央面板顯示, 頂欄只留局數同莊家, 唔重複
+  // 圈風同牌山剩餘數字喺中央面板顯示, 頂欄只留局數同莊家, 唔重複。
+  // 例: 第八局．莊家 你 連2 (5番) — 連N 係連莊次數 (streak 減一,
+  // 莊家番5 即係連咗兩次), 括號入面係莊家番; 未連莊就唔出呢截
   document.getElementById('status').innerHTML=
-    '第'+G.handNo+'局 · 莊家 '+NAMES[G.dealer]+
-    (G.streak>1?'（連莊，莊家番 '+dealerFan()+'）':'');
+    '第'+handNoCH(G.handNo)+'局．莊家 '+NAMES[G.dealer]+
+    (G.streak>1?' 連'+(G.streak-1)+' ('+dealerFan()+'番)':'');
   // 最後打出提示移到頂欄置中 (例: 上家 打 [牌])
   document.getElementById('last-action').innerHTML=G.lastDiscard?
     NAMES[G.lastDiscard.from]+' 打 '+
@@ -4336,6 +4346,27 @@ function buildFanDrawer(){
     var open=chips.classList.toggle('open');
     this.setAttribute('aria-expanded',open?'true':'false');
   });
+  // 快捷鍵展開住嗰陣, 點擊或者拖動下面番表列表就自動收起快捷鍵,
+  // 唔使再㩒返展開掣先有位睇番表。pointerdown 喺拖動一開始就收,
+  // click 補返冇 pointerdown 嘅點擊, wheel 就係用滾輪捲列表嗰陣收。
+  // 收起後 sticky 頭部矮咗, 列表內容會向上移; 將捲動位置減返矮咗
+  // 嗰截, 內容留喺原位唔跳, 多出嘅位顯示返上面俾頭部遮住嗰截。
+  var panel=document.querySelector('.fan-panel');
+  function collapseChipsOnListUse(e){
+    if(!chips.classList.contains('open'))return;
+    if(e.target.closest&&e.target.closest('.fan-head'))return;
+    var head=document.querySelector('.fan-head');
+    var before=head.offsetHeight;
+    chips.classList.remove('open');
+    document.getElementById('fan-chips-toggle')
+      .setAttribute('aria-expanded','false');
+    var delta=before-head.offsetHeight;
+    if(delta>0&&panel.scrollTop>0)
+      panel.scrollTop=Math.max(0,panel.scrollTop-delta);
+  }
+  panel.addEventListener('pointerdown',collapseChipsOnListUse);
+  panel.addEventListener('click',collapseChipsOnListUse);
+  panel.addEventListener('wheel',collapseChipsOnListUse,{passive:true});
 }
 function openFanDrawer(){
   buildFanDrawer();
