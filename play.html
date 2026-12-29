@@ -1569,10 +1569,10 @@ function later(fn,ms){
 }
 // ===== 叫牌/獎罰浮字 =====
 // 食/碰/槓/上嗰陣喺嗰家座位區浮純文字 (例「碰！」「食糊！」),
-// 唔用對話框、唔遮中央牌河, 停留0.8秒後fade out。獎罰 (連骰、
+// 唔用對話框、唔遮中央牌河, 停留1.3秒後fade out。獎罰 (連骰、
 // 圍骰、追牌、一台花、暗槓收底等即時加減分) 就四家座位區各浮自己實際
 // 加減幾多番 (例一台花: 收嗰家「一台花 +15」、其餘三家「-5」),
-// 同座位分數嘅變化對得上; 停留耐少少 (1.1秒) 先fade, 四個數
+// 同座位分數嘅變化對得上; 同樣停留1.3秒先fade, 四個數
 // 先掃得晒。同一家短時間內有兩件事 (例槓完補花中一台花、
 // 開局圍骰加一台花) 就排隊逐個出, 唔會疊埋一齊或者俾後嚟嘅
 // 蓋走; 唔同家就同時出。浮字層獨立於座位 DOM, render 重建
@@ -1594,7 +1594,7 @@ function flashAnchor(pIdx){
           y:el.offsetTop+el.offsetHeight*yFrac};
 }
 function flashText(pIdx,text,kind,holdMs){
-  flashQueues[pIdx].push({text:text,kind:kind,hold:holdMs||800});
+  flashQueues[pIdx].push({text:text,kind:kind,hold:holdMs||1300});
   pumpFlash(pIdx);
 }
 function pumpFlash(pIdx){
@@ -1647,7 +1647,7 @@ function clearFlashes(){
 // 自己加減幾多。數係嗰家分數嘅實際變化 (收每家5番即係+15)。
 function flashScore(pIdx,delta,label){
   var text=(label?label+' ':'')+(delta>0?'+':'')+delta;
-  flashText(pIdx,text,delta>0?'gain':'loss',1100);
+  flashText(pIdx,text,delta>0?'gain':'loss',1300);
 }
 // ===== 食/碰/槓/上視覺回饋: 飛牌 + 副露金框 + 食糊暗桌 =====
 // 浮字之外再加三樣, 全部短暫、唔阻操作:
@@ -2796,7 +2796,7 @@ function resolveWins(winners,winTile,from,special){
   G.chase=null; // 食糊中斷追牌 (已成立嗰次喺第四家打牌時已即刻賠咗)
   var selfDraw=from===null;
   // 食糊浮字大啲, 一炮多響就每位食糊者座位同時出; 結算抽屜900ms後
-  // 先滑入 (見 showSettlement), 浮字0.8秒後開始fade, 唔會俾抽屜蓋住。
+  // 先滑入 (見 showSettlement), 浮字停留1.3秒後開始fade。
   winners.forEach(function(w){flashText(w,selfDraw?'自摸！':'食糊！','win');});
   // 人糊/七隻內/十隻內嘅牌池隻數: 食糊牌不計算 (引擎 poolCountForWin:
   // 食出嗰隻已入牌河要扣返, 自摸/搶槓嗰隻唔喺牌池唔扣)
