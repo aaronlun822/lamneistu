@@ -551,6 +551,19 @@ button{font:inherit;cursor:pointer}
   outline:2px solid rgba(255,255,255,.35);transform:none;
   box-shadow:0 2px 6px rgba(0,0,0,.30)}
 .hand-tile.no-discard:active .tile{transform:none}
+/* 點一下選牌: 升起約牌闊三成 + 金框高亮 (高過 hover/摸牌嗰4px,
+   一眼分得清邊隻揀咗); 再點同一隻先打出。z-index 令升起嗰隻
+   蓋住上面資訊列邊緣, 唔會俾隔籬牌遮住。selected class 由
+   applySelectionUI 直接套落現有按鈕 (唔重建手牌 DOM), 先有
+   transform transition 升起動畫, 鍵盤焦點亦唔會唔見 */
+.hand-tile.selected{z-index:2}
+.hand-tile.selected .tile{outline:3px solid var(--gold);background:#FFF0BE;
+  transform:translateY(calc(var(--hand-w)*-.30));
+  box-shadow:0 14px 24px rgba(0,0,0,.48),0 0 0 1px rgba(216,182,106,.55)}
+.hand-tile.selected:hover .tile,.hand-tile.selected:focus-visible .tile,
+.hand-tile.selected:active .tile{outline:3px solid var(--gold);
+  transform:translateY(calc(var(--hand-w)*-.30));
+  box-shadow:0 14px 24px rgba(0,0,0,.48),0 0 0 1px rgba(216,182,106,.55)}
 /* 自己食糊牌: 手牌右邊貼近橫放高亮 (唔係按鈕, 結算後唔㩒得);
    margin 抵銷手牌 flex gap 同最後一隻牌溢出按鈕嗰10%, 視覺只隔約4px */
 #hand>.win-side{flex:none;align-self:flex-end;margin-bottom:1px;
@@ -1876,7 +1889,7 @@ function newGame(){
     laCount:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], // laCount[a][b]=a欠b嗰筆拉咗幾多次 (新債=拉1)
     dealer:0,streak:1,roundWind:0,handNo:0,
     wall:[],dice:[],turn:0,phase:'idle',discardCount:0,lastDiscard:null,chase:null,
-    log:[],pendingClaim:null,dingArmed:false,drawKind:'normal',drawnTile:null,winReveal:null,
+    log:[],pendingClaim:null,dingArmed:false,selected:null,drawKind:'normal',drawnTile:null,winReveal:null,
     firstDrawDone:[false,false,false,false],handOver:false,
     dealerKongedBeforeFirstDiscard:false
   };
@@ -1968,7 +1981,7 @@ function startHand(){
   G.handNo++;
   logExpanded={}; // 新一局開始: 上一局事件摺疊, 要手動㩒開先睇到
   G.phase='idle';
-  G.handOver=false; G.discardCount=0; G.lastDiscard=null; G.chase=null; G.pendingClaim=null; G.dingArmed=false; G.drawnTile=null; G.winReveal=null;
+  G.handOver=false; G.discardCount=0; G.lastDiscard=null; G.chase=null; G.pendingClaim=null; G.dingArmed=false; G.selected=null; G.drawnTile=null; G.winReveal=null;
   G.firstDrawDone=[false,false,false,false];
   G.dealerKongedBeforeFirstDiscard=false;
   var wall=[];
@@ -2140,7 +2153,12 @@ function humanActs(){
   // 可以自摸嗰陣唔出叮掣: 叮任何一隻都可能食返同一隻, 冇理由叮一萬食一萬。
   // 唔想自摸就照常打牌 (唔叮), 下一巡先再叮。
   if(!canSelfWin&&canDing(0))acts.push({label:G.dingArmed?'叮：選牌打出（再按取消）':'叮',fn:function(){
-    G.dingArmed=!G.dingArmed;humanTurn();
+    G.dingArmed=!G.dingArmed;
+    // 揀咗嗰隻如果叮咗之後變禁打 (打完唔叫糊), 取消選牌, 唔好留隻
+    // 升起但㩒唔到嘅牌; 叮得嗰隻就保留, 再點一次即叮埋打出
+    if(G.dingArmed&&G.selected&&dingBlockedTiles().indexOf(G.selected.tile)>=0)
+      G.selected=null;
+    humanTurn();
   },primary:G.dingArmed});
   return acts;
 }
@@ -2162,6 +2180,7 @@ function humanTurn(){
   var p=G.players[0];
   if(canWinNow(0)&&!p.passWin)G.dingArmed=false; // 可以自摸就唔可以叮 (見 humanActs)
   if(p.qiHu){
+    G.selected=null; // 自動摸打, 唔留選牌
     // 企糊: 整局摸打, 不能換手牌, 不能食糊, 自動打摸到嗰隻
     showActions([]);
     setHint('');
@@ -2169,6 +2188,7 @@ function humanTurn(){
     render();return;
   }
   if(p.ding){
+    G.selected=null; // 叮後鎖牌自動打, 唔留選牌
     // 叮後鎖牌: 摸到食糊牌自動自摸, 無得揀唔食; 否則自動打摸到嗰隻
     showActions([]);
     if(canWinNow(0)&&!p.passWin){
@@ -2181,6 +2201,7 @@ function humanTurn(){
     render();return;
   }
   if(autoOpts.win&&canWinNow(0)&&!p.passWin){
+    G.selected=null; // 自動自摸, 唔留選牌
     // 自動食糊: 摸到食糊牌自動自摸, 唔出自摸/槓/叮掣。
     // 等嗰陣閂返自動食糊就俾返手動掣, 唔會照食。
     showActions([]);setHint('');
@@ -2193,6 +2214,7 @@ function humanTurn(){
   }
   if(autoOpts.autoDiscard&&G.drawnTile!==null&&G.drawnTile!==undefined&&
      p.hand.indexOf(G.drawnTile)>=0){
+    G.selected=null; // 自動摸切, 唔留選牌
     // 自動摸切: 即刻打摸到嗰隻, 唔槓唔叮 (同時開自動食糊就上面先食)。
     // 上/碰後冇摸牌就唔入嚟, 照常手動揀牌打。等嗰陣閂返就俾返手動。
     // 之前已揀定叮 (dingArmed) 而摸切嗰隻打完叫糊, 就順便叮埋。
@@ -2224,7 +2246,7 @@ function canDing(pIdx){
   return canDingHand(p.hand,p.melds,p.qiHu,p.noDiscard);
 }
 // 叮已揀定嗰陣, 打完唔叫糊嘅牌種: 同食替禁打一樣變暗兼㩒唔到,
-// 事前封死, 唔再等玩家㩒咗先出警告文字制止 (見 render/humanDiscard)
+// 事前封死, 唔再等玩家㩒咗先出警告文字制止 (見 render/humanTileTap)
 function dingBlockedTiles(){
   var p=G.players[0];
   if(!G.dingArmed||p.hand.length%3!==2)return [];
@@ -2332,6 +2354,7 @@ function doKong(pIdx,opt){
   finishKong(pIdx,opt);
 }
 function finishKong(pIdx,opt){
+  if(pIdx===0)G.selected=null; // 槓後補牌手牌變咗, 取消選牌重新揀
   G.chase=null; // 暗槓/補槓中斷追牌
   // 莊家未打第一隻牌就槓, 之後補牌自摸唔係摸第一隻牌, 唔算天糊
   if(pIdx===G.dealer&&G.discardCount===0)G.dealerKongedBeforeFirstDiscard=true;
@@ -2384,6 +2407,7 @@ function doDiscard(pIdx,tile,isDingDiscard){
   if(G.handOver||G.turn!==pIdx||p.hand.length%3!==2)return;
   var idx=p.hand.indexOf(tile);
   if(idx<0)return;
+  if(pIdx===0)G.selected=null; // 打出後取消選牌, 下一巡重新揀
   G.phase='discarded'; // 打完牌唔再係自己摸打階段, 動作掣唔會俾 render 補返出嚟
   p.noDiscard=[]; // 食替禁打只限上/碰後即刻嗰隻, 打完即解除
   p.hand.splice(idx,1);
@@ -2562,6 +2586,7 @@ function takeClaim(pIdx,want,tile,from){
     handCopy.splice(nidx,1);
   }
   G.phase='turn';
+  if(pIdx===0)G.selected=null; // 上/碰/明槓後手牌變咗, 取消選牌重新揀
   G.chase=null; // 上/碰/明槓中斷追牌, 追牌不成立
   p.drawnTile=null; // 上/碰後未打冇摸牌嗰隻 (明槓補牌 drawFor 會再 set)
   if(pIdx===0)G.drawnTile=null;
@@ -2665,18 +2690,31 @@ function chooseDiscard(pIdx){
   });
   return best;
 }
-function humanDiscard(tile){
+// 點手牌: 第一下選牌 (升起高亮, 叫糊提示跟住揀嗰隻變, 見
+// displayWaits), 再點同一隻先打出; 點另一隻就轉揀嗰隻。
+// key 分辨同牌面嘅邊一隻 (見 applySelectionUI)。
+function humanTileTap(tile,key){
   if(G.phase!=='humanDiscard'||G.turn!==0||G.handOver)return;
   var p=G.players[0];
+  // 叮後/企糊/自動功能等緊自動出手嗰陣唔俾手動揀牌打牌
+  if(p.ding||p.qiHu||autoTurnPending())return;
   // 食替禁打: 上/碰後今巡唔打得同一隻牌, 上牌亦唔打得另一邊嘅牌;
   // 禁打牌只變暗提示, 㩒中唔出文字解釋, 直接唔受理
   if(p.noDiscard&&p.noDiscard.indexOf(tile)>=0)return;
   if(!canDiscardNow(p,tile))return;
   if(G.dingArmed){
     // 打完唔叫糊嘅牌已變暗兼 disabled (見 dingBlockedTiles/render),
-    // 㩒唔到入嚟; 呢度只係保險, 直接唔受理, 唔出警告文字
+    // 㩒唔到入嚟; 呢度只係保險, 連選牌都唔受理, 唔出警告文字
     var rest=p.hand.slice();rest.splice(rest.indexOf(tile),1);
     if(waitingTiles(rest,p.melds).length===0)return;
+  }
+  if(!G.selected||G.selected.key!==key){
+    G.selected={tile:tile,key:key};
+    applySelectionUI();renderWaits();fitWaits();
+    return;
+  }
+  G.selected=null; // 再點同一隻: 打出
+  if(G.dingArmed){
     declareDing(0);G.dingArmed=false;
     showActions([]);doDiscard(0,tile,true);return;
   }
@@ -2747,7 +2785,7 @@ function resolveWins(winners,winTile,from,special){
   // 「上家打XX，你是否要？」; 最後打出提示亦清走, 食糊牌改放喺
   // 食糊者手牌右邊橫放高亮 (winReveal, 見 render/seatHTML),
   // 其他三家手牌同時翻開 (handsRevealed), 閂結算就睇到。
-  setHint('');G.pendingClaim=null;G.dingArmed=false;G.lastDiscard=null;
+  setHint('');G.pendingClaim=null;G.dingArmed=false;G.selected=null;G.lastDiscard=null;
   G.winReveal={winners:winners.slice(),tile:winTile,selfDraw:from===null,
     from:from,special:special||null};
   G.chase=null; // 食糊中斷追牌 (已成立嗰次喺第四家打牌時已即刻賠咗)
@@ -2921,7 +2959,7 @@ function doSurrender(i,w){
 function endDrawGame(){
   if(G.handOver)return;
   G.handOver=true;G.phase='over';showActions([]);G.chase=null;
-  setHint('');G.pendingClaim=null;G.dingArmed=false;G.lastDiscard=null;G.winReveal=null;
+  setHint('');G.pendingClaim=null;G.dingArmed=false;G.selected=null;G.lastDiscard=null;G.winReveal=null;
   var nextStreak=streakAfterDrawGame(G.streak);
   log('流局，莊家連莊，連莊數加一（下局連莊'+nextStreak+'）。');
   render();
@@ -3522,6 +3560,13 @@ function winSideHTML(wr,cls,rot){
 function displayWaits(pIdx){
   var p=G.players[pIdx];
   if(p.qiHu||G.handOver)return [];
+  // 自己揀咗牌未打: 叫糊提示跟住揀嗰隻變, 顯示「打走揀嗰隻之後」
+  // 叫邊啲 (打完唔叫糊就空白, 即係打嗰隻會拆叫/未叫)。未揀牌先
+  // 照舊用下面嘅摸牌前叫糊。
+  if(pIdx===0&&G.selected&&G.phase==='humanDiscard'&&p.hand.length%3===2){
+    var selRest=p.hand.slice(),selIdx=selRest.indexOf(G.selected.tile);
+    if(selIdx>=0){selRest.splice(selIdx,1);return waitingTiles(selRest,p.melds);}
+  }
   if(p.hand.length%3===1)return waitingTiles(p.hand,p.melds);
   if(p.hand.length%3===2&&p.drawnTile!==null&&p.drawnTile!==undefined){
     var rest=p.hand.slice(),idx=rest.indexOf(p.drawnTile);
@@ -3727,6 +3772,36 @@ function handNoCH(n){
   if(n<100)return NUMCH[Math.floor(n/10)-1]+'十'+(n%10?NUMCH[n%10-1]:'');
   return String(n);
 }
+// 叫糊提示重畫: render 同揀牌嗰陣共用。揀牌唔行成個 render
+// (唔重建手牌 DOM, 升起動畫同鍵盤焦點先保留到), 只更新呢度加
+// fitWaits 縮放。
+function renderWaits(){
+  var waits=displayWaits(0);
+  var waitEl=document.getElementById('waits');
+  if(waits.length&&!G.handOver){
+    waitEl.innerHTML='<span class="waits-label">叫糊：</span>'+
+      waits.map(function(t){return tileHTML(t,'small');}).join('');
+  }else waitEl.innerHTML='';
+}
+// 選牌狀態套落手牌按鈕: selected class 唔寫入 handHTML 字串,
+// 直接 toggle 現有按鈕 —— 寫入字串嘅話每次揀牌 render 都重建
+// 成排按鈕, 新牌一出就係升起狀態冇 transition 動畫, 鍵盤焦點
+// 亦會唔見。render 之後叫一次, 重建咗嘅按鈕都套得返。
+// key 係顯示位置 (排序後第幾隻/摸到嗰隻), 同牌面重複都分得清
+// 揀緊邊一隻; 揀牌期間手牌唔變, key 穩定。
+function applySelectionUI(){
+  document.querySelectorAll('.hand-tile').forEach(function(btn){
+    var isSel=!!(G.selected&&btn.getAttribute('data-sel-key')===G.selected.key);
+    btn.classList.toggle('selected',isSel);
+    btn.setAttribute('aria-pressed',isSel?'true':'false');
+    if(G.handOver||btn.classList.contains('no-discard'))return; // 結算/禁打牌標籤照舊
+    var name=tileName(parseInt(btn.getAttribute('data-tile'),10));
+    var drawn=btn.classList.contains('drawn');
+    btn.setAttribute('aria-label',isSel?
+      '已選'+(drawn?'摸到的':'')+name+'，再點一次打出':
+      (drawn?'摸到的'+name+'，打'+name:'打'+name));
+  });
+}
 function render(){
   if(!G)return;
   // 圈風同牌山剩餘數字喺中央面板顯示, 頂欄只留局數同莊家, 唔重複。
@@ -3764,7 +3839,6 @@ function render(){
     (p.flowers.length?'<span class="self-flowers">'+
       p.flowers.map(function(f){return flowerHTML(f,'small');}).join('')+'</span>':'')+
     p.melds.map(function(m){return meldHTML(m,0,0);}).join('');
-  var waits=displayWaits(0); // 摸牌未打照顯示摸牌前叫糊, 唔消失 (見 displayWaits)
   // 顯示前再排一次 (萬→筒→索→字, 同花由細至大), 保證任何流程之後都啱序;
   // 摸到嗰隻抽出嚟放最右分隔高亮
   var handTiles=sortTiles(p.hand.slice()),drawnHTML='';
@@ -3793,17 +3867,17 @@ function render(){
     handTiles.splice(drawnIdx,1);
     var db=tileBlocked(G.drawnTile);
     drawnHTML='<button type="button" class="hand-tile drawn'+(db.blocked?' no-discard':'')+
-      '" data-tile="'+G.drawnTile+'"'+((db.blocked||G.handOver)?' disabled':'')+
+      '" data-tile="'+G.drawnTile+'" data-sel-key="drawn" aria-pressed="false"'+((db.blocked||G.handOver)?' disabled':'')+
       ' aria-label="'+(G.handOver?tileName(G.drawnTile)
         :db.blocked?tileName(G.drawnTile)+(db.dingOnly?'，打出後未叫糊，不可打出':'，本巡不可打出')
         :'摸到的'+tileName(G.drawnTile)+'，打'+tileName(G.drawnTile))+'">'+tileHTML(G.drawnTile,'big')+'</button>';
   }
-  var handHTML=handTiles.map(function(t){
+  var handHTML=handTiles.map(function(t,hi){
     var b=tileBlocked(t);
     // 一局完咗手牌只係俾人睇, 唔再㩒得/聚焦
     var off=b.blocked||G.handOver;
     return '<button type="button" class="hand-tile'+(b.blocked?' no-discard':'')+
-      '" data-tile="'+t+'"'+(off?' disabled':'')+
+      '" data-tile="'+t+'" data-sel-key="h'+hi+'" aria-pressed="false"'+(off?' disabled':'')+
       ' aria-label="'+(G.handOver?tileName(t)
         :b.blocked?tileName(t)+(b.dingOnly?'，打出後未叫糊，不可打出':'，本巡不可打出')
         :'打'+tileName(t))+'">'+
@@ -3815,14 +3889,10 @@ function render(){
     lastHandHTML=handHTML;
     document.getElementById('hand').innerHTML=handHTML;
     document.querySelectorAll('.hand-tile').forEach(function(btn){
-      btn.addEventListener('click',function(){humanDiscard(parseInt(btn.getAttribute('data-tile'),10));});
+      btn.addEventListener('click',function(){humanTileTap(parseInt(btn.getAttribute('data-tile'),10),btn.getAttribute('data-sel-key'));});
     });
   }
-  var waitEl=document.getElementById('waits');
-  if(waits.length&&!G.handOver){
-    waitEl.innerHTML='<span class="waits-label">叫糊：</span>'+
-      waits.map(function(t){return tileHTML(t,'small');}).join('');
-  }else waitEl.innerHTML='';
+  renderWaits(); // 叫糊提示: 揀咗牌跟揀嗰隻, 未揀摸牌未打照顯示摸牌前叫糊
   // 保險: 自己摸打階段如果動作掣俾其他流程清走咗, 即刻補返
   // (有四隻/碰完仲有嗰隻嗰陣, 每個自己回合都一定要有槓掣㩒)
   if(G.phase==='humanDiscard'&&G.turn===0&&!G.handOver&&!G.pendingClaim&&
@@ -3836,6 +3906,7 @@ function render(){
   syncActionsReserve();
   fitOppHands();
   fitSelfHandWin();
+  applySelectionUI(); // 選牌升起/高亮套返落手牌按鈕 (唔入 handHTML, 見 applySelectionUI)
   applyFeedbackState(); // 重建 DOM 後重新套返金框/暗桌/飛牌落點隱藏
 }
 // 自己食糊牌喺手牌右邊: 手牌加橫放食糊牌如果闊過手牌區
