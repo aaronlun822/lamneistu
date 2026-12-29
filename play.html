@@ -671,13 +671,30 @@ button{font:inherit;cursor:pointer}
   border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--ink)}
 .fan-close:hover{border-color:var(--gold)}
 .fan-close:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.fan-search{width:100%;margin-top:10px;min-height:calc(42px*var(--inv-fit,1));padding:8px 14px;border-radius:999px;
-  border:1px solid var(--btn-border);background:var(--card2);color:var(--ink);font:inherit}
-.fan-search:focus{outline:2px solid var(--gold);outline-offset:1px}
 .fan-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .fan-chip{min-height:calc(34px*var(--inv-fit,1));padding:4px 12px;border-radius:999px;font-size:.85em;font-weight:700;
   border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--ink-dim)}
 .fan-chip:hover{border-color:var(--gold);color:var(--ink)}
+/* 分類快捷鍵展開掣: 桌面空間夠, 快捷鍵照舊全開, 唔出呢個掣;
+   手機版 (下面 media query, 同結算凍結嗰個手機定義) 先出掣,
+   快捷鍵預設收起、㩒掣先展開, 免得21個掣喺 sticky 頭部
+   佔幾行, 擠走下面番表內容 */
+.fan-chips-toggle{display:none;width:100%;align-items:center;justify-content:center;gap:8px;
+  margin-top:8px;min-height:calc(36px*var(--inv-fit,1));padding:4px 14px;
+  border-radius:999px;font:inherit;font-size:.85em;font-weight:700;text-align:left;
+  border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--ink-dim);
+  cursor:pointer}
+.fan-chips-toggle:hover{border-color:var(--gold);color:var(--ink)}
+.fan-chips-toggle:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.fan-chips-chevron{display:block;width:1.1em;height:1.1em;flex:none;
+  color:var(--gold-text);transition:transform .22s ease}
+.fan-chips-toggle[aria-expanded="true"] .fan-chips-chevron{transform:rotate(180deg)}
+@media (orientation:portrait) and (max-width:1024px),
+       (orientation:landscape) and (max-height:560px){
+  .fan-chips-toggle{display:flex}
+  .fan-chips{display:none}
+  .fan-chips.open{display:flex}
+}
 .fan-body{padding:6px 18px 26px}
 .fan-legend{font-size:.88em;color:var(--ink-dim);line-height:1.7;margin:10px 0 2px}
 .fan-cat{margin-top:22px}
@@ -697,7 +714,6 @@ button{font:inherit;cursor:pointer}
 .fan-ex .tile.rot90{width:38.8px;height:27px}
 .fan-ex .tile.fan-hl{outline:2px solid var(--gold);outline-offset:0;
   box-shadow:0 3px 8px rgba(0,0,0,.30),0 0 0 3px var(--gold-soft)}
-.fan-empty{padding:26px 0;color:var(--ink-dim);text-align:center}
 .fan-flow{margin-top:26px;background:var(--card2);border:1px solid var(--line);
   border-radius:14px;padding:14px 16px;font-size:.9em;color:var(--ink-dim);line-height:1.75}
 .fan-flow b{color:var(--gold-text)}
@@ -1013,7 +1029,7 @@ button{font:inherit;cursor:pointer}
 @media (orientation:portrait) and (max-width:340px){.stage{--fit:.66;--inv-fit:1.516}}
 @media (prefers-reduced-motion:reduce){
   .action-btn,.hand-tile .tile,#log-panel,.log-chevron,.log-group-chevron,
-  .auto-menu-chevron,.auto-menu-item,.auto-switch,.auto-switch-knob,
+  .auto-menu-chevron,.fan-chips-chevron,.auto-menu-item,.auto-switch,.auto-switch-knob,
   #fan-drawer,#info-drawer,.fan-overlay,.drawer-overlay,.fan-panel,.drawer-panel{transition:none}
   .auto-menu{animation:none}
   .action-btn:hover{transform:none}
@@ -1112,7 +1128,13 @@ button{font:inherit;cursor:pointer}
             <h2 id="fan-title">番表</h2>
             <button type="button" class="fan-close" id="fan-close">關閉</button>
           </div>
-          <input type="search" class="fan-search" id="fan-search" placeholder="搜尋番型，例如：相逢、暗刻、十三么" aria-label="搜尋番型">
+          <button type="button" class="fan-chips-toggle" id="fan-chips-toggle"
+            aria-expanded="false" aria-controls="fan-chips" aria-label="分類快捷鍵">
+            <svg class="fan-chips-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M5.5 9.5 12 16l6.5-6.5" stroke="currentColor" stroke-width="2.6"
+                stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
           <div class="fan-chips" id="fan-chips"></div>
         </div>
         <div class="fan-body" id="fan-body"></div>
@@ -2181,7 +2203,7 @@ function humanTurn(){
     render();return;
   }
   showActions(humanActs());
-  var hint=canWinNow(0)?'你可以自摸，或者選一隻牌打出。':'選一隻牌打出。';
+  var hint=canWinNow(0)?'到你！你可以自摸。':'到你！';
   setHint(hint);
   render();
 }
@@ -4279,7 +4301,7 @@ function buildFanDrawer(){
     html+='<section class="fan-cat" id="fan-cat-'+i+'"><h3>'+c.cat+'</h3>'+
       (c.note?'<p class="fan-cat-note">'+c.note+'</p>':'')+
       c.items.map(function(it){
-        return '<div class="fan-item" data-search="'+(c.cat+' '+it[0]+' '+it[2])+'">'+
+        return '<div class="fan-item">'+
           '<div class="fan-item-head"><span class="fan-name">'+it[0]+'</span>'+
           '<span class="fan-val">'+it[1]+'</span></div>'+
           '<p class="fan-def">'+it[2]+'</p>'+
@@ -4297,42 +4319,30 @@ function buildFanDrawer(){
     '<p><b>搶槓</b>：只有十三么可以搶槓，一般牌型不可以。十三么搶暗槓搶不到就企糊，整局只可以摸打，不可以換手牌、不可以食糊。</p>'+
     '<p><b>流局</b>：莊家連莊，連莊數加一（例如第一次做莊流局，下局連莊2）。</p>'+
     '<p><b>追牌</b>：同一巡內四家依次跟打同一隻牌，先打的那家立即賠每家 5 番；中途有人上、碰、槓或食糊，追牌不成立。追牌成功時，記錄才會顯示。</p>'+
-    '<p><b>拉劈</b>：食糊番數不立即結算，先累積；連續被同一人贏 3 次，可以投降並立即結算（下一次機會為 6 次，如此類推）。</p></div>'+
-    '<p class="fan-empty" id="fan-empty" hidden>找不到這個番型，請嘗試其他關鍵字。</p>';
+    '<p><b>拉劈</b>：食糊番數不立即結算，先累積；連續被同一人贏 3 次，可以投降並立即結算（下一次機會為 6 次，如此類推）。</p></div>';
   body.innerHTML=html;
   chips.querySelectorAll('.fan-chip').forEach(function(chip){
     chip.addEventListener('click',function(){
-      document.getElementById('fan-search').value='';
-      filterFan('');
       var target=document.getElementById('fan-cat-'+chip.getAttribute('data-cat'));
       var panel=document.querySelector('.fan-panel');
       var head=document.querySelector('.fan-head');
       panel.scrollTo({top:target.offsetTop-head.offsetHeight-6,behavior:'smooth'});
     });
   });
-  document.getElementById('fan-search').addEventListener('input',function(){
-    filterFan(this.value.trim());
+  // 手機版分類快捷鍵預設收起 (顯示由 CSS media query 控制, 桌面
+  // 照舊全開而且唔出呢個掣): 㩒掣先展開/收起; 每次開抽屜都
+  // 重置收起 (見 openFanDrawer), 唔好上次展開咗今次一開又佔幾行
+  document.getElementById('fan-chips-toggle').addEventListener('click',function(){
+    var open=chips.classList.toggle('open');
+    this.setAttribute('aria-expanded',open?'true':'false');
   });
-}
-function filterFan(q){
-  var any=false;
-  document.querySelectorAll('.fan-cat').forEach(function(cat){
-    var catAny=false;
-    cat.querySelectorAll('.fan-item').forEach(function(item){
-      var show=!q||item.getAttribute('data-search').indexOf(q)>=0;
-      item.style.display=show?'':'none';
-      if(show)catAny=true;
-    });
-    cat.style.display=catAny?'':'none';
-    if(catAny)any=true;
-  });
-  var flow=document.querySelector('.fan-flow');
-  if(flow)flow.style.display=q?'none':'';
-  var empty=document.getElementById('fan-empty');
-  if(empty)empty.hidden=any;
 }
 function openFanDrawer(){
   buildFanDrawer();
+  // 每次開都收起分類快捷鍵: 手機版預設收起, 要㩒掣先展開
+  // (桌面 CSS 照舊全開, 呢度收起唔影響桌面顯示)
+  document.getElementById('fan-chips').classList.remove('open');
+  document.getElementById('fan-chips-toggle').setAttribute('aria-expanded','false');
   var d=document.getElementById('fan-drawer');
   if(!d.classList.contains('open'))fanLastFocus=document.activeElement;
   d.classList.add('open'); d.setAttribute('aria-hidden','false');
