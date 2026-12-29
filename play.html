@@ -3815,11 +3815,12 @@ function applySelectionUI(){
 function render(){
   if(!G)return;
   // 圈風同牌山剩餘數字喺中央面板顯示, 頂欄只留局數同莊家, 唔重複。
-  // 例: 第八局．莊家 你 連2 (5番) — 連N 係連莊次數 (streak 減一,
-  // 莊家番5 即係連咗兩次), 括號入面係莊家番; 未連莊就唔出呢截
+  // 例: 第八局　莊家　你　連2 (5番) — 各段以全形空格 (約一個中文字元
+  // 闊) 分隔; 連N 係連莊次數 (streak 減一, 莊家番5 即係連咗兩次),
+  // 括號入面係莊家番; 未連莊就唔出呢截
   document.getElementById('status').innerHTML=
-    '第'+handNoCH(G.handNo)+'局．莊家 '+NAMES[G.dealer]+
-    (G.streak>1?' 連'+(G.streak-1)+' ('+dealerFan()+'番)':'');
+    '第'+handNoCH(G.handNo)+'局　莊家　'+NAMES[G.dealer]+
+    (G.streak>1?'　連'+(G.streak-1)+' ('+dealerFan()+'番)':'');
   // 最後打出提示移到頂欄置中 (例: 上家 打 [牌])
   document.getElementById('last-action').innerHTML=G.lastDiscard?
     NAMES[G.lastDiscard.from]+' 打 '+
