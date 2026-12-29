@@ -2092,7 +2092,6 @@ function drawFor(pIdx,kind){
   if(p.hand.length%3!==1)return p.lastDrawn;
   // 碰過水: 同一巡內唔碰嗰隻牌, 要等自己摸牌後先解除 (淨係嗰隻牌)
   if(p.passPung&&p.passPung.length){
-    if(pIdx===0)log('你摸牌，碰過水解除。');
     p.passPung=[];
   }
   // 自己今巡打過嘅牌唔上得返、唔碰得返, 同樣要等自己摸牌後先解除 (見 doDiscard);
@@ -2301,7 +2300,7 @@ function doKong(pIdx,opt){
       showActions([
         {label:'搶槓食糊！',fn:function(){resolveWins(robbers,opt.tile,pIdx,'qiangGang');},primary:true},
         {label:'過',fn:function(){
-          G.players[0].passWin=true;log('你放棄搶槓食糊，食糊過水：本巡不可以再食，直到自己打出一隻非食糊牌才解除。');
+          G.players[0].passWin=true;
           var others=robbers.filter(function(i){return i!==0;});
           if(others.length)resolveWins(others,opt.tile,pIdx,'qiangGang');
           else finishKong(pIdx,opt);
@@ -2431,7 +2430,7 @@ function doDiscard(pIdx,tile,isDingDiscard){
   // 食糊過水解除: 自己打出一隻非食糊牌 (唔係剩低手牌嘅叫糊牌) 即時解除;
   // 打食糊牌唔解除。解除後下一家打食糊牌已經可以再食。
   if(p.passWin){
-    if(passWinClearsOnDiscard(p.hand,p.melds,tile)){p.passWin=false;log(NAMES[pIdx]+' 打出非食糊牌，食糊過水立即解除。');}
+    if(passWinClearsOnDiscard(p.hand,p.melds,tile)){p.passWin=false;}
   }
   log(NAMES[pIdx]+' 打 '+tileName(tile)+(isDingDiscard?'（叮）':''));
   // 追牌: 同一巡四家依次跟打同一隻牌, 先打嗰家即刻賠每家一底 5 番。
@@ -2456,7 +2455,6 @@ function markPassPung(pIdx,tile){
   if(!p.passPung)p.passPung=[];
   if(p.passPung.indexOf(tile)>=0)return;
   p.passPung.push(tile);
-  if(pIdx===0)log('你不碰 '+tileName(tile)+'，碰過水：本巡不可以再碰 '+tileName(tile)+'，須等自己摸牌後才解除。');
 }
 // 上/碰/槓/食選項判斷喺引擎 claimOptionsFor (過水、叮、企糊一併處理)
 function claimOptions(pIdx,tile,from){
@@ -2551,7 +2549,7 @@ function resolveClaims(from,tile,isDingDiscard){
     }});
     // 有得食糊而揀上/碰/槓, 都係放棄食糊: 食糊過水, 打非食糊牌先解除
     var claimInsteadOfWin=function(){
-      if(humanOpts.win){G.players[0].passWin=true;log('你放棄食糊，食糊過水：本巡不可以再食，直到自己打出一隻非食糊牌才解除。');}
+      if(humanOpts.win){G.players[0].passWin=true;}
     };
     if(humanCanKong)acts.push({label:'槓',primary:true,fn:function(){claimInsteadOfWin();takeClaim(0,'kong',tile,from);}});
     if(humanCanPung)acts.push({label:'碰',fn:function(){claimInsteadOfWin();takeClaim(0,'pung',tile,from);}});
@@ -2561,7 +2559,7 @@ function resolveClaims(from,tile,isDingDiscard){
       });
     }
     acts.push({label:'過',fn:function(){
-      if(humanOpts.win){G.players[0].passWin=true;log('你放棄食糊，食糊過水：本巡不可以再食、摸到食糊牌也不可以自摸，直到自己打出一隻非食糊牌才解除。');}
+      if(humanOpts.win){G.players[0].passWin=true;}
       if(humanOpts.pung||humanOpts.kong)markPassPung(0,tile);
       G.pendingClaim=null;
       if(aiWins.length)resolveWins(aiWins,tile,from,isDingDiscard?'dingChong':null);
