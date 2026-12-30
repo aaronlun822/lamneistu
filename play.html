@@ -4780,11 +4780,15 @@
           if (onErr) onErr(e);
         }
       }
+      var SOUND_VOLUME = 0.7;
       function playAudioBuffer(buf) {
         try {
           var src = audioCtx.createBufferSource();
           src.buffer = buf;
-          src.connect(audioCtx.destination);
+          var gain = audioCtx.createGain();
+          gain.gain.value = SOUND_VOLUME;
+          src.connect(gain);
+          gain.connect(audioCtx.destination);
           src.start();
         } catch (e) {}
       }
@@ -4902,7 +4906,7 @@
         return (G && G.aiLevels && G.aiLevels[pIdx]) || 2;
       }
 
-      var GAME_VERSION = 'v0.9.9h';
+      var GAME_VERSION = 'v0.9.9i';
       var SAVE_STORAGE_KEY = 'gang-shi-tai-pai-save';
       var SAVE_VERSION = 1;
       var resumeState = null;
