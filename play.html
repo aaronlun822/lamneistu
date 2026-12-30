@@ -1637,6 +1637,517 @@ function aiLevelsForMode(mode){
 function aiLevelOf(pIdx){
   return (G&&G.aiLevels&&G.aiLevels[pIdx])||2;
 }
+// ===== 自動保存與恢復牌局 =====
+// 未完成牌局自動保存到 localStorage, 重新整理或重新開頁時
+// 讓玩家選擇繼續上一局或開新局。保存內容包括完整牌局狀態
+// (四家手牌、副露、花牌、牌河、牌牆、局數、莊家、連莊、
+// 圈風、分數、拉劈欠債與拉次數、投降紀錄、AI 等級、
+// 回合、叮牌、過水、企糊等), 自動功能設定, 以及恢復流程
+// 所需的階段描述 (resumeState): 等玩家出牌、等上碰槓、
+// 自動食糊/搶槓計時中、結算或流局畫面等, 恢復時按描述
+// 重建按鈕與計時器, 不會卡住, 亦不會重複出牌或重複結算。
+// 結算畫面保存已產生的內容與投降選項資料, 恢復時直接
+// 重開同一版結算, 不重新計番、不重新收付拉劈。
+// 保存資料帶版本標記與校驗碼, 並作結構與牌數完整性驗證;
+// 損壞、舊版本或不合用的保存會被安全忽略, 直接進入正常
+// 開局流程。localStorage 不可用時所有保存操作靜默跳過,
+// 遊戲照常進行。成場四圈打完或玩家確認開新局時清除保存。
+var SAVE_STORAGE_KEY='gang-shi-tai-pai-save';
+var SAVE_VERSION=1;
+var resumeState=null; // 恢復流程描述, 見 currentResumeState
+function isTileId(t){return Number.isInteger(t)&&t>=0&&t<=33;}
+function isFlowerId(f){return typeof f==='string'&&/^[fh][1-4]$/.test(f);}
+function isSeat(i){return Number.isInteger(i)&&i>=0&&i<=3;}
+function isNum(n){return typeof n==='number'&&isFinite(n);}
+function cloneJSON(v){return JSON.parse(JSON.stringify(v));}
+// 校驗碼用固定排序的 JSON 字串計算, 欄位順序不同亦對得上
+function canonicalJSON(v){
+  if(v===null||typeof v!=='object')return JSON.stringify(v);
+  if(Array.isArray(v))
+    return '['+v.map(canonicalJSON).join(',')+']';
+  return '{'+Object.keys(v).sort().map(function(k){
+    return JSON.stringify(k)+':'+canonicalJSON(v[k]);
+  }).join(',')+'}';
+}
+function saveChecksum(str){
+  var h=0x811c9dc5;
+  for(var i=0;i<str.length;i++){
+    h^=str.charCodeAt(i);
+    h=Math.imul(h,0x01000193)>>>0;
+  }
+  return ('0000000'+h.toString(16)).slice(-8);
+}
+// 按目前牌局狀態推導恢復描述。等玩家決定上碰槓、結算畫面
+// 與自動食糊/搶槓計時中的狀態無法只靠階段推導, 由相關
+// 流程預先寫入 resumeState (pendingClaim 亦已存齊爭牌
+// 結果, 重建提示時不會重新判斷 AI 爭牌)。
+function currentResumeState(){
+  if(!G||G.phase==='setup'||G.handNo<1)return null;
+  if(G.handOver){
+    return (resumeState&&(resumeState.kind==='settlement'||
+      resumeState.kind==='drawGame'))?cloneJSON(resumeState):null;
+  }
+  var pc=G.pendingClaim;
+  if(pc){
+    if(pc.kind==='robKong')return {kind:'robKongPrompt'};
+    if(pc.kind==='robDarkKong')return {kind:'robDarkKongPrompt'};
+    return {kind:'claimPrompt'};
+  }
+  if(resumeState&&(resumeState.kind==='autoRobKong'||
+     resumeState.kind==='autoRobDarkKong'||
+     resumeState.kind==='autoClaimWin'))
+    return cloneJSON(resumeState);
+  if(G.phase==='idle')return {kind:'beginTurn',player:G.dealer};
+  if(G.phase==='humanDiscard')return {kind:'humanTurn'};
+  if(G.phase==='turn')
+    return G.turn===0?{kind:'humanTurn'}:{kind:'aiTurn',player:G.turn};
+  if(G.phase==='discarded'&&G.lastDiscard&&
+     G.resolvedDiscard<G.discardCount)
+    return {kind:'resolveClaims',from:G.lastDiscard.from,
+      tile:G.lastDiscard.tile,ding:!!G.lastDiscard.ding};
+  return null;
+}
+function saveGame(){
+  // 設定畫面、四圈打完與未開局的空牌桌不保存; 推導不出
+  // 恢復描述的瞬間狀態 (例如結算計算中) 亦不覆寫舊保存,
+  // 相關流程完成後會再保存完整狀態。
+  if(!G||G.phase==='setup'||G.handNo<1||G.roundWind>3)return;
+  if(!G.aiLevels||[1,2,3].some(function(i){
+    return [1,2,3].indexOf(G.aiLevels[i])<0;}))return;
+  var resume=currentResumeState();
+  if(!resume)return;
+  try{
+    var state=cloneJSON(G);
+    delete state.token; // 計時器編號不保存, 恢復時重新編號
+    var payload={state:state,autoOpts:cloneJSON(autoOpts),resume:resume};
+    window.localStorage.setItem(SAVE_STORAGE_KEY,JSON.stringify({
+      version:SAVE_VERSION,
+      checksum:saveChecksum(canonicalJSON(payload)),payload:payload
+    }));
+  }catch(e){} // 儲存不可用或空間不足: 照常遊戲, 不打擾玩家
+}
+function clearSavedGame(){
+  try{window.localStorage.removeItem(SAVE_STORAGE_KEY);}catch(e){}
+}
+function validTileArray(a){
+  return Array.isArray(a)&&a.every(isTileId);
+}
+function validMeld(m){
+  if(!m||typeof m!=='object'||!isTileId(m.tile))return false;
+  if(m.kind==='seq')
+    return m.tile<27&&m.tile%9<=6&&
+      (m.claimed===undefined||(isTileId(m.claimed)&&
+        m.claimed>=m.tile&&m.claimed<=m.tile+2));
+  if(m.kind==='trip')return true;
+  if(m.kind==='kong')
+    return ['open','dark','add'].indexOf(m.kongType)>=0;
+  return false;
+}
+function validCountMap(o){
+  return !!o&&typeof o==='object'&&!Array.isArray(o)&&
+    Object.keys(o).every(function(k){
+      return /^[0-3]$/.test(k)&&isNum(o[k])&&o[k]>=0;});
+}
+function validPlayer(p){
+  if(!p||typeof p!=='object')return false;
+  if(!validTileArray(p.hand)||!Array.isArray(p.melds)||
+     !p.melds.every(validMeld))return false;
+  if(!Array.isArray(p.flowers)||!p.flowers.every(isFlowerId))return false;
+  if(!validTileArray(p.discards)||!Array.isArray(p.discardDing)||
+     p.discardDing.length!==p.discards.length||
+     !p.discardDing.every(function(x){return typeof x==='boolean';}))
+    return false;
+  if(!isNum(p.score))return false;
+  if(!(p.ding===null||['ding','tianDing','diDing'].indexOf(p.ding)>=0))
+    return false;
+  if(!Number.isInteger(p.dingAt))return false;
+  if(typeof p.passWin!=='boolean'||typeof p.qiHu!=='boolean'||
+     typeof p.taiHua!=='boolean')return false;
+  if(!validTileArray(p.passPung)||!validTileArray(p.discardedThisRound)||
+     !validTileArray(p.noDiscard))return false;
+  if(!(p.drawnTile===null||isTileId(p.drawnTile))||
+     !(p.lastDrawn===null||isTileId(p.lastDrawn)))return false;
+  if(p.waitingAtStart!==undefined&&typeof p.waitingAtStart!=='boolean')
+    return false;
+  return validCountMap(p.lossStreak)&&validCountMap(p.surrenderNext);
+}
+function validMatrix(m){
+  return Array.isArray(m)&&m.length===4&&m.every(function(row){
+    return Array.isArray(row)&&row.length===4&&row.every(function(n){
+      return isNum(n)&&n>=0;});});
+}
+function validPendingClaim(pc,g){
+  if(pc===null)return true;
+  if(!pc||typeof pc!=='object')return false;
+  if(pc.kind==='robKong'||pc.kind==='robDarkKong'){
+    return isSeat(pc.from)&&pc.from!==0&&isTileId(pc.tile)&&
+      Array.isArray(pc.robbers)&&pc.robbers.indexOf(0)>=0&&
+      pc.robbers.every(function(i){return isSeat(i)&&i!==pc.from;})&&
+      g.turn===pc.from&&!g.handOver;
+  }
+  // 一般爭牌提示: 已存齊 AI 食糊/爭牌結果與玩家可選動作
+  if(pc.kind!==undefined)return false;
+  if(!isSeat(pc.from)||pc.from===0||!isTileId(pc.tile)||
+     typeof pc.ding!=='boolean')return false;
+  if(!g.lastDiscard||g.lastDiscard.from!==pc.from||
+     g.lastDiscard.tile!==pc.tile||!!g.lastDiscard.ding!==pc.ding)
+    return false;
+  if(!Array.isArray(pc.aiWins)||!pc.aiWins.every(function(i){
+    return isSeat(i)&&i!==0&&i!==pc.from;}))return false;
+  if(pc.aiClaim!==null){
+    var c=pc.aiClaim;
+    if(!c||!isSeat(c.player)||c.player===0||c.player===pc.from)
+      return false;
+    if(!(c.want==='pung'||c.want==='kong'||
+        (c.want&&validTileArray(c.want.chow)&&c.want.chow.length===2)))
+      return false;
+  }
+  var ho=pc.humanOpts,hc=pc.humanCan;
+  if(!ho||typeof ho.win!=='boolean'||typeof ho.kong!=='boolean'||
+     typeof ho.pung!=='boolean'||!Array.isArray(ho.chow)||
+     !ho.chow.every(function(pair){
+       return validTileArray(pair)&&pair.length===2;}))return false;
+  if(!hc||['win','kong','pung','chow'].some(function(k){
+    return typeof hc[k]!=='boolean';}))return false;
+  return hc.win||hc.kong||hc.pung||hc.chow;
+}
+function validResume(r,g){
+  if(!r||typeof r!=='object'||typeof r.kind!=='string')return false;
+  var handSize=function(i){
+    return g.players[i].hand.length+3*g.players[i].melds.length;};
+  // 搶補槓/搶暗槓自動食糊共用檢查 (短路次序同原本一致:
+  // 先確認 from 係有效座位, 先至讀嗰家手牌)
+  var robCommon=function(){
+    return !g.handOver&&!g.pendingClaim&&isSeat(r.from)&&r.from!==0&&
+      g.turn===r.from&&handSize(r.from)===17&&isTileId(r.tile)&&
+      Array.isArray(r.robbers)&&r.robbers.indexOf(0)>=0&&
+      r.robbers.every(function(i){return isSeat(i)&&i!==r.from;})&&
+      r.handNo===g.handNo;
+  };
+  var safeHTML=function(html,max){
+    return typeof html==='string'&&html.length>0&&html.length<max&&
+      !/<script|javascript:|\son\w+\s*=/i.test(html);
+  };
+  switch(r.kind){
+    case 'beginTurn':
+      return !g.handOver&&g.phase==='idle'&&r.player===g.dealer&&
+        g.discardCount===0&&!g.pendingClaim;
+    case 'aiTurn':
+      return !g.handOver&&g.phase==='turn'&&r.player===g.turn&&
+        r.player!==0&&handSize(r.player)===17&&!g.pendingClaim;
+    case 'humanTurn':
+      return !g.handOver&&g.turn===0&&handSize(0)===17&&
+        (g.phase==='humanDiscard'||g.phase==='turn')&&!g.pendingClaim;
+    case 'resolveClaims':
+      return !g.handOver&&g.phase==='discarded'&&!g.pendingClaim&&
+        g.lastDiscard&&r.from===g.lastDiscard.from&&
+        r.tile===g.lastDiscard.tile&&!!r.ding===!!g.lastDiscard.ding&&
+        g.resolvedDiscard<g.discardCount;
+    case 'claimPrompt':
+      return g.phase==='discarded'&&!!g.pendingClaim&&
+        g.pendingClaim.kind===undefined;
+    case 'robKongPrompt':
+      return !!g.pendingClaim&&g.pendingClaim.kind==='robKong';
+    case 'robDarkKongPrompt':
+      return !!g.pendingClaim&&g.pendingClaim.kind==='robDarkKong';
+    case 'autoRobKong':
+      return robCommon()&&typeof r.humanDing==='boolean'&&
+        g.players[r.from].hand.indexOf(r.tile)>=0&&
+        g.players[r.from].melds.some(function(m){
+          return m.kind==='trip'&&m.tile===r.tile;});
+    case 'autoRobDarkKong':
+      return robCommon()&&
+        g.players[r.from].hand.filter(function(t){
+          return t===r.tile;}).length===4;
+    case 'autoClaimWin':
+      return !g.handOver&&g.phase==='discarded'&&!g.pendingClaim&&
+        g.lastDiscard&&r.from===g.lastDiscard.from&&
+        r.tile===g.lastDiscard.tile&&!!r.ding===!!g.lastDiscard.ding&&
+        g.resolvedDiscard===g.discardCount&&
+        Array.isArray(r.winners)&&r.winners.indexOf(0)>=0&&
+        r.winners.every(function(i){return isSeat(i)&&i!==r.from;})&&
+        typeof r.humanDing==='boolean'&&r.handNo===g.handNo;
+    case 'settlement':
+      return g.handOver&&g.phase==='over'&&safeHTML(r.html,400000)&&
+        typeof r.open==='boolean'&&typeof r.dealerWon==='boolean'&&
+        typeof r.selfDraw==='boolean'&&isTileId(r.winTile)&&
+        (r.from===null||isSeat(r.from))&&
+        Array.isArray(r.settleLog)&&
+        r.settleLog.every(function(x){return typeof x==='string';})&&
+        Array.isArray(r.surrender)&&
+        r.surrender.every(function(i){return isSeat(i)&&i!==0;})&&
+        Array.isArray(r.results)&&r.results.length>=1&&
+        r.results.every(function(res){
+          return res&&isSeat(res.winner)&&validTileArray(res.tiles)&&
+            res.scored&&isNum(res.scored.total)&&
+            Array.isArray(res.scored.items);});
+    case 'drawGame':
+      return g.handOver&&g.phase==='over'&&safeHTML(r.html,20000)&&
+        typeof r.open==='boolean';
+    default:return false;
+  }
+}
+// 完整性驗證: 結構、階段一致性, 以及全副牌逐隻對數
+// (牌牆、手牌、副露、牌河合計每隻牌四張、花每隻一張)。
+function validSavedPayload(payload){
+  if(!payload||typeof payload!=='object')return false;
+  var g=payload.state,ao=payload.autoOpts;
+  if(!g||typeof g!=='object'||!ao||typeof ao!=='object')return false;
+  if(['win','noClaim','autoDiscard'].some(function(k){
+    return typeof ao[k]!=='boolean';}))return false;
+  if(!Array.isArray(g.players)||g.players.length!==4||
+     !g.players.every(validPlayer))return false;
+  if(!validMatrix(g.debt)||!validMatrix(g.laCount))return false;
+  for(var a=0;a<4;a++)for(var b=0;b<4;b++){
+    if(a===b&&(g.debt[a][b]!==0||g.laCount[a][b]!==0))return false;
+    if(g.debt[a][b]>0&&g.debt[b][a]>0)return false;
+    if((g.debt[a][b]>0)!==(g.laCount[a][b]>=1))return false;
+  }
+  if(!isSeat(g.dealer)||!isSeat(g.turn))return false;
+  if(!Number.isInteger(g.streak)||g.streak<1)return false;
+  if(!Number.isInteger(g.roundWind)||g.roundWind<0||g.roundWind>3)
+    return false;
+  if(!Number.isInteger(g.handNo)||g.handNo<1)return false;
+  if(!Array.isArray(g.wall)||!g.wall.every(function(t){
+    return isTileId(t)||isFlowerId(t);}))return false;
+  if(!Array.isArray(g.dice)||g.dice.length!==3||
+     !g.dice.every(function(d){
+       return Number.isInteger(d)&&d>=1&&d<=6;}))return false;
+  if(['idle','turn','humanDiscard','discarded','over']
+      .indexOf(g.phase)<0)return false;
+  if(typeof g.handOver!=='boolean'||g.handOver!==(g.phase==='over'))
+    return false;
+  if(!Number.isInteger(g.discardCount)||g.discardCount<0)return false;
+  if(!Number.isInteger(g.resolvedDiscard))return false;
+  if(g.lastDiscard!==null&&(!g.lastDiscard||
+      !isSeat(g.lastDiscard.from)||!isTileId(g.lastDiscard.tile)||
+      typeof g.lastDiscard.ding!=='boolean'))return false;
+  if(g.phase==='discarded'&&!g.lastDiscard)return false;
+  if(g.chase!==null&&(!g.chase||!isTileId(g.chase.tile)||
+      !isSeat(g.chase.first)||
+      [1,2,3].indexOf(g.chase.count)<0))return false;
+  if(!Array.isArray(g.log)||g.log.length>300||
+     !g.log.every(function(e){
+       return e&&typeof e.msg==='string'&&e.msg.indexOf('<')<0&&
+         Number.isInteger(e.hand)&&e.hand>=1;}))return false;
+  if(typeof g.dingArmed!=='boolean')return false;
+  if(g.selected!==null&&(!g.selected||!isTileId(g.selected.tile)||
+      typeof g.selected.key!=='string'))return false;
+  if(['normal','kong','flower'].indexOf(g.drawKind)<0)return false;
+  if(g.winReveal!==null){
+    var wr=g.winReveal;
+    if(!wr||!Array.isArray(wr.winners)||
+       !wr.winners.every(isSeat)||!isTileId(wr.tile)||
+       typeof wr.selfDraw!=='boolean'||
+       !(wr.from===null||isSeat(wr.from)))return false;
+  }
+  if(!Array.isArray(g.firstDrawDone)||g.firstDrawDone.length!==4||
+     !g.firstDrawDone.every(function(x){return typeof x==='boolean';}))
+    return false;
+  if(typeof g.dealerKongedBeforeFirstDiscard!=='boolean')return false;
+  if(!Array.isArray(g.aiLevels)||g.aiLevels.length!==4||
+     g.aiLevels[0]!==null||
+     [1,2,3].some(function(i){
+       return [1,2,3].indexOf(g.aiLevels[i])<0;}))return false;
+  if(!validPendingClaim(g.pendingClaim,g))return false;
+  // 手牌加副露組數: 每家十六或十七隻等值, 最多一家十七
+  var seventeen=0,scoreSum=0,discardTotal=0,claimedMelds=0;
+  var tileCounts=new Array(34).fill(0),flowerCounts={};
+  var countTile=function(t){tileCounts[t]++;};
+  var countFlower=function(f){flowerCounts[f]=(flowerCounts[f]||0)+1;};
+  g.wall.forEach(function(t){
+    if(typeof t==='string')countFlower(t);else countTile(t);});
+  for(var i=0;i<4;i++){
+    var p=g.players[i];
+    var size=p.hand.length+3*p.melds.length;
+    if(size!==16&&size!==17)return false;
+    if(size===17)seventeen++;
+    scoreSum+=p.score;
+    discardTotal+=p.discards.length;
+    p.hand.forEach(countTile);
+    p.discards.forEach(countTile);
+    p.flowers.forEach(countFlower);
+    p.melds.forEach(function(m){
+      if(m.kind==='seq'){
+        countTile(m.tile);countTile(m.tile+1);countTile(m.tile+2);
+        claimedMelds++;
+      }else if(m.kind==='trip'){
+        countTile(m.tile);countTile(m.tile);countTile(m.tile);
+        claimedMelds++;
+      }else{
+        countTile(m.tile);countTile(m.tile);
+        countTile(m.tile);countTile(m.tile);
+        if(m.kongType==='open'||m.kongType==='add')claimedMelds++;
+      }
+    });
+  }
+  if(seventeen>1||Math.abs(scoreSum)>0.001)return false;
+  if(g.discardCount!==discardTotal+claimedMelds)return false;
+  if(tileCounts.some(function(n){return n!==4;}))return false;
+  if(['f1','f2','f3','f4','h1','h2','h3','h4'].some(function(f){
+    return flowerCounts[f]!==1;}))return false;
+  if(Object.keys(flowerCounts).length!==8)return false;
+  return validResume(payload.resume,g);
+}
+function loadSavedGame(){
+  var raw;
+  try{raw=window.localStorage.getItem(SAVE_STORAGE_KEY);}
+  catch(e){return null;} // 儲存不可用: 正常開局
+  if(!raw)return null;
+  try{
+    var saved=JSON.parse(raw);
+    if(!saved||saved.version!==SAVE_VERSION||
+       typeof saved.checksum!=='string'||
+       saved.checksum!==saveChecksum(canonicalJSON(saved.payload))||
+       !validSavedPayload(saved.payload)){
+      clearSavedGame(); // 損壞或舊版本保存: 安全忽略並清除
+      return null;
+    }
+    return saved.payload;
+  }catch(e){
+    clearSavedGame();
+    return null;
+  }
+}
+// 結算/流局抽屜的動作按鈕: 由保存描述重建, 與原本一致。
+// 投降按鈕按下後重新產生結算內容 (AI 投降已在首次結算時
+// 完成並已反映在保存的分數與欠債中, 不會重複結算)。
+function pendingEndActs(desc){
+  var acts=[];
+  if(desc.kind==='settlement'){
+    desc.surrender.forEach(function(w){
+      acts.push({label:'投降結算給'+NAMES[w]+'（'+
+        fmt(G.debt[0][w])+'番）',fn:function(){
+          doSurrender(0,w);
+          showSettlement(desc.results,desc.settleLog,desc.selfDraw,
+            desc.from,desc.winTile);
+        }});
+    });
+  }
+  acts.push({label:'關閉',fn:hideDrawer});
+  acts.push({label:'下一局',primary:true,fn:function(){
+    pendingEnd=null;hideDrawer();
+    advanceDealer(desc.kind==='settlement'?desc.dealerWon:true);}});
+  return acts;
+}
+// 結算/流局恢復共用準備: 高亮資料同待處理抽屜狀態,
+// 開抽屜定係留低查看/下一局掣由呼叫者決定
+function preparePendingEnd(desc){
+  if(desc.kind==='settlement'){
+    settleFocusData=desc.results.map(function(r){
+      return {scored:r.scored,
+        melds:G.players[r.winner].melds.slice()};});
+  }
+  pendingEnd={html:desc.html,acts:pendingEndActs(desc),
+    label:desc.kind==='settlement'?'結算':'流局'};
+}
+function openPendingEnd(desc){
+  preparePendingEnd(desc);
+  showDrawer(desc.html,pendingEnd.acts,
+    {pendingLabel:pendingEnd.label});
+}
+function showPendingEndActions(){
+  var pe=pendingEnd;
+  var nextAct=pe.acts[pe.acts.length-1];
+  showActions([
+    {label:'查看'+pe.label,kind:'act-pung',fn:function(){
+      showDrawer(pe.html,pe.acts,{pendingLabel:pe.label});}},
+    {label:nextAct.label,kind:'act-kong',primary:true,fn:nextAct.fn}
+  ]);
+}
+// 按恢復描述重建計時器與按鈕, 回到保存當刻的流程
+function resumeSavedGame(){
+  var r=resumeState;
+  if(!r)return;
+  renderLog();
+  switch(r.kind){
+    case 'beginTurn':
+      showActions([]);setHint('');render();
+      later(function(){beginTurn(r.player);},450);
+      break;
+    case 'aiTurn':
+      showActions([]);setHint('');render();
+      later(function(){aiTurn(r.player);},650);
+      break;
+    case 'humanTurn':
+      humanTurn();
+      break;
+    case 'resolveClaims':
+      showActions([]);setHint('');render();
+      later(function(){resolveClaims(r.from,r.tile,r.ding);},350);
+      break;
+    case 'claimPrompt':showClaimPrompt();break;
+    case 'robKongPrompt':showRobKongPrompt();break;
+    case 'robDarkKongPrompt':showRobDarkKongPrompt();break;
+    case 'autoRobKong':
+      showActions([]);setHint('');render();
+      later(function(){
+        if(G.handNo!==r.handNo||G.handOver)return;
+        if(!r.humanDing&&!autoOpts.win){
+          resumeState=null;doKong(r.from,{type:'add',tile:r.tile});
+          return;
+        }
+        resolveWins(r.robbers,r.tile,r.from,'qiangGang');
+      },650);
+      break;
+    case 'autoRobDarkKong':
+      showActions([]);setHint('');render();
+      later(function(){
+        if(G.handNo===r.handNo&&!G.handOver)
+          resolveWins(r.robbers,r.tile,r.from,'qiangGang');
+      },650);
+      break;
+    case 'autoClaimWin':
+      showActions([]);setHint('');render();
+      later(function(){
+        if(G.handNo!==r.handNo||G.handOver)return;
+        if(!r.humanDing&&!autoOpts.win){
+          resumeState=null;G.resolvedDiscard=-1;
+          resolveClaims(r.from,r.tile,r.ding);return;
+        }
+        resolveWins(r.winners,r.tile,r.from,
+          r.ding?'dingChong':null);
+      },650);
+      break;
+    case 'settlement':
+    case 'drawGame':
+      showActions([]);setHint('');render();
+      if(r.open)openPendingEnd(r);
+      else{
+        preparePendingEnd(r);
+        showPendingEndActions();
+      }
+      break;
+  }
+}
+// 重新開頁時先把保存的牌局放回牌桌, 再彈出選擇;
+// 玩家未選擇之前不啟動任何計時器, 牌局不會自行進行。
+function restoreSavedGame(payload){
+  G=payload.state;
+  G.token=++handSeq;
+  autoOpts=payload.autoOpts;
+  resumeState=payload.resume;
+  pendingEnd=null;
+  logExpanded={};
+  syncAutoMenu();
+  renderLog();
+  render();
+  showActions([]);
+  setHint('');
+  var summary='偵測到一場未完成的牌局：'+WINDCH[G.roundWind]+'圈第'+
+    G.handNo+'局，莊家是'+NAMES[G.dealer]+'。三家 AI 等級為下家・'+
+    AI_LEVEL_NAMES[G.aiLevels[1]]+'、對家・'+
+    AI_LEVEL_NAMES[G.aiLevels[2]]+'、上家・'+
+    AI_LEVEL_NAMES[G.aiLevels[3]]+'。';
+  showModal('<h2>繼續上一局？</h2><p>'+summary+
+    '您可以繼續上一局，或清除保存並開新局。</p>',
+    [{label:'繼續上一局',primary:true,fn:function(){
+        hideModal();resumeSavedGame();}},
+     {label:'開新局',fn:function(){
+        clearSavedGame();resumeState=null;pendingEnd=null;
+        hideModal();prepareSetupTable();showAiLevelSetup(false);}}]);
+  modalEscapable=false;
+}
 // 每局一個唯一編號: 開新局/下一局之後, 上一局未觸發嘅計時器 (AI摸打、
 // 結算上碰等) 全部失效, 唔會喺新局入面重複摸牌/打牌搞到大相公/小相公。
 var handSeq=0;
@@ -2086,6 +2597,7 @@ function freshGameState(handNo,wall,phase,aiLevels){
 function newGame(mode){
   mode=isAiMode(mode)?mode:lastAiMode;
   saveAiMode(mode);
+  resumeState=null;pendingEnd=null;clearSavedGame();
   G=freshGameState(0,[],'idle',aiLevelsForMode(mode));
   log('新局開始，你是莊家。AI 等級：下家・'+AI_LEVEL_NAMES[G.aiLevels[1]]+
     '、對家・'+AI_LEVEL_NAMES[G.aiLevels[2]]+
@@ -2176,7 +2688,7 @@ function startHand(){
   autoOpts={win:false,noClaim:false,autoDiscard:false};
   syncAutoMenu();
   G.resolvedDiscard=-1;
-  pendingEnd=null;
+  pendingEnd=null;resumeState=null;
   clearFlashes(); // 上一局浮字唔好帶入新局; 本局連骰/一台花浮字喺下面先出
   showActions([]);
   G.handNo++;
@@ -2316,6 +2828,7 @@ function canWinNow(pIdx){
   return isWinning(p.hand,p.melds);
 }
 function beginTurn(pIdx){
+  resumeState=null;
   if(G.handOver)return;
   // 只可以由開局(idle)或者有人打完牌(discarded)進入摸牌; 其他階段
   // 再入嚟即係重複觸發, 擋住唔摸多隻。
@@ -2367,6 +2880,7 @@ function autoTurnPending(){
   return false;
 }
 function humanTurn(){
+  resumeState=null;
   if(G.handOver||G.turn!==0)return;
   if(G.players[0].hand.length%3!==2)return;
   G.phase='humanDiscard';
@@ -2456,6 +2970,7 @@ function robbersFor(pIdx,tile,type){
   return robbers;
 }
 function doKong(pIdx,opt){
+  resumeState=null;
   var p=G.players[pIdx];
   // 槓掣㩒多下/舊掣: 嗰個槓已經唔成立就唔好再槓多次再摸多隻
   if(p.hand.length%3!==2)return;
@@ -2470,27 +2985,21 @@ function doKong(pIdx,opt){
       // (補槓牌面公開, 搶得即係食到糊, 冇企糊風險)。
       // 等嗰陣閂返自動食糊 (又未叮) 就重新問返。
       var robHandNo=G.handNo,robDing=!!G.players[0].ding;
+      resumeState={kind:'autoRobKong',from:pIdx,tile:opt.tile,
+        robbers:robbers.slice(),humanDing:robDing,handNo:robHandNo};
       showActions([]);setHint('');render();
       later(function(){
         if(G.handNo!==robHandNo||G.handOver)return;
-        if(!robDing&&!autoOpts.win){doKong(pIdx,opt);return;}
+        if(!robDing&&!autoOpts.win){
+          resumeState=null;doKong(pIdx,opt);return;}
         resolveWins(robbers,opt.tile,pIdx,'qiangGang');
       },650);
       return;
     }
     if(robbers.length&&robbers.indexOf(0)>=0&&pIdx!==0){
       G.pendingClaim={kind:'robKong',tile:opt.tile,from:pIdx,robbers:robbers};
-      showActions([
-        {label:'搶槓食糊！',fn:function(){resolveWins(robbers,opt.tile,pIdx,'qiangGang');},primary:true},
-        {label:'過',fn:function(){
-          G.players[0].passWin=true;
-          var others=robbers.filter(function(i){return i!==0;});
-          if(others.length)resolveWins(others,opt.tile,pIdx,'qiangGang');
-          else finishKong(pIdx,opt);
-        }}
-      ]);
-      setHint(NAMES[pIdx]+' 補槓 '+tileName(opt.tile)+'，你可以搶槓。');
-      render();return;
+      showRobKongPrompt();
+      return;
     }
     if(robbers.length){resolveWins(robbers,opt.tile,pIdx,'qiangGang');return;}
   }
@@ -2501,6 +3010,8 @@ function doKong(pIdx,opt){
     var human=G.players[0];
     if(pIdx!==0&&human.ding&&darkRobbers.indexOf(0)>=0){
       var darkRobHandNo=G.handNo;
+      resumeState={kind:'autoRobDarkKong',from:pIdx,tile:opt.tile,
+        robbers:darkRobbers.slice(),handNo:darkRobHandNo};
       showActions([]);setHint('');render();
       later(function(){
         if(G.handNo===darkRobHandNo&&!G.handOver)resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');
@@ -2511,34 +3022,62 @@ function doKong(pIdx,opt){
        isSapSaamWaitingHand(human.hand,human.melds,human.qiHu)){
       // 搶暗槓唔知暗槓邊隻牌, 搶唔到會企糊: 就算開咗自動食糊都
       // 唔自動搶, 照舊問玩家自己決定 (系統唔可以淨係成功先搶)。
-      G.pendingClaim={kind:'robDarkKong'};
-      showActions([
-        {label:'搶暗槓（十三么）',primary:true,fn:function(){
-          G.pendingClaim=null;
-          if(darkRobbers.indexOf(0)>=0){
-            log('你搶暗槓成功，十三么食糊！');
-            resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');
-          }else{
-            human.qiHu=true;
-            log('你搶暗槓失敗，企糊：整局摸打、不能換手牌、不能食糊。');
-            if(darkRobbers.length)resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');
-            else finishKong(pIdx,opt);
-          }
-        }},
-        {label:'不搶',fn:function(){
-          G.pendingClaim=null;
-          if(darkRobbers.length)resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');
-          else finishKong(pIdx,opt);
-        }}
-      ]);
-      setHint(NAMES[pIdx]+' 暗槓，你叫十三么，是否要搶暗槓？搶不到會企糊。');
-      render();return;
+      G.pendingClaim={kind:'robDarkKong',tile:opt.tile,from:pIdx,
+        robbers:darkRobbers.slice()};
+      showRobDarkKongPrompt();
+      return;
     }
     if(darkRobbers.length){resolveWins(darkRobbers,opt.tile,pIdx,'qiangGang');return;}
   }
   finishKong(pIdx,opt);
 }
+// 搶補槓提示: 正常流程與恢復保存共用, 按 pendingClaim 重建
+function showRobKongPrompt(){
+  var pc=G.pendingClaim,robbers=pc.robbers,pIdx=pc.from;
+  showActions([
+    {label:'搶槓食糊！',fn:function(){
+      resolveWins(robbers,pc.tile,pIdx,'qiangGang');},primary:true},
+    {label:'過',fn:function(){
+      G.players[0].passWin=true;
+      var others=robbers.filter(function(i){return i!==0;});
+      if(others.length)resolveWins(others,pc.tile,pIdx,'qiangGang');
+      else finishKong(pIdx,{type:'add',tile:pc.tile});
+    }}
+  ]);
+  setHint(NAMES[pIdx]+' 補槓 '+tileName(pc.tile)+'，你可以搶槓。');
+  render();
+}
+// 搶暗槓提示: 正常流程與恢復保存共用, 按 pendingClaim 重建。
+// 暗槓牌面不公開, 玩家要自己決定是否試搶, 搶不到會企糊。
+function showRobDarkKongPrompt(){
+  var pc=G.pendingClaim,darkRobbers=pc.robbers,pIdx=pc.from;
+  var human=G.players[0];
+  showActions([
+    {label:'搶暗槓（十三么）',primary:true,fn:function(){
+      G.pendingClaim=null;
+      if(darkRobbers.indexOf(0)>=0){
+        log('你搶暗槓成功，十三么食糊！');
+        resolveWins(darkRobbers,pc.tile,pIdx,'qiangGang');
+      }else{
+        human.qiHu=true;
+        log('你搶暗槓失敗，企糊：整局摸打、不能換手牌、不能食糊。');
+        if(darkRobbers.length)
+          resolveWins(darkRobbers,pc.tile,pIdx,'qiangGang');
+        else finishKong(pIdx,{type:'dark',tile:pc.tile});
+      }
+    }},
+    {label:'不搶',fn:function(){
+      G.pendingClaim=null;
+      if(darkRobbers.length)
+        resolveWins(darkRobbers,pc.tile,pIdx,'qiangGang');
+      else finishKong(pIdx,{type:'dark',tile:pc.tile});
+    }}
+  ]);
+  setHint(NAMES[pIdx]+' 暗槓，你叫十三么，是否要搶暗槓？搶不到會企糊。');
+  render();
+}
 function finishKong(pIdx,opt){
+  resumeState=null;G.pendingClaim=null;
   if(pIdx===0)G.selected=null; // 槓後補牌手牌變咗, 取消選牌重新揀
   G.chase=null; // 暗槓/補槓中斷追牌
   // 莊家未打第一隻牌就槓, 之後補牌自摸唔係摸第一隻牌, 唔算天糊
@@ -2586,6 +3125,7 @@ function declareSelfWin(pIdx){
   resolveWins([pIdx],G.players[pIdx].lastDrawn,null,null);
 }
 function doDiscard(pIdx,tile,isDingDiscard){
+  resumeState=null;
   var p=G.players[pIdx];
   // 唔係自己回合、或者手牌唔係摸完牌嘅隻數 (%3==2), 一律唔打:
   // 舊計時器/重複觸發唔可以令任何一家變小相公。
@@ -3104,6 +3644,7 @@ function aiShouldDing(pIdx,rest){
   return evDing>evNo;
 }
 function resolveClaims(from,tile,isDingDiscard){
+  resumeState=null;
   if(G.handOver)return;
   // 同一隻打出嘅牌只結算一次上/碰/食, 重複觸發唔會再派多個回合
   if(!G.lastDiscard||G.lastDiscard.from!==from||G.lastDiscard.tile!==tile)return;
@@ -3137,11 +3678,15 @@ function resolveClaims(from,tile,isDingDiscard){
     // 自動食糊 (又未叮) 就重新問返, 唔會照食。
     var autoWinners=bySeatOrder(aiWins.concat([0])),autoHandNo=G.handNo;
     var humanDing=!!G.players[0].ding;
+    resumeState={kind:'autoClaimWin',from:from,tile:tile,
+      ding:!!isDingDiscard,winners:autoWinners.slice(),
+      humanDing:humanDing,handNo:autoHandNo};
     showActions([]);setHint('');render();
     later(function(){
       if(G.handNo!==autoHandNo||G.handOver)return;
       if(!humanDing&&!autoOpts.win){
-        G.resolvedDiscard=-1;resolveClaims(from,tile,isDingDiscard);return;
+        resumeState=null;G.resolvedDiscard=-1;
+        resolveClaims(from,tile,isDingDiscard);return;
       }
       resolveWins(autoWinners,tile,from,isDingDiscard?'dingChong':null);
     },650);
@@ -3162,40 +3707,66 @@ function resolveClaims(from,tile,isDingDiscard){
   var humanCanChow=!!(humanOpts&&humanOpts.chow.length&&!autoOpts.noClaim&&
     !beatenByAi({chow:humanOpts.chow[0]}));
   if(humanCanWin||humanCanKong||humanCanPung||humanCanChow){
-    G.pendingClaim={from:from,tile:tile,ding:isDingDiscard};
-    var acts=[];
-    if(humanCanWin)acts.push({label:'食糊！',primary:true,fn:function(){
-      var winners=bySeatOrder(aiWins.concat([0]));
-      resolveWins(winners,tile,from,isDingDiscard?'dingChong':null);
-    }});
-    // 有得食糊而揀上/碰/槓, 都係放棄食糊: 食糊過水, 打非食糊牌先解除
-    var claimInsteadOfWin=function(){
-      if(humanOpts.win){G.players[0].passWin=true;}
-    };
-    if(humanCanKong)acts.push({label:'槓',primary:true,fn:function(){claimInsteadOfWin();takeClaim(0,'kong',tile,from);}});
-    if(humanCanPung)acts.push({label:'碰',fn:function(){claimInsteadOfWin();takeClaim(0,'pung',tile,from);}});
-    if(humanCanChow){
-      humanOpts.chow.forEach(function(pair){
-        acts.push({label:'上'+tileName(pair[0])+tileName(pair[1]),fn:function(){claimInsteadOfWin();takeClaim(0,{chow:pair},tile,from);}});
-      });
-    }
-    acts.push({label:'過',fn:function(){
-      claimInsteadOfWin();
-      if(humanOpts.pung||humanOpts.kong)markPassPung(0,tile);
-      G.pendingClaim=null;
-      if(aiWins.length)resolveWins(aiWins,tile,from,isDingDiscard?'dingChong':null);
-      else if(aiClaim)takeClaim(aiClaim.player,aiClaim.want,tile,from);
-      else beginTurn((from+1)%4);
-    }});
-    showActions(acts);
-    setHint(NAMES[from]+' 打 '+tileName(tile)+'，你是否要？');
-    render();return;
+    // 爭牌結果存入 pendingClaim: 自動保存後恢復時按同一結果
+    // 重建提示, 不重新判斷 AI 爭牌, 選項與保存當刻一致
+    G.pendingClaim={from:from,tile:tile,ding:!!isDingDiscard,
+      aiWins:aiWins.slice(),
+      aiClaim:aiClaim?{player:aiClaim.player,
+        want:cloneJSON(aiClaim.want)}:null,
+      humanOpts:{win:!!humanOpts.win,kong:!!humanOpts.kong,
+        pung:!!humanOpts.pung,chow:cloneJSON(humanOpts.chow)},
+      humanCan:{win:humanCanWin,kong:humanCanKong,
+        pung:humanCanPung,chow:humanCanChow}};
+    showClaimPrompt();
+    return;
   }
   if(aiWins.length){resolveWins(aiWins,tile,from,isDingDiscard?'dingChong':null);return;}
   if(aiClaim){takeClaim(aiClaim.player,aiClaim.want,tile,from);return;}
   beginTurn((from+1)%4);
 }
+// 爭牌提示 (食糊/槓/碰/上/過): 正常流程與恢復保存共用,
+// 按 pendingClaim 內已定的爭牌結果重建同一組按鈕
+function showClaimPrompt(){
+  var pc=G.pendingClaim,from=pc.from,tile=pc.tile;
+  var aiWins=pc.aiWins,aiClaim=pc.aiClaim;
+  var humanOpts=pc.humanOpts,hc=pc.humanCan;
+  var acts=[];
+  if(hc.win)acts.push({label:'食糊！',primary:true,fn:function(){
+    var winners=aiWins.concat([0]).sort(function(a,b){
+      return ((a-from+4)%4)-((b-from+4)%4);});
+    resolveWins(winners,tile,from,pc.ding?'dingChong':null);
+  }});
+  // 有得食糊而揀上/碰/槓, 都係放棄食糊: 食糊過水, 打非食糊牌先解除
+  var claimInsteadOfWin=function(){
+    if(humanOpts.win){G.players[0].passWin=true;}
+  };
+  if(hc.kong)acts.push({label:'槓',primary:true,fn:function(){
+    claimInsteadOfWin();takeClaim(0,'kong',tile,from);}});
+  if(hc.pung)acts.push({label:'碰',fn:function(){
+    claimInsteadOfWin();takeClaim(0,'pung',tile,from);}});
+  if(hc.chow){
+    humanOpts.chow.forEach(function(pair){
+      acts.push({label:'上'+tileName(pair[0])+tileName(pair[1]),
+        fn:function(){
+          claimInsteadOfWin();
+          takeClaim(0,{chow:pair},tile,from);}});
+    });
+  }
+  acts.push({label:'過',fn:function(){
+    claimInsteadOfWin();
+    if(humanOpts.pung||humanOpts.kong)markPassPung(0,tile);
+    G.pendingClaim=null;
+    if(aiWins.length)
+      resolveWins(aiWins,tile,from,pc.ding?'dingChong':null);
+    else if(aiClaim)takeClaim(aiClaim.player,aiClaim.want,tile,from);
+    else beginTurn((from+1)%4);
+  }});
+  showActions(acts);
+  setHint(NAMES[from]+' 打 '+tileName(tile)+'，你是否要？');
+  render();
+}
 function takeClaim(pIdx,want,tile,from){
+  resumeState=null;
   var p=G.players[pIdx];
   // 只可以喺有人打完牌等上/碰嗰陣拎牌, 而且手牌隻數要啱 (%3==1);
   // 碰/上掣㩒多下唔會拎多次、唔會多一組副露。
@@ -3247,6 +3818,7 @@ function takeClaim(pIdx,want,tile,from){
   else{setHint('');later(function(){aiTurn(pIdx);},600);}
 }
 function aiTurn(pIdx){
+  resumeState=null;
   if(G.handOver||G.turn!==pIdx)return;
   var p=G.players[pIdx];
   if(p.hand.length%3!==2)return;
@@ -3358,6 +3930,7 @@ function humanTileTap(tile,key){
   if(!G.selected||G.selected.key!==key){
     G.selected={tile:tile,key:key};
     applySelectionUI();renderWaits();fitWaits();
+    saveGame(); // 選牌狀態一併保存, 恢復時同一隻牌升起
     return;
   }
   humanDiscardTile(tile); // 再點同一隻: 打出
@@ -3510,6 +4083,7 @@ window.addEventListener('pointermove',function(e){
     // 拖邊隻就選邊隻: 叫糊提示跟住拖緊嗰隻變, 放手彈回亦留喺選牌狀態
     G.selected={tile:d.tile,key:d.key};
     applySelectionUI();renderWaits();fitWaits();
+    saveGame();
     // 手機版 (手指拖) 先出左手邊半透明圖示, 手指遮住原牌都
     // 睇得清; 電腦版滑鼠拖唔出, 拖牌本身照常
     if(d.touch)showDragPreview(d);
@@ -3556,7 +4130,7 @@ function applyAutoOpts(){
   if(G.pendingClaim){
     if(G.pendingClaim.kind==='robKong'){
       if(autoOpts.win){
-        var pc=G.pendingClaim;G.pendingClaim=null;
+        var pc=G.pendingClaim;G.pendingClaim=null;resumeState=null;
         showActions([]);setHint('');
         resolveWins(pc.robbers,pc.tile,pc.from,'qiangGang');
       }
@@ -3597,6 +4171,7 @@ function autoMenuOpen(){
 
 // ===== 結算: 計番 + 拉劈/投降 =====
 function resolveWins(winners,winTile,from,special){
+  resumeState=null;
   if(G.handOver)return;
   // 食糊飛牌起點喺改狀態/render 之前影低: 自摸由贏家手牌、
   // 出統由出統者牌河最後一隻、搶槓由被搶者副露 (暗槓就手牌);
@@ -3787,19 +4362,24 @@ function endDrawGame(){
   setHint('');G.pendingClaim=null;G.dingArmed=false;G.selected=null;G.lastDiscard=null;G.winReveal=null;
   var nextStreak=streakAfterDrawGame(G.streak);
   log('流局，莊家連莊，連莊數加一（下局連莊'+nextStreak+'）。');
+  var drawHTML='<h2>流局</h2><p>莊家 '+NAMES[G.dealer]+
+    ' 連莊，連莊數加一，下局連莊'+nextStreak+
+    '（莊家番 '+dealerFanForStreak(nextStreak)+'）。拉劈保留。</p>';
+  // 流局畫面先寫入恢復描述再顯示: 此刻重新整理亦可恢復
+  // 同一版流局畫面, 不會重複流局或重複加連莊
+  resumeState={kind:'drawGame',html:drawHTML,open:true};
   render();
-  showDrawer('<h2>流局</h2><p>莊家 '+NAMES[G.dealer]+' 連莊，連莊數加一，下局連莊'+nextStreak+
-    '（莊家番 '+dealerFanForStreak(nextStreak)+'）。拉劈保留。</p>',
-    [{label:'關閉',fn:hideDrawer},
-     {label:'下一局',primary:true,fn:function(){pendingEnd=null;hideDrawer();advanceDealer(true);}}],
+  showDrawer(drawHTML,pendingEndActs(resumeState),
     {pendingLabel:'流局'});
 }
 function advanceDealer(dealerKept){
+  resumeState=null;
   if(!dealerKept){
     G.dealer=(G.dealer+1)%4;G.streak=1;
     if(G.dealer===0){
       G.roundWind++;
       if(G.roundWind>3){
+        clearSavedGame(); // 成場四圈打完: 清除自動保存
         showModal('<h2>四圈打完</h2><p>東南西北四圈完成。繼續則由東圈重新開始，分數與拉劈保留。</p>',
           [{label:'繼續（東圈）',primary:true,fn:function(){G.roundWind=0;hideModal();startHand();}},
            {label:'開新局',fn:function(){hideModal();showAiLevelSetup(true);}}]);
@@ -4159,6 +4739,7 @@ function settleHandGroups(scored,tiles,restTiles,winTile,meldCount){
   return {groups:groups,winKey:winKey};
 }
 function showSettlement(results,settleLog,selfDraw,from,winTile,revealFirst){
+  resumeState=null; // 新結算內容產生後才寫入恢復描述並保存
   // AI 投降自動結算要喺產生結算 HTML 之前完成, 投降記錄先至
   // 同結算內容對得上。人類投降就俾掣揀
   // (見下面 acts), 揀完再叫 showSettlement 重新產生成版。
@@ -4286,16 +4867,17 @@ function showSettlement(results,settleLog,selfDraw,from,winTile,revealFirst){
     }
     html+='</section>';
   });
-  var acts=[];
-  // 投降: 你可揀, AI 自動
-  surrenderEligible(0).forEach(function(w){
-    acts.push({label:'投降結算給'+NAMES[w]+'（'+fmt(G.debt[0][w])+'番）',fn:function(){
-      doSurrender(0,w);showSettlement(results,settleLog,selfDraw,from,winTile);
-    }});
-  });
   var dealerWon=results.some(function(r){return r.winner===G.dealer;});
-  acts.push({label:'關閉',fn:hideDrawer});
-  acts.push({label:'下一局',primary:true,fn:function(){pendingEnd=null;hideDrawer();advanceDealer(dealerWon);}});
+  // 結算內容與投降選項寫入恢復描述並即時保存: 結算畫面
+  // 未滑入或已關閉時重新整理, 都恢復同一版結算與同一組
+  // 按鈕, 不重新計番、不重新收付拉劈或投降。投降: 你可揀,
+  // AI 已在上面自動完成。
+  resumeState={kind:'settlement',html:html,open:true,
+    dealerWon:dealerWon,surrender:surrenderEligible(0),
+    results:cloneJSON(results),settleLog:settleLog.slice(),
+    selfDraw:selfDraw,from:from,winTile:winTile};
+  var acts=pendingEndActs(resumeState);
+  saveGame();
   if(revealFirst){
     // 食糊嗰刻先俾玩家睇牌桌: 食糊牌橫放喺自己手牌右邊貼近
     // 高亮、其他三家手牌翻開。結算抽屜由右邊滑入會遮住手牌
@@ -4741,6 +5323,7 @@ function render(){
   applySelectionUI(); // 選牌升起/高亮套返落手牌按鈕 (唔入 handHTML, 見 applySelectionUI)
   applyFeedbackState(); // 重建 DOM 後重新套返金框/暗桌/飛牌落點隱藏
   repositionFlashes(); // 浮字按新版面重新避開副露/牌河/手牌
+  saveGame(); // 每次狀態改變後自動保存未完成牌局
 }
 // 自己食糊牌喺手牌右邊: 手牌加橫放食糊牌如果闊過手牌區
 // (窄窗/多牌嗰陣), 食糊牌會俾擠出牌桌右邊或者俾右下角掣
@@ -5025,9 +5608,19 @@ if(settleFreezeMql&&settleFreezeMql.addEventListener)
     layoutSettleFreeze(); // 跨手機/桌面界線: 凍結排版跟住切換
     fitSettleTotals();
   });
+// 結算/流局抽屜開關狀態同步入自動保存, 重新整理後
+// 恢復返同一個開/閂狀態
+function syncResumeOpen(open){
+  if(resumeState&&(resumeState.kind==='settlement'||
+     resumeState.kind==='drawGame')){
+    resumeState.open=open;saveGame();
+  }
+}
 function showDrawer(html,acts,opts){
-  if(opts&&opts.pendingLabel)
+  if(opts&&opts.pendingLabel){
     pendingEnd={html:html,acts:acts,label:opts.pendingLabel};
+    syncResumeOpen(true);
+  }
   var d=document.getElementById('info-drawer');
   var wasOpen=d.classList.contains('open');
   // 結算抽屜會喺開住嗰陣重開 (投降結算後), 嗰陣唔好覆寫還原焦點
@@ -5063,14 +5656,8 @@ function hideDrawer(){
   // 結算/流局未去下一局就閂咗抽屜 (㩒出面/Esc/關閉掣, 或者開完
   // 拉劈再閂): 右下角留低查看同下一局掣, 隨時開返或者直接繼續。
   if(pendingEnd){
-    var pe=pendingEnd;
-    var nextAct=pe.acts[pe.acts.length-1];
-    showActions([
-      {label:'查看'+pe.label,kind:'act-pung',fn:function(){
-        showDrawer(pe.html,pe.acts,{pendingLabel:pe.label});
-      }},
-      {label:nextAct.label,kind:'act-kong',primary:true,fn:nextAct.fn}
-    ]);
+    showPendingEndActions();
+    syncResumeOpen(false);
   }
 }
 // 頂欄「開新局」二次確認: 對局中途誤觸唔會即刻清走分數同拉劈紀錄。
@@ -5083,7 +5670,8 @@ function confirmNewGame(){
     (debtTotal>0?'與拉劈（共 '+fmt(debtTotal)+' 番未結算）':'與拉劈紀錄')+
     '，無法復原。</p>',
     [{label:'取消',primary:true,fn:hideModal},
-     {label:'確認開新局',danger:true,fn:function(){hideModal();showAiLevelSetup(true);}}]);
+     {label:'確認開新局',danger:true,fn:function(){
+       clearSavedGame();hideModal();showAiLevelSetup(true);}}]);
   modalEscapable=true;
   var cancelBtn=document.querySelector('#modal-actions .action-btn');
   if(cancelBtn)cancelBtn.focus();
@@ -5107,7 +5695,8 @@ function showAiLevelSetup(canCancel){
         '<span class="ai-level-desc">'+m.desc+'</span></button>';
     }).join('')+'</div>';
   var acts=[];
-  if(canCancel)acts.push({label:'取消',fn:hideModal});
+  if(canCancel)acts.push({label:'取消',fn:function(){
+    hideModal();saveGame();}});
   acts.push({label:'開始牌局',primary:true,fn:function(){
     hideModal();newGame(aiSetupChoice);
   }});
@@ -5272,6 +5861,7 @@ document.addEventListener('DOMContentLoaded',function(){
       autoOpts[key]=!autoOpts[key];
       syncAutoMenu();
       applyAutoOpts(); // 即時生效, 唔使等下一巡
+      saveGame(); // 自動功能設定一併保存, 恢復時照舊生效
       if(G&&G.handOver)setAutoMenu(false); // 自動食糊即刻食咗就收起選單睇結算
     });
   });
@@ -5368,8 +5958,9 @@ document.addEventListener('DOMContentLoaded',function(){
   // 唔再用 ResizeObserver 監察動作掣/副露大細去同步預留位:
   // 預留位已經固定, 監察只會喺出掣嗰刻再推郁版面。副露縮放
   // 喺 render 同視窗 resize 嗰陣重計已經夠。
-  prepareSetupTable();
-  showAiLevelSetup(false);
+  var savedGame=loadSavedGame();
+  if(savedGame)restoreSavedGame(savedGame);
+  else{prepareSetupTable();showAiLevelSetup(false);}
 });
 </script>
 </body>
