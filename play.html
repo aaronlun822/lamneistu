@@ -1661,10 +1661,17 @@ function aiLevelOf(pIdx){
 // 重建按鈕與計時器, 不會卡住, 亦不會重複出牌或重複結算。
 // 結算畫面保存已產生的內容與投降選項資料, 恢復時直接
 // 重開同一版結算, 不重新計番、不重新收付拉劈。
-// 保存資料帶版本標記與校驗碼, 並作結構與牌數完整性驗證;
-// 損壞、舊版本或不合用的保存會被安全忽略, 直接進入正常
-// 開局流程。localStorage 不可用時所有保存操作靜默跳過,
+// 保存資料帶版本標記與校驗碼, 並作結構與牌數完整性驗證。
+// 任何遊戲版本更新都令舊保存作廢: 保存時同時記錄當時的
+// GAME_VERSION, 開頁時只要保存的 gameVersion 與現時不一致
+// (包括舊保存沒有 gameVersion), 就不恢復上一局, 只彈出
+// 版本已更新提示, 玩家按「重新開始」清除舊保存再開新局。
+// 因此之後每次上載新版本, 必須同時提升下面的 GAME_VERSION,
+// 否則舊保存會被當作同版本而繼續恢復。損壞到連版本都讀不到
+// 的保存則安全忽略並清除, 直接進入正常開局流程, 不誤報
+// 版本更新。localStorage 不可用時所有保存操作靜默跳過,
 // 遊戲照常進行。成場四圈打完或玩家確認開新局時清除保存。
+var GAME_VERSION='v0.9.7'; // 每次上載新版本必須提升此版本號
 var SAVE_STORAGE_KEY='gang-shi-tai-pai-save';
 var SAVE_VERSION=1;
 var resumeState=null; // 恢復流程描述, 見 currentResumeState
@@ -1734,7 +1741,7 @@ function saveGame(){
     delete state.token; // 計時器編號不保存, 恢復時重新編號
     var payload={state:state,autoOpts:cloneJSON(autoOpts),resume:resume};
     window.localStorage.setItem(SAVE_STORAGE_KEY,JSON.stringify({
-      version:SAVE_VERSION,
+      gameVersion:GAME_VERSION,version:SAVE_VERSION,
       checksum:saveChecksum(canonicalJSON(payload)),payload:payload
     }));
   }catch(e){} // 儲存不可用或空間不足: 照常遊戲, 不打擾玩家
@@ -2002,6 +2009,9 @@ function validSavedPayload(payload){
   if(Object.keys(flowerCounts).length!==8)return false;
   return validResume(payload.resume,g);
 }
+// 回傳保存內容 (同版本且完整), 或 {versionMismatch:true}
+// (保存屬於其他遊戲版本, 只可重新開始), 或 null (沒有保存,
+// 或保存損壞到連版本都讀不到, 安全忽略並清除)。
 function loadSavedGame(){
   var raw;
   try{raw=window.localStorage.getItem(SAVE_STORAGE_KEY);}
@@ -2009,13 +2019,27 @@ function loadSavedGame(){
   if(!raw)return null;
   try{
     var saved=JSON.parse(raw);
-    if(!saved||saved.version!==SAVE_VERSION||
-       typeof saved.checksum!=='string'||
-       saved.checksum!==saveChecksum(canonicalJSON(saved.payload))||
-       !validSavedPayload(saved.payload)){
-      clearSavedGame(); // 損壞或舊版本保存: 安全忽略並清除
+    if(!saved||typeof saved!=='object'||Array.isArray(saved)){
+      clearSavedGame(); // 損壞保存: 安全忽略並清除
       return null;
     }
+    // 先比較遊戲版本: 讀到 gameVersion 而與現時不一致, 無論
+    // 保存內容如何都不恢復, 交由版本更新提示處理 (舊保存
+    // 在玩家按「重新開始」時才清除, 見 showVersionMismatch)。
+    if('gameVersion' in saved&&saved.gameVersion!==GAME_VERSION)
+      return {versionMismatch:true};
+    var intact=saved.version===SAVE_VERSION&&
+      typeof saved.checksum==='string'&&
+      saved.payload&&typeof saved.payload==='object'&&
+      saved.checksum===saveChecksum(canonicalJSON(saved.payload))&&
+      validSavedPayload(saved.payload);
+    if(!intact){
+      clearSavedGame(); // 損壞或不合用的保存: 安全忽略並清除
+      return null;
+    }
+    // 內容完整但沒有 gameVersion: 加入版本記錄之前的舊保存,
+    // 同樣視為版本不一致, 不可繼續使用。
+    if(!('gameVersion' in saved))return {versionMismatch:true};
     return saved.payload;
   }catch(e){
     clearSavedGame();
@@ -2133,6 +2157,11 @@ function resumeSavedGame(){
       break;
   }
 }
+// 清除保存並回到 AI 等級設定: 「開新局」/「重新開始」共用
+function clearSaveAndShowAiSetup(){
+  clearSavedGame();resumeState=null;pendingEnd=null;
+  hideModal();prepareSetupTable();showAiLevelSetup(false);
+}
 // 重新開頁時先把保存的牌局放回牌桌, 再彈出選擇;
 // 玩家未選擇之前不啟動任何計時器, 牌局不會自行進行。
 function restoreSavedGame(payload){
@@ -2156,9 +2185,20 @@ function restoreSavedGame(payload){
     '您可以繼續上一局，或清除保存並開新局。</p>',
     [{label:'繼續上一局',primary:true,fn:function(){
         hideModal();resumeSavedGame();}},
-     {label:'開新局',fn:function(){
-        clearSavedGame();resumeState=null;pendingEnd=null;
-        hideModal();prepareSetupTable();showAiLevelSetup(false);}}]);
+     {label:'開新局',fn:clearSaveAndShowAiSetup}]);
+  modalEscapable=false;
+}
+// 保存屬於其他遊戲版本: 不恢復上一局, 亦不把舊牌局放回牌桌,
+// 只彈出提示; 唯一選項「重新開始」清除舊保存, 去 AI 等級
+// 設定開新局。彈窗不可按外面或 Esc 關閉 (showModal 預設),
+// 未按重新開始之前舊保存保留, 重新整理仍會再出同一提示。
+function showVersionMismatch(){
+  prepareSetupTable();
+  showActions([]);
+  setHint('');
+  showModal('<h2>遊戲版本已更新</h2>'+
+    '<p>遊戲版本已更新，上一局紀錄不能繼續使用。</p>',
+    [{label:'重新開始',primary:true,fn:clearSaveAndShowAiSetup}]);
   modalEscapable=false;
 }
 // 每局一個唯一編號: 開新局/下一局之後, 上一局未觸發嘅計時器 (AI摸打、
@@ -5990,7 +6030,8 @@ document.addEventListener('DOMContentLoaded',function(){
   // 預留位已經固定, 監察只會喺出掣嗰刻再推郁版面。副露縮放
   // 喺 render 同視窗 resize 嗰陣重計已經夠。
   var savedGame=loadSavedGame();
-  if(savedGame)restoreSavedGame(savedGame);
+  if(savedGame&&savedGame.versionMismatch)showVersionMismatch();
+  else if(savedGame)restoreSavedGame(savedGame);
   else{prepareSetupTable();showAiLevelSetup(false);}
 });
 </script>
