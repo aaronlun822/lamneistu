@@ -2263,8 +2263,138 @@
         color: var(--ink-dim);
         line-height: 1.65;
       }
+      .final-champion {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 6px 14px;
+        padding: 14px 16px;
+        margin: 4px 0 14px;
+        border-radius: 16px;
+        background: var(--gold-soft);
+        border: 1px solid var(--gold-line);
+      }
+      .final-champion-label {
+        font-size: 0.9em;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: var(--ink-dim);
+      }
+      .final-champion-name {
+        font-size: 1.7em;
+        font-weight: 900;
+        line-height: 1.1;
+        color: var(--gold-text);
+      }
+      .final-champion-score {
+        margin-left: auto;
+        font-size: 1.35em;
+        font-weight: 900;
+        color: var(--gold-text);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .final-subtitle {
+        margin: 0 0 14px;
+        color: var(--ink-dim);
+        line-height: 1.65;
+      }
+      .final-rows {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .final-row {
+        padding: 10px 14px;
+        border-radius: 14px;
+        background: var(--card2);
+        border: 1px solid var(--line);
+      }
+      .final-row.is-first {
+        border-color: var(--gold-line);
+        background: var(--gold-soft);
+      }
+      .final-row-head {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+      .final-rank {
+        flex: none;
+        font-size: 0.88em;
+        font-weight: 800;
+        color: var(--ink-dim);
+        white-space: nowrap;
+      }
+      .final-row.is-first .final-rank {
+        color: var(--gold-text);
+      }
+      .final-name {
+        font-size: 1.12em;
+        font-weight: 900;
+        color: var(--ink);
+      }
+      .final-score {
+        margin-left: auto;
+        font-size: 1.18em;
+        font-weight: 900;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .final-row.is-first .final-score {
+        color: var(--gold-text);
+      }
+      .final-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 14px;
+        margin-top: 4px;
+        font-size: 0.92em;
+        color: var(--ink-dim);
+        font-variant-numeric: tabular-nums;
+      }
+      .final-stats b {
+        color: var(--ink);
+        font-weight: 800;
+      }
 
       @media (orientation: portrait) and (max-width: 1024px), (orientation: landscape) and (max-height: 560px) {
+        .modal-card:has(.final-rows) {
+          max-width: 780px;
+          padding: 10px 18px;
+          font-size: calc(0.76rem * var(--inv-fit));
+        }
+        .modal-card:has(.final-rows) h2 {
+          margin-bottom: 4px;
+        }
+        .final-subtitle {
+          margin-bottom: 6px;
+          font-size: 0.92em;
+          line-height: 1.32;
+        }
+        .final-champion {
+          padding: 6px 14px;
+          margin-bottom: 6px;
+        }
+        .final-champion-name {
+          font-size: 1.35em;
+        }
+        .final-champion-score {
+          font-size: 1.15em;
+        }
+        .final-rows {
+          gap: 5px;
+        }
+        .final-row {
+          padding: 5px 12px;
+        }
+        .final-stats {
+          margin-top: 2px;
+        }
+        .modal-card:has(.final-rows) #modal-actions {
+          margin-top: 6px;
+        }
         .fan-chips-toggle {
           display: flex;
         }
@@ -3610,7 +3740,7 @@
         return (G && G.aiLevels && G.aiLevels[pIdx]) || 2;
       }
 
-      var GAME_VERSION = 'v0.9.9a';
+      var GAME_VERSION = 'v0.9.9b';
       var SAVE_STORAGE_KEY = 'gang-shi-tai-pai-save';
       var SAVE_VERSION = 1;
       var resumeState = null;
@@ -3655,8 +3785,13 @@
 
       function currentResumeState() {
         if (!G || G.phase === 'setup' || G.handNo < 1) return null;
+        if (G.matchEnd === 'midFinal') return { kind: 'midFinal' };
         if (G.handOver) {
-          return resumeState && (resumeState.kind === 'settlement' || resumeState.kind === 'drawGame')
+          return resumeState &&
+            (resumeState.kind === 'settlement' ||
+              resumeState.kind === 'drawGame' ||
+              resumeState.kind === 'matchChoice' ||
+              resumeState.kind === 'matchFinal')
             ? cloneJSON(resumeState)
             : null;
         }
@@ -3969,6 +4104,7 @@
           case 'settlement':
             return (
               g.handOver &&
+              !g.matchEnd &&
               g.phase === 'over' &&
               safeHTML(r.html, 400000) &&
               typeof r.open === 'boolean' &&
@@ -3998,7 +4134,21 @@
               })
             );
           case 'drawGame':
-            return g.handOver && g.phase === 'over' && safeHTML(r.html, 20000) && typeof r.open === 'boolean';
+            return (
+              g.handOver && !g.matchEnd && g.phase === 'over' && safeHTML(r.html, 20000) && typeof r.open === 'boolean'
+            );
+          case 'matchChoice':
+            return g.handOver && g.phase === 'over' && g.matchEnd === 'choice';
+          case 'matchFinal':
+            return g.handOver && g.phase === 'over' && g.matchEnd === 'final';
+          case 'midFinal':
+            return (
+              g.matchEnd === 'midFinal' &&
+              !!g.earlyEnd &&
+              g.earlyEnd.roundWind === g.roundWind &&
+              g.earlyEnd.handNo === g.handNo &&
+              g.earlyEnd.voidedHand === !g.handOver
+            );
           default:
             return false;
         }
@@ -4200,6 +4350,93 @@
           [1, 2, 3].some(function (i) {
             return [1, 2, 3].indexOf(g.aiLevels[i]) < 0;
           })
+        )
+          return false;
+        if (g.stats !== undefined) {
+          var statKeys = ['wins', 'selfDraws', 'dealIns', 'multi2', 'multi3', 'bonusPenalty', 'maxStreak'];
+          if (
+            !Array.isArray(g.stats) ||
+            g.stats.length !== 4 ||
+            !g.stats.every(function (s) {
+              return (
+                !!s &&
+                typeof s === 'object' &&
+                !Array.isArray(s) &&
+                statKeys.every(function (k) {
+                  return Number.isInteger(s[k]) && s[k] >= 0;
+                }) &&
+                s.selfDraws <= s.wins
+              );
+            })
+          )
+            return false;
+        }
+        if (
+          g.matchEnd !== undefined &&
+          g.matchEnd !== null &&
+          g.matchEnd !== 'choice' &&
+          g.matchEnd !== 'final' &&
+          g.matchEnd !== 'midFinal'
+        )
+          return false;
+        if (
+          (g.matchEnd === 'choice' || g.matchEnd === 'final') &&
+          (!g.handOver || g.phase !== 'over' || g.roundWind !== 3 || g.dealer !== 0 || g.streak !== 1)
+        )
+          return false;
+        if (
+          (g.matchEnd === 'final' || g.matchEnd === 'midFinal') &&
+          g.debt.some(function (row) {
+            return row.some(function (n) {
+              return n > 0;
+            });
+          })
+        )
+          return false;
+        if (g.handInstant !== undefined && g.handInstant !== null) {
+          var ledger = g.handInstant;
+          if (
+            !ledger ||
+            typeof ledger !== 'object' ||
+            Array.isArray(ledger) ||
+            ledger.handNo !== g.handNo ||
+            !Array.isArray(ledger.scoreDelta) ||
+            ledger.scoreDelta.length !== 4 ||
+            !ledger.scoreDelta.every(isNum) ||
+            Math.abs(
+              ledger.scoreDelta.reduce(function (sum, n) {
+                return sum + n;
+              }, 0)
+            ) > 0.001 ||
+            !Array.isArray(ledger.bonusPenaltyDelta) ||
+            ledger.bonusPenaltyDelta.length !== 4 ||
+            !ledger.bonusPenaltyDelta.every(function (n) {
+              return Number.isInteger(n) && n >= 0;
+            }) ||
+            typeof ledger.tracked !== 'boolean' ||
+            typeof ledger.refunded !== 'boolean' ||
+            (ledger.refunded && g.matchEnd !== 'midFinal')
+          )
+            return false;
+        }
+        if (g.earlyEnd !== undefined && g.earlyEnd !== null) {
+          var early = g.earlyEnd;
+          if (
+            !early ||
+            typeof early !== 'object' ||
+            Array.isArray(early) ||
+            early.roundWind !== g.roundWind ||
+            early.handNo !== g.handNo ||
+            typeof early.voidedHand !== 'boolean' ||
+            typeof early.refundLimited !== 'boolean' ||
+            early.voidedHand !== !g.handOver ||
+            g.matchEnd !== 'midFinal'
+          )
+            return false;
+        }
+        if (
+          g.matchEnd === 'midFinal' &&
+          (!g.earlyEnd || !g.handInstant || (g.earlyEnd.voidedHand && !g.handInstant.refunded))
         )
           return false;
         if (!validPendingClaim(g.pendingClaim, g)) return false;
@@ -4464,6 +4701,24 @@
               showPendingEndActions();
             }
             break;
+          case 'matchChoice':
+            showActions([]);
+            setHint('');
+            render();
+            showMatchChoice();
+            break;
+          case 'matchFinal':
+            showActions([]);
+            setHint('');
+            render();
+            showFinalSettlement('final');
+            break;
+          case 'midFinal':
+            showActions([]);
+            setHint('');
+            render();
+            showFinalSettlement('midFinal');
+            break;
         }
       }
 
@@ -4471,6 +4726,8 @@
         clearSavedGame();
         resumeState = null;
         pendingEnd = null;
+        endConfirmOpen = false;
+        pausedLaterQueue = [];
         hideModal();
         prepareSetupTable();
         showAiLevelSetup(false);
@@ -4488,6 +4745,10 @@
             diDingPassed: false,
           };
         if (G.dingArmedKind === undefined) G.dingArmedKind = G.dingArmed ? 'ding' : null;
+        if (G.matchEnd === undefined) G.matchEnd = null;
+        if (G.earlyEnd === undefined) G.earlyEnd = null;
+        ensureHandInstantLedger();
+        if (G.matchEnd === 'midFinal' && G.earlyEnd && G.earlyEnd.voidedHand) G.handInstant.refunded = true;
         G.token = ++handSeq;
         autoOpts = payload.autoOpts;
         resumeState = payload.resume;
@@ -4499,13 +4760,24 @@
         showActions([]);
         setHint('');
         var summary =
-          '偵測到一場未完成的牌局：' +
-          WINDCH[G.roundWind] +
-          '圈第' +
-          G.handNo +
-          '局，莊家是' +
-          NAMES[G.dealer] +
-          '。三家 AI 等級為下家・' +
+          (G.matchEnd === 'midFinal'
+            ? '偵測到一場已中途結束並結算拉劈的牌局，打到' +
+              WINDCH[G.earlyEnd.roundWind] +
+              '圈第' +
+              G.earlyEnd.handNo +
+              '局。'
+            : G.matchEnd === 'choice'
+              ? '偵測到一場已完成東南西北四圈、尚未選擇繼續或結束的牌局。'
+              : G.matchEnd === 'final'
+                ? '偵測到一場已完成四圈並已結算拉劈的牌局。'
+                : '偵測到一場未完成的牌局：' +
+                WINDCH[G.roundWind] +
+                '圈第' +
+                G.handNo +
+                '局，莊家是' +
+                NAMES[G.dealer] +
+                '。') +
+          '三家 AI 等級為下家・' +
           AI_LEVEL_NAMES[G.aiLevels[1]] +
           '、對家・' +
           AI_LEVEL_NAMES[G.aiLevels[2]] +
@@ -4537,11 +4809,44 @@
       }
 
       var handSeq = 0;
+      var endConfirmOpen = false;
+      var pausedLaterQueue = [];
       function later(fn, ms) {
         var tok = G ? G.token : 0;
+        var due = Date.now() + ms;
+        if (endConfirmOpen) {
+          pausedLaterQueue.push({ fn: fn, tok: tok, due: due });
+          return null;
+        }
         return setTimeout(function () {
-          if (G && G.token === tok) fn();
+          if (!G || G.token !== tok) return;
+          if (endConfirmOpen) {
+            pausedLaterQueue.push({ fn: fn, tok: tok, due: due });
+            return;
+          }
+          fn();
         }, ms);
+      }
+      function resumePausedLater() {
+        var queue = pausedLaterQueue;
+        pausedLaterQueue = [];
+        queue.sort(function (a, b) {
+          return a.due - b.due;
+        });
+        queue.forEach(function (item) {
+          if (!G || G.token !== item.tok) return;
+          setTimeout(
+            function () {
+              if (!G || G.token !== item.tok) return;
+              if (endConfirmOpen) {
+                pausedLaterQueue.push(item);
+                return;
+              }
+              item.fn();
+            },
+            Math.max(50, item.due - Date.now())
+          );
+        });
       }
 
       var flashQueues = [[], [], [], []],
@@ -5008,6 +5313,18 @@
         for (var i = 0; i < 4; i++) seatElOf(i).classList.remove('win-spotlight');
       }
 
+      function freshStats() {
+        return NAMES.map(function () {
+          return { wins: 0, selfDraws: 0, dealIns: 0, multi2: 0, multi3: 0, bonusPenalty: 0, maxStreak: 0 };
+        });
+      }
+      function ensureStats() {
+        if (!G.stats) {
+          G.stats = freshStats();
+          if (isSeat(G.dealer) && Number.isInteger(G.streak)) G.stats[G.dealer].maxStreak = G.streak;
+        }
+        return G.stats;
+      }
       function freshGameState(handNo, wall, phase, aiLevels) {
         return {
           players: NAMES.map(function () {
@@ -5072,6 +5389,10 @@
           handOver: false,
           dealerKongedBeforeFirstDiscard: false,
           aiLevels: aiLevels,
+          stats: freshStats(),
+          matchEnd: null,
+          handInstant: null,
+          earlyEnd: null,
         };
       }
       function newGame(mode) {
@@ -5215,6 +5536,10 @@
         clearFlashes();
         showActions([]);
         G.handNo++;
+        G.handInstant = freshHandInstantLedger(true);
+        G.earlyEnd = null;
+        ensureStats();
+        if (G.streak > G.stats[G.dealer].maxStreak) G.stats[G.dealer].maxStreak = G.streak;
         logExpanded = {};
         G.phase = 'idle';
         G.handOver = false;
@@ -5320,7 +5645,136 @@
           else revealTianDing(null);
         }, 450);
       }
+      function freshHandInstantLedger(tracked) {
+        return {
+          handNo: G.handNo,
+          scoreDelta: [0, 0, 0, 0],
+          bonusPenaltyDelta: [0, 0, 0, 0],
+          tracked: tracked,
+          refunded: false,
+        };
+      }
+      function reconstructHandInstantLedger() {
+        var ledger = freshHandInstantLedger(true);
+        var entries = (G.log || []).filter(function (entry) {
+          return entry.hand === G.handNo;
+        });
+        var startPrefix = '第' + G.handNo + '局 ' + WINDCH[G.roundWind] + '圈，莊家：';
+        if (
+          !entries.some(function (entry) {
+            return entry.msg.indexOf(startPrefix) === 0;
+          })
+        )
+          ledger.tracked = false;
+        var addAll = function (to, amt) {
+          ledger.scoreDelta[to] += amt * 3;
+          for (var i = 0; i < 4; i++) {
+            if (i !== to) ledger.scoreDelta[i] -= amt;
+            ledger.bonusPenaltyDelta[i]++;
+          }
+        };
+        var addOne = function (from, to, amt) {
+          ledger.scoreDelta[from] -= amt;
+          ledger.scoreDelta[to] += amt;
+          ledger.bonusPenaltyDelta[from]++;
+          ledger.bonusPenaltyDelta[to]++;
+        };
+        var seatOf = function (name) {
+          return NAMES.indexOf(name);
+        };
+        entries.forEach(function (entry) {
+          var msg = entry.msg;
+          var m = msg.match(/^圍骰！其餘三家各給莊家 (\d+(?:\.\d+)?) 番。$/);
+          if (m) {
+            addAll(G.dealer, +m[1]);
+            return;
+          }
+          m = msg.match(/^連骰！莊家給其餘三家各 (\d+(?:\.\d+)?) 番。$/);
+          if (m) {
+            addAll(G.dealer, -m[1]);
+            return;
+          }
+          m = msg.match(/^(你|下家|對家|上家) 一台花！其餘三家各給 (\d+(?:\.\d+)?) 番，/);
+          if (m) {
+            addAll(seatOf(m[1]), +m[2]);
+            return;
+          }
+          m = msg.match(/^(你|下家|對家|上家) 摸花，一台花再收每家 (\d+(?:\.\d+)?) 番。$/);
+          if (m) {
+            addAll(seatOf(m[1]), +m[2]);
+            return;
+          }
+          m = msg.match(/^(你|下家|對家|上家) 八隻花！收每家 (\d+(?:\.\d+)?) 番/);
+          if (m) {
+            addAll(seatOf(m[1]), +m[2]);
+            return;
+          }
+          m = msg.match(/^(?:七搶一|一搶七)：(你|下家|對家|上家) 賠 (你|下家|對家|上家) (\d+(?:\.\d+)?) 番。$/);
+          if (m) {
+            addOne(seatOf(m[1]), seatOf(m[2]), +m[3]);
+            return;
+          }
+          m = msg.match(/^(你|下家|對家|上家) 暗槓.*，收每家一底（(\d+(?:\.\d+)?) 番）。$/);
+          if (m) {
+            addAll(seatOf(m[1]), +m[2]);
+            return;
+          }
+          m = msg.match(/^追牌！.*，(你|下家|對家|上家) 賠每家 (\d+(?:\.\d+)?) 番。$/);
+          if (m) {
+            addAll(seatOf(m[1]), -m[2]);
+            return;
+          }
+          if (/圍骰|連骰|一台花|八隻花|七搶一|一搶七|暗槓.*收每家|追牌！/.test(msg)) ledger.tracked = false;
+        });
+        return ledger;
+      }
+      function ensureHandInstantLedger() {
+        if (G.handInstant && G.handInstant.handNo === G.handNo) return G.handInstant;
+        var hadStats = !!G.stats;
+        ensureStats();
+        G.handInstant = reconstructHandInstantLedger();
+        if (!hadStats)
+          G.stats.forEach(function (stat, i) {
+            stat.bonusPenalty = Math.max(stat.bonusPenalty, G.handInstant.bonusPenaltyDelta[i]);
+          });
+        return G.handInstant;
+      }
+      function recordInstantAll(to, amt) {
+        if (!amt || G.handOver) return;
+        var ledger = ensureHandInstantLedger();
+        ledger.scoreDelta[to] += amt * 3;
+        for (var i = 0; i < 4; i++) {
+          if (i !== to) ledger.scoreDelta[i] -= amt;
+          ledger.bonusPenaltyDelta[i]++;
+        }
+      }
+      function recordInstantOne(from, to, amt) {
+        if (!amt || G.handOver) return;
+        var ledger = ensureHandInstantLedger();
+        ledger.scoreDelta[from] -= amt;
+        ledger.scoreDelta[to] += amt;
+        ledger.bonusPenaltyDelta[from]++;
+        ledger.bonusPenaltyDelta[to]++;
+      }
+      function refundCurrentHandInstant() {
+        var ledger = ensureHandInstantLedger();
+        if (ledger.refunded) return ledger;
+        ensureStats();
+        for (var i = 0; i < 4; i++) {
+          G.players[i].score -= ledger.scoreDelta[i];
+          G.stats[i].bonusPenalty = Math.max(0, G.stats[i].bonusPenalty - ledger.bonusPenaltyDelta[i]);
+        }
+        ledger.refunded = true;
+        return ledger;
+      }
       function transferAll(to, amt, label) {
+        if (amt !== 0) {
+          ensureStats();
+          recordInstantAll(to, amt);
+          G.stats.forEach(function (s) {
+            s.bonusPenalty++;
+          });
+        }
         G.players.forEach(function (p, i) {
           if (i !== to) {
             p.score -= amt;
@@ -5336,6 +5790,12 @@
         transferAll(from, -amt, label);
       }
       function transferOne(from, to, amt, label) {
+        if (amt !== 0) {
+          ensureStats();
+          recordInstantOne(from, to, amt);
+          G.stats[from].bonusPenalty++;
+          G.stats[to].bonusPenalty++;
+        }
         G.players[from].score -= amt;
         G.players[to].score += amt;
         flashScore(to, amt, label);
@@ -7247,6 +7707,16 @@
         };
         G.chase = null;
         var selfDraw = from === null;
+        ensureStats();
+        winners.forEach(function (w) {
+          G.stats[w].wins++;
+          if (selfDraw) G.stats[w].selfDraws++;
+        });
+        if (!selfDraw) {
+          G.stats[from].dealIns += winners.length;
+          if (winners.length === 2) G.stats[from].multi2++;
+          else if (winners.length === 3) G.stats[from].multi3++;
+        }
 
         winners.forEach(function (w) {
           flashText(w, selfDraw ? '自摸！' : '食糊！', 'win');
@@ -7486,31 +7956,206 @@
           if (G.dealer === 0) {
             G.roundWind++;
             if (G.roundWind > 3) {
-              clearSavedGame();
-              showModal('<h2>四圈打完</h2><p>東南西北四圈完成。繼續則由東圈重新開始，分數與拉劈保留。</p>', [
-                {
-                  label: '繼續（東圈）',
-                  primary: true,
-                  fn: function () {
-                    G.roundWind = 0;
-                    hideModal();
-                    startHand();
-                  },
-                },
-                {
-                  label: '開新局',
-                  fn: function () {
-                    hideModal();
-                    showAiLevelSetup(true);
-                  },
-                },
-              ]);
+              G.roundWind = 3;
+              G.matchEnd = 'choice';
+              resumeState = { kind: 'matchChoice' };
               render();
+              saveGame();
+              showMatchChoice();
               return;
             }
           }
         } else G.streak++;
         startHand();
+      }
+      function showMatchChoice() {
+        showModal(
+          '<h2>四圈打完</h2>' +
+            '<p>東南西北四圈完成。繼續則由東圈重新開始，分數、拉劈與統計保留，不結算拉劈；' +
+            '結束則即時結算所有未結算拉劈，進入完場結算。</p>',
+          [
+            { label: '繼續（東圈）', primary: true, fn: continueNextWinds },
+            { label: '結束', fn: finishMatch },
+          ]
+        );
+      }
+      function continueNextWinds() {
+        if (G.matchEnd !== 'choice') return;
+        G.matchEnd = null;
+        resumeState = null;
+        G.roundWind = 0;
+        hideModal();
+        startHand();
+      }
+      function settleAllDebt() {
+        for (var a = 0; a < 4; a++)
+          for (var b = 0; b < 4; b++) {
+            var amt = G.debt[a][b];
+            if (amt > 0) {
+              G.players[a].score -= amt;
+              G.players[b].score += amt;
+              G.debt[a][b] = 0;
+              G.laCount[a][b] = 0;
+            }
+          }
+      }
+      function finishMatch() {
+        if (G.matchEnd === 'choice') {
+          settleAllDebt();
+          G.matchEnd = 'final';
+          log('完場結算：所有未結算拉劈已結算入四家總分。');
+        }
+        if (G.matchEnd !== 'final') return;
+        resumeState = { kind: 'matchFinal' };
+        render();
+        saveGame();
+        showFinalSettlement('final');
+      }
+      function finishEarlyMatch() {
+        if (G.matchEnd === 'midFinal') {
+          showFinalSettlement('midFinal');
+          return;
+        }
+        if (G.matchEnd === 'final') {
+          showFinalSettlement('final');
+          return;
+        }
+        if (G.matchEnd === 'choice') {
+          showMatchChoice();
+          return;
+        }
+        var voidedHand = !G.handOver;
+        endConfirmOpen = false;
+        pausedLaterQueue = [];
+        G.token = ++handSeq;
+        var ledger = voidedHand ? refundCurrentHandInstant() : ensureHandInstantLedger();
+        var refundLimited = voidedHand && !ledger.tracked;
+        settleAllDebt();
+        G.matchEnd = 'midFinal';
+        G.earlyEnd = {
+          roundWind: G.roundWind,
+          handNo: G.handNo,
+          voidedHand: voidedHand,
+          refundLimited: refundLimited,
+        };
+        resumeState = { kind: 'midFinal' };
+        pendingEnd = null;
+        G.pendingClaim = null;
+        G.selected = null;
+        clearDingArmed();
+        var drawer = document.getElementById('info-drawer');
+        drawer.classList.remove('open');
+        drawer.setAttribute('aria-hidden', 'true');
+        document.getElementById('btn-lapi').setAttribute('aria-expanded', 'false');
+        drawerLastFocus = null;
+        closeFanDrawer();
+        setLogDrawer(false);
+        setAutoMenu(false);
+        clearFlashes();
+        log(
+          voidedHand
+            ? '中途結束結算：' +
+                WINDCH[G.roundWind] +
+                '圈第' +
+                G.handNo +
+                '局作廢，本局即時獎罰' +
+                (refundLimited ? '已按現有紀錄退還' : '已全部退還') +
+                '；所有未結算拉劈已結算入四家總分。'
+            : '中途結束結算：本局已完成並照常計算；所有未結算拉劈已結算入四家總分。'
+        );
+        render();
+        showActions([]);
+        setHint('');
+        saveGame();
+        showFinalSettlement('midFinal');
+      }
+      function signedFan(n) {
+        return (n > 0 ? '+' : '') + fmt(n);
+      }
+      function finalStandings() {
+        ensureStats();
+        var order = [0, 1, 2, 3].sort(function (a, b) {
+          return G.players[b].score - G.players[a].score || a - b;
+        });
+        return order.map(function (seat) {
+          var rank =
+            1 +
+            G.players.filter(function (p) {
+              return p.score > G.players[seat].score;
+            }).length;
+          return { seat: seat, rank: rank, score: G.players[seat].score, stats: G.stats[seat] };
+        });
+      }
+      function dealInText(s) {
+        var marks = [];
+        if (s.multi2) marks.push('雙響' + s.multi2);
+        if (s.multi3) marks.push('三響' + s.multi3);
+        return s.dealIns + (marks.length ? '（' + marks.join('、') + '）' : '');
+      }
+      function showFinalSettlement(kind) {
+        var rows = finalStandings();
+        var champions = rows.filter(function (r) {
+          return r.rank === 1;
+        });
+        var isMid = kind === 'midFinal';
+        var subtitle = isMid
+          ? '打到' +
+            WINDCH[G.earlyEnd.roundWind] +
+            '圈第' +
+            G.earlyEnd.handNo +
+            '局' +
+            (G.earlyEnd.voidedHand
+              ? '，未完成的一局已作廢，本局即時獎罰' +
+                (G.earlyEnd.refundLimited ? '已按現有紀錄退還' : '已全部退還，獎罰次數亦已扣回')
+              : '，本局已完成並照常計算') +
+            '；所有未結算拉劈已結算入四家總分。'
+          : '東南西北四圈完成；所有未結算拉劈已結算入四家總分。';
+        var html =
+          '<h2>' +
+          (isMid ? '中途結束結算' : '完場結算') +
+          '</h2><p class="final-subtitle">' +
+          subtitle +
+          '</p>' +
+          '<div class="final-champion"><span class="final-champion-label">第一名</span>' +
+          '<span class="final-champion-name">' +
+          champions
+            .map(function (r) {
+              return NAMES[r.seat];
+            })
+            .join('、') +
+          '</span><span class="final-champion-score">' +
+          signedFan(champions[0].score) +
+          ' 番</span></div>' +
+          '<div class="final-rows">' +
+          rows
+            .map(function (r) {
+              var s = r.stats;
+              return (
+                '<div class="final-row' +
+                (r.rank === 1 ? ' is-first' : '') +
+                '"><div class="final-row-head"><span class="final-rank">第' +
+                r.rank +
+                '名</span><span class="final-name">' +
+                NAMES[r.seat] +
+                '</span><span class="final-score">' +
+                signedFan(r.score) +
+                ' 番</span></div>' +
+                '<div class="final-stats"><span>食糊 <b>' +
+                s.wins +
+                '</b></span><span>自摸 <b>' +
+                s.selfDraws +
+                '</b></span><span>出統 <b>' +
+                dealInText(s) +
+                '</b></span><span>獎罰 <b>' +
+                s.bonusPenalty +
+                '</b></span><span>最高連莊 <b>' +
+                s.maxStreak +
+                '</b></span></div></div>'
+              );
+            })
+            .join('') +
+          '</div>';
+        showModal(html, [{ label: '開新局', primary: true, fn: clearSaveAndShowAiSetup }]);
       }
 
       var settleFocusData = [];
@@ -8719,10 +9364,14 @@
         modalEscapable = false;
         var m = document.getElementById('modal');
         if (m.hidden) return;
-
+        var wasEndConfirm = endConfirmOpen;
         restoreFocus(modalLastFocus, m);
         modalLastFocus = null;
         m.hidden = true;
+        if (wasEndConfirm) {
+          endConfirmOpen = false;
+          resumePausedLater();
+        }
       }
 
       var drawerLastFocus = null;
@@ -8918,30 +9567,36 @@
       }
 
       function confirmNewGame() {
+        if (!G || G.phase === 'setup' || G.handNo < 1 || G.matchEnd) return;
+        if (!document.getElementById('modal').hidden) return;
         var debtTotal = 0;
         for (var a = 0; a < 4; a++) for (var b = 0; b < 4; b++) debtTotal += G.debt[a][b];
-        showModal(
-          '<h2>開新局？</h2>' +
-            '<p>現在是' +
-            WINDCH[G.roundWind] +
-            '圈第' +
-            G.handNo +
-            '局。開新局會清除四家分數' +
-            (debtTotal > 0 ? '與拉劈（共 ' + fmt(debtTotal) + ' 番未結算）' : '與拉劈紀錄') +
-            '，無法復原。</p>',
-          [
-            { label: '取消', primary: true, fn: hideModal },
-            {
-              label: '確認開新局',
-              danger: true,
-              fn: function () {
-                clearSavedGame();
-                hideModal();
-                showAiLevelSetup(true);
-              },
-            },
-          ]
-        );
+        var ledger = G.handOver ? null : ensureHandInstantLedger();
+        var where = WINDCH[G.roundWind] + '圈第' + G.handNo + '局';
+        var debtText =
+          debtTotal > 0
+            ? '其後未結算拉劈共 ' + fmt(debtTotal) + ' 番，將全部結算入四家總分'
+            : '其後將結算所有未結算拉劈入四家總分（現在沒有未結算拉劈）';
+        var html = G.handOver
+          ? '<h2>結束並結算？</h2><p>現在是' +
+            where +
+            '，本局已經完成。確認結束後，本局會照常計算，不會退還本局即時獎罰；' +
+            debtText +
+            '，然後進入中途結束結算畫面。結算畫面只可開新局，無法返回本場牌局。</p>'
+          : '<h2>結束並結算？</h2><p>現在是' +
+            where +
+            '，本局尚未完成。確認結束後，本局將作廢，本局所有即時獎罰分數將退還，獎罰次數亦會扣回，' +
+            '不計算本局食糊、自摸及出統；之前已完成牌局的分數、拉劈及統計會保留。' +
+            debtText +
+            '，然後進入中途結束結算畫面。結算畫面只可開新局，無法返回本場牌局。</p>' +
+            (ledger && !ledger.tracked
+              ? '<p>此保存紀錄缺少本局完整的即時獎罰追蹤資料，確認後只能按現有紀錄退還可辨認的部分。</p>'
+              : '');
+        endConfirmOpen = true;
+        showModal(html, [
+          { label: '取消', primary: true, fn: hideModal },
+          { label: '結束並結算', danger: true, fn: finishEarlyMatch },
+        ]);
         modalEscapable = true;
         var cancelBtn = document.querySelector('#modal-actions .action-btn');
         if (cancelBtn) cancelBtn.focus();
@@ -9088,7 +9743,9 @@
           '<p><b>追牌</b>：同一巡內四家依次跟打同一隻牌，先打的那家立即賠每家 ' +
           FAN.base +
           ' 番；中途有人上、碰、槓或食糊，追牌不成立。追牌成功時，記錄才會顯示。</p>' +
-          '<p><b>拉劈</b>：食糊番數不立即結算，先累積；連續被同一人贏 3 次，可以投降並立即結算（下一次機會為 6 次，如此類推）。</p></div>';
+          '<p><b>拉劈</b>：食糊番數不立即結算，先累積；連續被同一人贏 3 次，可以投降並立即結算（下一次機會為 6 次，如此類推）。</p>' +
+          '<p><b>中途結束</b>：牌局進行中或局與局之間按「開新局」，會先確認結束並結算。未完成的一局作廢，本局即時獎罰退還並扣回獎罰次數；已完成的一局照常計算。其後結算所有未結算拉劈，顯示中途結束結算。</p>' +
+          '<p><b>完場</b>：東南西北四圈完成後，可以選擇繼續由東圈開始（分數、拉劈與統計保留，不結算拉劈），或結束並即時結算所有未結算拉劈，顯示四家排名、最終總分與統計。</p></div>';
         body.innerHTML = html;
         chips.querySelectorAll('.fan-chip').forEach(function (chip) {
           chip.addEventListener('click', function () {
