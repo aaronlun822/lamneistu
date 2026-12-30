@@ -229,7 +229,9 @@ button{font:inherit;cursor:pointer}
    位置由 JS 喺嗰家副露區附近搵空位定 (見 placeFlash): 唔同任何
    麻將牌重疊, 副露牌、牌河牌、手牌全部避開, 亦唔入牌河範圍;
    pointer-events:none 唔阻㩒牌。顏色跟動作掣同一套:
-   食糊紅、槓金、碰藍、上青; 獎罰加分綠、扣分紅。 */
+   食糊紅、槓金、碰藍、上青、叮紫; 獎罰加分綠、扣分紅。
+   天叮/地叮係叮嘅稀有版: 字大啲再加光暈, 天叮亮紫金暈
+   最大、地叮深紫紫暈次之, 一眼分到稀有程度。 */
 #call-layer{position:absolute;inset:0;z-index:20;pointer-events:none;overflow:hidden;
   user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* 浮字唔可以俾選中: 全站 ::selection 係金底黑字, 拖牌/㩒牌嗰陣
@@ -246,6 +248,17 @@ button{font:inherit;cursor:pointer}
 .flash-kong{color:var(--gold-hi)}
 .flash-pung{color:#8FC3F2}
 .flash-chow{color:#6FD3E7}
+/* 叮: 紫色, 大小同碰/槓/上 (上面 .flash-text 嘅 clamp 26-40px) */
+.flash-ding{color:#C792EA}
+/* 地叮: 深紫加淡紫光暈, 略大過普通叮 */
+.flash-di-ding{color:#A78BFA;font-size:clamp(28px,3.5cqw,42px);
+  text-shadow:0 1px 5px rgba(0,0,0,.72),0 0 12px rgba(199,146,234,.75),
+    0 0 26px rgba(167,139,250,.40)}
+/* 天叮: 亮紫加金色光暈, 大小介乎食糊同碰槓之間, 彈入亦略強
+   (見 pumpFlash), 突出最稀有 */
+.flash-tian-ding{color:#D8B4FE;font-size:clamp(30px,3.8cqw,46px);
+  text-shadow:0 1px 5px rgba(0,0,0,.72),0 0 14px rgba(216,182,106,.85),
+    0 0 32px rgba(216,182,106,.45)}
 .flash-gain,.flash-loss{font-size:clamp(20px,2.4cqw,30px);font-variant-numeric:tabular-nums}
 .flash-gain{color:#7BD88F}
 .flash-loss{color:#FF8A75}
@@ -2156,7 +2169,8 @@ function later(fn,ms){
   return setTimeout(function(){if(G&&G.token===tok)fn();},ms);
 }
 // ===== 叫牌/獎罰浮字 =====
-// 食/碰/槓/上嗰陣喺嗰家副露區附近嘅空位浮純文字 (例「碰！」「食糊！」),
+// 食/碰/槓/上/叮/天叮/地叮嗰陣喺嗰家副露區附近嘅空位浮純文字
+// (例「碰！」「食糊！」「天叮！」),
 // 唔用對話框、唔壓副露牌/牌河牌/手牌, 停留1.3秒後fade out。獎罰 (連骰、
 // 圍骰、追牌、一台花、暗槓收底等即時加減分) 就四家各喺自己副露區附近浮實際
 // 加減幾多番 (例一台花: 收嗰家「一台花 +15」、其餘三家「-5」),
@@ -2230,9 +2244,13 @@ function placeFlash(pIdx,el){
   var meld=meldAreaRect(pIdx);
   if(!meld)return null;
   var tableW=tableEl.clientWidth,tableH=tableEl.clientHeight;
-  // 預留位計埋放大動畫 (scale 1.06)、文字陰影同 fade 時向上飄
-  // 嗰10px, 郁緊嗰陣都唔會掂到牌
-  var tw=el.offsetWidth*1.06+16,th=el.offsetHeight*1.06+24;
+  // 預留位計埋放大動畫 (一般 scale 1.06、天叮彈入略強 1.14)、
+  // 文字陰影/光暈 (天叮金暈、地叮紫暈預多24px) 同 fade 時向上
+  // 飄嗰10px, 郁緊嗰陣都唔會掂到牌
+  var peak=el.classList.contains('flash-tian-ding')?1.14:1.06;
+  var glow=(el.classList.contains('flash-tian-ding')||
+    el.classList.contains('flash-di-ding'))?24:0;
+  var tw=el.offsetWidth*peak+16+glow,th=el.offsetHeight*peak+24+glow;
   var obs=flashObstacles(el);
   var mcx=meld.x+meld.w/2,mcy=meld.y+meld.h/2;
   function search(obstacles,w,h){
@@ -2324,6 +2342,10 @@ function pumpFlash(pIdx){
   activeFlashes.push({pIdx:pIdx,el:el}); // render 後重新避位用
   var total=1300+350,holdAt=1300/total; // 停留1.3秒, 之後350ms fade out
   var reduced=reducedMotion();
+  // 天叮彈入幅度略強 (由細啲彈到大啲), 其餘浮字照舊;
+  // 減少動態就三種叮都同其他浮字一樣只淡入淡出, 唔縮放唔飄
+  var startScale=item.kind==='tian-ding'?.68:.78;
+  var peakScale=item.kind==='tian-ding'?1.14:1.06;
   if(el.animate){
     el.animate(reduced?[
       {opacity:0,offset:0},
@@ -2331,8 +2353,8 @@ function pumpFlash(pIdx){
       {opacity:1,offset:holdAt},
       {opacity:0,offset:1}
     ]:[
-      {opacity:0,transform:'translate(-50%,-50%) scale(.78)',offset:0},
-      {opacity:1,transform:'translate(-50%,-50%) scale(1.06)',offset:Math.min(0.14,holdAt)},
+      {opacity:0,transform:'translate(-50%,-50%) scale('+startScale+')',offset:0},
+      {opacity:1,transform:'translate(-50%,-50%) scale('+peakScale+')',offset:Math.min(0.14,holdAt)},
       {opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:Math.min(0.24,holdAt)},
       {opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:holdAt},
       {opacity:0,transform:'translate(-50%,calc(-50% - 10px)) scale(1.02)',offset:1}
@@ -2581,7 +2603,7 @@ function freshGameState(handNo,wall,phase,aiLevels){
   return {
     players:NAMES.map(function(){return{
       hand:[],melds:[],flowers:[],discards:[],discardDing:[],score:0,
-      ding:null,dingAt:-99,passWin:false,passPung:[],discardedThisRound:[],noDiscard:[],qiHu:false,taiHua:false,drawnTile:null,lastDrawn:null,
+      ding:null,dingAt:-99,waitingAtStart:false,passWin:false,passPung:[],discardedThisRound:[],noDiscard:[],qiHu:false,taiHua:false,drawnTile:null,lastDrawn:null,
       lossStreak:{},surrenderNext:{}
     };}),
     debt:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], // debt[a][b]=a欠b
@@ -2703,7 +2725,7 @@ function startHand(){
   for(var j=wall.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1));var tmp=wall[j];wall[j]=wall[r];wall[r]=tmp;}
   G.wall=wall;
   G.players.forEach(function(p){
-    p.hand=[];p.melds=[];p.flowers=[];p.discards=[];p.discardDing=[];p.ding=null;p.passWin=false;p.passPung=[];p.discardedThisRound=[];p.noDiscard=[];p.qiHu=false;p.taiHua=false;p.drawnTile=null;p.lastDrawn=null;
+    p.hand=[];p.melds=[];p.flowers=[];p.discards=[];p.discardDing=[];p.ding=null;p.dingAt=-99;p.waitingAtStart=false;p.passWin=false;p.passPung=[];p.discardedThisRound=[];p.noDiscard=[];p.qiHu=false;p.taiHua=false;p.drawnTile=null;p.lastDrawn=null;
   });
   // 擲骰: 連骰/圍骰; 結果存起成局顯示喺中央面板右邊 (跟擲出次序, 唔排序)
   var dice=[1,2,3].map(function(){return 1+Math.floor(Math.random()*6);});
@@ -3440,7 +3462,6 @@ function aiDanger(tile,pIdx,level,visible,threats){
 // 高級後期受威脅時連向聽差一級的安全牌都入圍比較,
 // 容許棄糊防守; 最安全的一隻永遠入圍。
 function aiDiscardCandidates(pIdx,hand,melds,level,forbidden){
-  var p=G.players[pIdx];
   var visible=aiVisibleCounts(pIdx);
   var threats=aiThreats(pIdx,level);
   var maxThreat=threats.reduce(function(a,t){return Math.max(a,t.threat);},0);
@@ -3850,12 +3871,22 @@ function aiTurn(pIdx){
 }
 function declareDing(pIdx){
   var p=G.players[pIdx];
-  var firstTurn=G.discardCount<4&&p.discards.length===0;
+  if(p.ding)return; // 已叮唔重複宣告/出浮字; 恢復牌局直接還原 p.ding 唔經呢度, 唔會重播
+  // 天叮/地叮必定門清: 第一巡先上/碰再叮已經唔係門清, 只計普通叮;
+  // 淨係槓副露仍屬門清, 照舊可以天叮/地叮 (見 isMenqing)
+  var firstTurn=G.discardCount<4&&p.discards.length===0&&menqingOf(p);
   if(firstTurn&&p.waitingAtStart)p.ding='tianDing';
   else if(firstTurn)p.ding='diDing';
   else p.ding='ding';
   p.dingAt=G.discardCount;
   log(NAMES[pIdx]+' 叮！'+(p.ding==='tianDing'?'（天叮）':p.ding==='diDing'?'（地叮）':''));
+  // 專屬浮字 (玩家/AI/自動摸切叮都經呢度, 宣告嗰刻喺該座位出):
+  // 叮紫色同碰槓大小、地叮深紫略大加紫暈、天叮亮紫再大加金暈;
+  // 沿用 flashText 彈入、停留1.3秒、向上飄淡出、避牌定位同
+  // 同家排隊, pointer-events:none 唔阻㩒牌
+  flashText(pIdx,
+    p.ding==='tianDing'?'天叮！':p.ding==='diDing'?'地叮！':'叮！',
+    p.ding==='tianDing'?'tian-ding':p.ding==='diDing'?'di-ding':'ding');
 }
 function chooseDiscard(pIdx){
   var p=G.players[pIdx];
