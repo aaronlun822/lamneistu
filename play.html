@@ -36,6 +36,8 @@
         --btn-bg: #26292e;
         --btn-bg-hover: #33373e;
         --btn-border: rgba(244, 241, 232, 0.2);
+        --score-pos: #57c785;
+        --score-neg: #f0766a;
         --shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
       }
       @media (prefers-color-scheme: light) {
@@ -54,6 +56,8 @@
           --btn-bg: #f7f7f8;
           --btn-bg-hover: #e9eaec;
           --btn-border: #bfc1c5;
+          --score-pos: #1e7a46;
+          --score-neg: #c0392b;
           --shadow: 0 14px 34px rgba(18, 20, 23, 0.22);
         }
       }
@@ -196,7 +200,8 @@
       }
       .action-btn:focus-visible,
       .fan-close:focus-visible,
-      .fan-row-btn:focus-visible {
+      .fan-row-btn:focus-visible,
+      .ai-level-option:focus-visible {
         outline: 2px solid var(--gold);
         outline-offset: 2px;
       }
@@ -969,7 +974,8 @@
         flex: none;
         filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
       }
-      .die svg {
+      .die svg,
+      .tile svg {
         display: block;
         width: 100%;
         height: 100%;
@@ -1384,11 +1390,6 @@
         min-width: 0;
         min-height: 0;
       }
-      .tile svg {
-        display: block;
-        width: 100%;
-        height: 100%;
-      }
       .tile.small {
         width: var(--meld-w);
         height: var(--meld-h);
@@ -1717,7 +1718,8 @@
         border-bottom: 1px solid var(--line);
         padding: 14px 18px 10px;
       }
-      .fan-head-row {
+      .fan-head-row,
+      .final-row-head {
         display: flex;
         align-items: center;
         gap: 10px;
@@ -1967,10 +1969,6 @@
       }
       .ai-level-option:hover {
         border-color: var(--gold);
-      }
-      .ai-level-option:focus-visible {
-        outline: 2px solid var(--gold);
-        outline-offset: 2px;
       }
       .ai-level-option[aria-checked='true'] {
         border-color: var(--gold);
@@ -2263,48 +2261,15 @@
         color: var(--ink-dim);
         line-height: 1.65;
       }
-      .final-champion {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 6px 14px;
-        padding: 14px 16px;
-        margin: 4px 0 14px;
-        border-radius: 16px;
-        background: var(--gold-soft);
-        border: 1px solid var(--gold-line);
-      }
-      .final-champion-label {
-        font-size: 0.9em;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        color: var(--ink-dim);
-      }
-      .final-champion-name {
-        font-size: 1.7em;
-        font-weight: 900;
-        line-height: 1.1;
-        color: var(--gold-text);
-      }
-      .final-champion-score {
-        margin-left: auto;
-        font-size: 1.35em;
-        font-weight: 900;
-        color: var(--gold-text);
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-      }
-      .final-subtitle {
-        margin: 0 0 14px;
-        color: var(--ink-dim);
-        line-height: 1.65;
-      }
       .final-rows {
         display: flex;
         flex-direction: column;
         gap: 8px;
       }
       .final-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
         padding: 10px 14px;
         border-radius: 14px;
         background: var(--card2);
@@ -2314,20 +2279,35 @@
         border-color: var(--gold-line);
         background: var(--gold-soft);
       }
-      .final-row-head {
-        display: flex;
-        align-items: baseline;
-        gap: 10px;
+      .final-main {
+        flex: 1 1 auto;
+        min-width: 0;
       }
       .final-rank {
         flex: none;
-        font-size: 0.88em;
-        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        font-size: 0.95em;
+        font-weight: 900;
+        line-height: 1;
         color: var(--ink-dim);
-        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
       }
-      .final-row.is-first .final-rank {
-        color: var(--gold-text);
+      .final-rank.rank-1 {
+        background: linear-gradient(180deg, #efd08d, var(--gold));
+        color: var(--gold-ink);
+      }
+      .final-rank.rank-2 {
+        background: linear-gradient(180deg, #e8eaed, #b9bec6);
+        color: #23262b;
+      }
+      .final-rank.rank-3 {
+        background: linear-gradient(180deg, #e0a878, #b87333);
+        color: #2e1c0e;
       }
       .final-name {
         font-size: 1.12em;
@@ -2335,15 +2315,21 @@
         color: var(--ink);
       }
       .final-score {
+        flex: none;
+        align-self: center;
         margin-left: auto;
-        font-size: 1.18em;
+        font-size: 1.65em;
         font-weight: 900;
+        line-height: 1;
         color: var(--ink);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
-      .final-row.is-first .final-score {
-        color: var(--gold-text);
+      .final-score.is-pos {
+        color: var(--score-pos);
+      }
+      .final-score.is-neg {
+        color: var(--score-neg);
       }
       .final-stats {
         display: flex;
@@ -2366,22 +2352,7 @@
           font-size: calc(0.76rem * var(--inv-fit));
         }
         .modal-card:has(.final-rows) h2 {
-          margin-bottom: 4px;
-        }
-        .final-subtitle {
-          margin-bottom: 6px;
-          font-size: 0.92em;
-          line-height: 1.32;
-        }
-        .final-champion {
-          padding: 6px 14px;
-          margin-bottom: 6px;
-        }
-        .final-champion-name {
-          font-size: 1.35em;
-        }
-        .final-champion-score {
-          font-size: 1.15em;
+          margin-bottom: 8px;
         }
         .final-rows {
           gap: 5px;
@@ -3740,7 +3711,7 @@
         return (G && G.aiLevels && G.aiLevels[pIdx]) || 2;
       }
 
-      var GAME_VERSION = 'v0.9.9b';
+      var GAME_VERSION = 'v0.9.9c';
       var SAVE_STORAGE_KEY = 'gang-shi-tai-pai-save';
       var SAVE_VERSION = 1;
       var resumeState = null;
@@ -8094,38 +8065,11 @@
       }
       function showFinalSettlement(kind) {
         var rows = finalStandings();
-        var champions = rows.filter(function (r) {
-          return r.rank === 1;
-        });
         var isMid = kind === 'midFinal';
-        var subtitle = isMid
-          ? '打到' +
-            WINDCH[G.earlyEnd.roundWind] +
-            '圈第' +
-            G.earlyEnd.handNo +
-            '局' +
-            (G.earlyEnd.voidedHand
-              ? '，未完成的一局已作廢，本局即時獎罰' +
-                (G.earlyEnd.refundLimited ? '已按現有紀錄退還' : '已全部退還，獎罰次數亦已扣回')
-              : '，本局已完成並照常計算') +
-            '；所有未結算拉劈已結算入四家總分。'
-          : '東南西北四圈完成；所有未結算拉劈已結算入四家總分。';
         var html =
           '<h2>' +
           (isMid ? '中途結束結算' : '完場結算') +
-          '</h2><p class="final-subtitle">' +
-          subtitle +
-          '</p>' +
-          '<div class="final-champion"><span class="final-champion-label">第一名</span>' +
-          '<span class="final-champion-name">' +
-          champions
-            .map(function (r) {
-              return NAMES[r.seat];
-            })
-            .join('、') +
-          '</span><span class="final-champion-score">' +
-          signedFan(champions[0].score) +
-          ' 番</span></div>' +
+          '</h2>' +
           '<div class="final-rows">' +
           rows
             .map(function (r) {
@@ -8133,13 +8077,13 @@
               return (
                 '<div class="final-row' +
                 (r.rank === 1 ? ' is-first' : '') +
-                '"><div class="final-row-head"><span class="final-rank">第' +
+                '"><div class="final-main"><div class="final-row-head"><span class="final-rank rank-' +
                 r.rank +
-                '名</span><span class="final-name">' +
+                '">' +
+                r.rank +
+                '</span><span class="final-name">' +
                 NAMES[r.seat] +
-                '</span><span class="final-score">' +
-                signedFan(r.score) +
-                ' 番</span></div>' +
+                '</span></div>' +
                 '<div class="final-stats"><span>食糊 <b>' +
                 s.wins +
                 '</b></span><span>自摸 <b>' +
@@ -8150,7 +8094,12 @@
                 s.bonusPenalty +
                 '</b></span><span>最高連莊 <b>' +
                 s.maxStreak +
-                '</b></span></div></div>'
+                '</b></span></div></div>' +
+                '<span class="final-score' +
+                (r.score > 0 ? ' is-pos' : r.score < 0 ? ' is-neg' : '') +
+                '">' +
+                signedFan(r.score) +
+                '</span></div>'
               );
             })
             .join('') +
@@ -9569,29 +9518,11 @@
       function confirmNewGame() {
         if (!G || G.phase === 'setup' || G.handNo < 1 || G.matchEnd) return;
         if (!document.getElementById('modal').hidden) return;
-        var debtTotal = 0;
-        for (var a = 0; a < 4; a++) for (var b = 0; b < 4; b++) debtTotal += G.debt[a][b];
-        var ledger = G.handOver ? null : ensureHandInstantLedger();
+        if (!G.handOver) ensureHandInstantLedger();
         var where = WINDCH[G.roundWind] + '圈第' + G.handNo + '局';
-        var debtText =
-          debtTotal > 0
-            ? '其後未結算拉劈共 ' + fmt(debtTotal) + ' 番，將全部結算入四家總分'
-            : '其後將結算所有未結算拉劈入四家總分（現在沒有未結算拉劈）';
         var html = G.handOver
-          ? '<h2>結束並結算？</h2><p>現在是' +
-            where +
-            '，本局已經完成。確認結束後，本局會照常計算，不會退還本局即時獎罰；' +
-            debtText +
-            '，然後進入中途結束結算畫面。結算畫面只可開新局，無法返回本場牌局。</p>'
-          : '<h2>結束並結算？</h2><p>現在是' +
-            where +
-            '，本局尚未完成。確認結束後，本局將作廢，本局所有即時獎罰分數將退還，獎罰次數亦會扣回，' +
-            '不計算本局食糊、自摸及出統；之前已完成牌局的分數、拉劈及統計會保留。' +
-            debtText +
-            '，然後進入中途結束結算畫面。結算畫面只可開新局，無法返回本場牌局。</p>' +
-            (ledger && !ledger.tracked
-              ? '<p>此保存紀錄缺少本局完整的即時獎罰追蹤資料，確認後只能按現有紀錄退還可辨認的部分。</p>'
-              : '');
+          ? '<h2>結束並結算？</h2><p>現在是' + where + '，確定要提早結束？</p>'
+          : '<h2>結束並結算？</h2><p>本局尚未完成。確認結束後，本局將作廢，本局所有獎罰將退還。</p>';
         endConfirmOpen = true;
         showModal(html, [
           { label: '取消', primary: true, fn: hideModal },
