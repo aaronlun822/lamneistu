@@ -4961,7 +4961,7 @@
         return (G && G.aiLevels && G.aiLevels[pIdx]) || 2;
       }
 
-      var GAME_VERSION = 'v0.9.9k';
+      var GAME_VERSION = 'v0.9.9l';
       var SAVE_STORAGE_KEY = 'gang-shi-tai-pai-save';
       var SAVE_VERSION = 1;
       var resumeState = null;
@@ -9823,7 +9823,7 @@
           var meldRowHTML =
             p.melds
               .map(function (m, mi) {
-                return meldHTML(m, 0, r.winner, mi);
+                return meldHTML(m, 0, r.winner, mi, false);
               })
               .join('') +
             (p.flowers.length
@@ -9949,7 +9949,7 @@
       function rotCls(rot) {
         return rot ? ' rot' + rot : '';
       }
-      function meldHTML(m, rot, owner, meldIdx) {
+      function meldHTML(m, rot, owner, meldIdx, showDingFrame) {
         var tiles;
         if (m.kind === 'seq') {
           tiles = [m.tile, m.tile + 1, m.tile + 2];
@@ -9963,8 +9963,7 @@
         else tiles = [m.tile, m.tile, m.tile, m.tile];
 
         var isDark = m.kind === 'kong' && m.kongType === 'dark';
-        var canSeeDark = owner === 0 || !!G.players[0].ding;
-        var faceCount = !isDark || G.handOver ? tiles.length : canSeeDark ? 1 : 0;
+        var faceCount = !isDark ? tiles.length : G.handOver || owner === 0 || G.players[0].ding ? 1 : 0;
         return (
           '<span class="meld"' +
           (meldIdx !== undefined ? ' data-meld-index="' + meldIdx + '"' : '') +
@@ -9975,7 +9974,7 @@
               if (idx < tiles.length - faceCount)
                 return '<span class="tile small tile-back' + rotCls(rot) + '" aria-hidden="true"></span>';
               var frameCls =
-                m.dingClaim && idx === 1
+                showDingFrame !== false && m.dingClaim && idx === 1
                   ? ' ding-claim-' + (m.dingClaim === 'tianDing' ? 'tian-ding' : m.dingClaim === 'diDing' ? 'di-ding' : 'ding')
                   : '';
               var html = tileHTML(t, 'small' + rotCls(rot) + frameCls);
@@ -10023,7 +10022,8 @@
 
       function displayWaits(pIdx) {
         var p = G.players[pIdx];
-        if (p.qiHu || G.handOver) return [];
+        if (p.qiHu) return [];
+        if (G.handOver && winRevealFor(pIdx)) return [];
 
         if (pIdx === 0 && G.selected && G.phase === 'humanDiscard' && p.hand.length % 3 === 2) {
           var selRest = p.hand.slice(),
@@ -10079,7 +10079,7 @@
           '</div>';
 
         var waitsBlock = '';
-        if (G.players[0].ding) {
+        if (G.players[0].ding || G.handOver) {
           var oppWaits = displayWaits(i);
           if (oppWaits.length) {
             waitsBlock =
