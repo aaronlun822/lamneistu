@@ -393,7 +393,7 @@
           inset 0 0 0 5px rgba(0, 0, 0, 0.16),
           inset 0 1px 0 rgba(255, 255, 255, 0.1),
           inset 0 0 70px rgba(0, 0, 0, 0.34);
-        grid-template-columns: 16cqw 1fr 1fr 1fr 16cqw;
+        grid-template-columns: 18.5cqw 1fr 1fr 1fr 18.5cqw;
 
         grid-template-rows: auto minmax(0, 1fr) auto;
         grid-template-areas:
@@ -444,9 +444,12 @@
 
       .seat-top {
         grid-area: seatT;
-        display: flex;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
         align-items: center;
-        gap: 10px;
+        column-gap: 10px;
+        row-gap: 2px;
         --opp-w: calc(var(--meld-w) * 0.78);
       }
       .seat-left {
@@ -459,6 +462,15 @@
       .seat-right {
         display: flex;
         flex-direction: column;
+        z-index: 4;
+      }
+      .seat-left .seat-headwrap,
+      .seat-left .opp-main {
+        margin-left: calc(var(--meld-h) + 12px);
+      }
+      .seat-right .seat-headwrap,
+      .seat-right .opp-main {
+        margin-right: calc(var(--meld-h) + 12px);
       }
       .seat-headwrap {
         flex: none;
@@ -730,11 +742,16 @@
         min-height: 0;
       }
       .seat-top .opp-main {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 4px;
+        display: contents;
+      }
+      .seat-top .opp-hand {
+        grid-column: 1;
+        grid-row: 1;
+        justify-content: center;
+      }
+      .seat-top .seat-headwrap {
+        grid-column: 2;
+        grid-row: 1;
       }
       .seat-left .opp-main,
       .seat-right .opp-main {
@@ -837,12 +854,15 @@
         width: calc(var(--meld-h) * 0.72);
         height: calc(var(--meld-w) * 0.72);
       }
+      .seat-top .seat-headwrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
       .seat-top .opp-waits {
         justify-content: flex-end;
-        flex-wrap: wrap;
-        margin-top: 4px;
-        max-width: min(300px, 44cqw);
-        margin-left: auto;
+        flex-wrap: nowrap;
+        max-width: none;
       }
       .seat-left .opp-waits,
       .seat-right .opp-waits {
@@ -861,7 +881,16 @@
       .seat-right .opp-waits {
         left: 6px;
       }
+      .seat-melds {
+        gap: 2px;
+        flex-wrap: nowrap;
+      }
+      .seat-melds > * {
+        flex: none;
+      }
       .seat-top .seat-melds {
+        grid-column: 1 / 3;
+        grid-row: 2;
         justify-content: center;
         max-width: 100%;
         min-height: calc(var(--meld-h) + 4px);
@@ -869,18 +898,20 @@
 
       .seat-left .seat-melds,
       .seat-right .seat-melds {
+        position: absolute;
+        top: 0;
+        height: 100%;
+        z-index: 2;
         flex-direction: column;
-        flex: none;
-        align-self: stretch;
         justify-content: center;
-        max-height: 100%;
       }
       .seat-left .seat-melds {
+        left: 5px;
         align-items: flex-start;
       }
       .seat-right .seat-melds {
+        right: 5px;
         flex-direction: column-reverse;
-        flex-wrap: wrap-reverse;
         align-items: flex-end;
       }
       .seat-left .meld {
@@ -892,7 +923,7 @@
       .seat-flowers {
         display: flex;
         flex-wrap: wrap;
-        gap: 2px;
+        gap: 1px;
       }
       .seat-left .seat-flowers {
         flex-direction: column;
@@ -904,7 +935,8 @@
         align-items: flex-end;
       }
       .seat-top .seat-flowers {
-        display: contents;
+        flex-wrap: nowrap;
+        align-items: center;
       }
 
       .center-zone {
@@ -1027,6 +1059,7 @@
         grid-area: self;
         min-width: 0;
         position: relative;
+        padding: 0 calc(var(--meld-h) + 12px);
         --actions-w: clamp(330px, 32.5cqw, 380px);
       }
 
@@ -1034,9 +1067,7 @@
         display: grid;
         align-items: center;
         column-gap: 12px;
-        grid-template-columns:
-          31cqw minmax(0, 1fr)
-          calc(var(--actions-w) + clamp(20px, 2.6cqw, 32px));
+        grid-template-columns: minmax(0, 18cqw) minmax(0, 1fr) auto;
         height: calc(var(--meld-h) + 26px);
       }
       .self-left {
@@ -1156,13 +1187,14 @@
       }
 
       .self-actions-reserve {
+        width: 0;
         min-width: 0;
         height: 1px;
       }
 
       #actions {
         position: absolute;
-        right: clamp(20px, 2.6cqw, 32px);
+        right: calc(var(--meld-h) + 12px);
         z-index: 6;
         bottom: calc(var(--hand-w) * 1.4 + 14px);
         display: flex;
@@ -1501,21 +1533,20 @@
         height: var(--opp-w);
       }
 
-      .seat-left .tile.small,
-      .seat-right .tile.small {
-        width: var(--meld-w);
-        height: calc(var(--meld-w) * 1.4 + 1.2px);
+      .seat-melds .tile.small {
+        width: calc(var(--meld-w) * var(--seat-meld-scale, 1));
+        height: calc(var(--meld-h) * var(--seat-meld-scale, 1));
       }
       .seat-left .tile.small.rot90,
       .seat-left .tile.small.rot270,
       .seat-right .tile.small.rot90,
       .seat-right .tile.small.rot270 {
-        width: calc(var(--meld-w) * 1.4 + 1.2px);
-        height: var(--meld-w);
+        width: calc(var(--meld-h) * var(--seat-meld-scale, 1));
+        height: calc(var(--meld-w) * var(--seat-meld-scale, 1));
       }
       .meld {
         display: inline-flex;
-        gap: 1.5px;
+        gap: 1px;
         background: rgba(0, 0, 0, 0.28);
         border: 1px solid rgba(244, 241, 232, 0.09);
         padding: 2px;
@@ -2608,7 +2639,7 @@
       }
       @container (max-width:760px) {
         .table {
-          grid-template-columns: 18cqw 1fr 1fr 1fr 18cqw;
+          grid-template-columns: 19cqw 1fr 1fr 1fr 19cqw;
         }
         .p-name {
           font-size: calc(0.85rem * var(--text-boost));
@@ -10145,7 +10176,7 @@
             horiz = i === 2;
 
           var main = hand.parentElement;
-          var avail = horiz ? main.clientWidth : main.clientHeight;
+          var avail = horiz ? hand.clientWidth : main.clientHeight;
           hand.style.removeProperty('--opp-w');
           hand.style.setProperty('--opp-gap', '2px');
           if (handsRevealed()) {
@@ -10233,7 +10264,60 @@
           el.style.setProperty('--wait-scale', Math.max(0.2, (budget - labelW) / scalable).toFixed(4));
       }
 
+      function fitSeatMelds() {
+        var stageRect = stageEl.getBoundingClientRect();
+        var scale =
+          (stageRect.width + stageRect.height) / Math.max(1, stageEl.offsetWidth + stageEl.offsetHeight);
+        var rotated = stageEl.offsetWidth > stageEl.offsetHeight && stageRect.width < stageRect.height;
+        var tableRect = tableEl.getBoundingClientRect();
+        [1, 2, 3].forEach(function (i) {
+          var seat = seatElOf(i);
+          var el = seat.querySelector('.seat-melds');
+          if (!el) return;
+          el.style.removeProperty('--seat-meld-scale');
+          var avail;
+          if (i === 2) {
+            var cs = getComputedStyle(seat);
+            avail = seat.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+          } else {
+            var seatRect = seat.getBoundingClientRect();
+            var top = rotated
+              ? (tableRect.right - seatRect.right) / scale + 2
+              : (tableRect.top - seatRect.top) / scale + 2;
+            var height = (rotated ? tableRect.width : tableRect.height) / scale - 4;
+            el.style.top = top.toFixed(1) + 'px';
+            el.style.height = Math.max(0, height).toFixed(1) + 'px';
+            avail = height;
+          }
+          if (!el.children.length || !(avail > 0)) return;
+          var gap = parseFloat(getComputedStyle(el).gap) || 0;
+          var fit = 1;
+          for (var pass = 0; pass < 3; pass++) {
+            var total = gap * (el.children.length - 1);
+            for (var c = 0; c < el.children.length; c++)
+              total += i === 2 ? el.children[c].offsetWidth : el.children[c].offsetHeight;
+            if (total <= avail + 0.5) break;
+            fit *= avail / total;
+            el.style.setProperty('--seat-meld-scale', fit.toFixed(4));
+          }
+        });
+      }
+
       function syncActionsReserve() {
+        var reserve = document.querySelector('.self-actions-reserve');
+        var actions = document.getElementById('actions');
+        var zone = document.querySelector('.self-zone');
+        if (reserve && actions && zone) {
+          var width = 0;
+          if (actions.children.length) {
+            var left = Infinity;
+            for (var c = 0; c < actions.children.length; c++)
+              left = Math.min(left, actions.children[c].offsetLeft);
+            var padRight = parseFloat(getComputedStyle(zone).paddingRight) || 0;
+            width = Math.max(0, zone.clientWidth - padRight - actions.offsetLeft - left);
+          }
+          reserve.style.width = width.toFixed(1) + 'px';
+        }
         fitSelfMelds();
         fitWaits();
       }
@@ -10465,6 +10549,7 @@
           }
         }
         syncActionsReserve();
+        fitSeatMelds();
         fitOppHands();
         fitSelfHandWin();
         applySelectionUI();
@@ -11187,6 +11272,7 @@
         window.addEventListener('resize', function () {
           if (G) {
             syncActionsReserve();
+            fitSeatMelds();
             fitOppHands();
             fitSelfHandWin();
           }
