@@ -464,14 +464,6 @@
         flex-direction: column;
         z-index: 4;
       }
-      .seat-left .seat-headwrap,
-      .seat-left .opp-main {
-        margin-left: calc(var(--meld-h) + 12px);
-      }
-      .seat-right .seat-headwrap,
-      .seat-right .opp-main {
-        margin-right: calc(var(--meld-h) + 12px);
-      }
       .seat-headwrap {
         flex: none;
       }
@@ -898,20 +890,19 @@
 
       .seat-left .seat-melds,
       .seat-right .seat-melds {
-        position: absolute;
-        top: 0;
-        height: 100%;
-        z-index: 2;
+        flex: none;
+        align-self: stretch;
         flex-direction: column;
         justify-content: center;
+        max-height: 100%;
       }
       .seat-left .seat-melds {
-        left: 5px;
+        flex-wrap: wrap;
         align-items: flex-start;
       }
       .seat-right .seat-melds {
-        right: 5px;
         flex-direction: column-reverse;
+        flex-wrap: wrap-reverse;
         align-items: flex-end;
       }
       .seat-left .meld {
@@ -1068,7 +1059,7 @@
         align-items: center;
         column-gap: 12px;
         grid-template-columns: minmax(0, 18cqw) minmax(0, 1fr) auto;
-        height: calc(var(--meld-h) + 26px);
+        height: calc(var(--meld-h) * 1.78 + 24px);
       }
       .self-left {
         display: flex;
@@ -1076,15 +1067,6 @@
         justify-content: center;
         gap: 2px;
         min-width: 0;
-        overflow: hidden;
-      }
-      .self-left-row {
-        display: flex;
-        flex-wrap: nowrap;
-        gap: 4px 10px;
-        align-items: center;
-        min-width: 0;
-        height: calc(var(--meld-h) * 0.85);
       }
       #self-info {
         display: flex;
@@ -1093,6 +1075,8 @@
         align-items: center;
         flex: 0 1 auto;
         min-width: 0;
+        max-width: 100%;
+        align-self: flex-start;
         overflow: hidden;
         white-space: nowrap;
         background: var(--panel);
@@ -1104,7 +1088,13 @@
         border-color: var(--gold);
         background: var(--panel-deep);
       }
+      #self-info .p-name,
+      #self-info .p-score,
+      #self-info .badge {
+        flex: none;
+      }
       #self-info .p-debt {
+        flex: 0 1 auto;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -1116,17 +1106,31 @@
         font-size: calc(0.92rem * var(--text-boost));
         line-height: 1.2;
         display: flex;
-        flex-wrap: nowrap;
-        gap: calc(3px * var(--wait-scale, 1));
+        flex-wrap: wrap;
+        gap: 3px;
         align-items: center;
+        align-content: flex-start;
         color: var(--table-ink);
+        flex: none;
+        min-height: calc(var(--meld-h) * 0.78);
+        position: relative;
+        z-index: 5;
+      }
+      #waits:not(:empty) {
+        background: var(--panel);
+        border: 1px solid var(--panel-line);
+        border-radius: 10px;
+        padding: 2px 6px;
+        margin: -3px -7px;
+      }
+      .waits-label {
         flex: none;
         white-space: nowrap;
       }
 
       #waits .tile.small {
-        width: calc(var(--meld-w) * 0.78 * var(--wait-scale, 1));
-        height: calc(var(--meld-h) * 0.78 * var(--wait-scale, 1));
+        width: calc(var(--meld-w) * 0.78);
+        height: calc(var(--meld-h) * 0.78);
         flex: none;
       }
       #hint {
@@ -2848,11 +2852,9 @@
           <div class="self-zone">
             <div class="self-top">
               <div class="self-left">
-                <div class="self-left-row">
-                  <div id="self-info"></div>
-                  <div id="waits"></div>
-                </div>
+                <div id="self-info"></div>
                 <div id="hint"></div>
+                <div id="waits"></div>
               </div>
               <div id="self-melds" aria-label="你的花與副露"></div>
               <div class="self-actions-reserve" aria-hidden="true"></div>
@@ -4992,7 +4994,7 @@
         return (G && G.aiLevels && G.aiLevels[pIdx]) || 2;
       }
 
-      var GAME_VERSION = 'v0.9.9l';
+      var GAME_VERSION = 'v0.9.9n';
       var SAVE_STORAGE_KEY = 'gang-shi-tai-pai-save';
       var SAVE_VERSION = 1;
       var resumeState = null;
@@ -8708,7 +8710,6 @@
           G.selected = { tile: tile, key: key };
           applySelectionUI();
           renderWaits();
-          fitWaits();
           saveGame();
           return;
         }
@@ -8864,7 +8865,6 @@
           G.selected = { tile: d.tile, key: d.key };
           applySelectionUI();
           renderWaits();
-          fitWaits();
           saveGame();
 
           if (d.touch) showDragPreview(d);
@@ -10228,79 +10228,24 @@
           el.style.setProperty('--self-meld-scale', ((avail - border - 1) / (total - border)).toFixed(4));
       }
 
-      function fitWaits() {
-        var el = document.getElementById('waits');
-        if (!el) return;
-        el.style.removeProperty('--wait-scale');
-        if (!el.children.length) return;
-        var row = el.parentElement,
-          info = document.getElementById('self-info');
-        if (!row || !info) return;
-
-        var cs = getComputedStyle(info);
-        var infoMin =
-          parseFloat(cs.paddingLeft) +
-          parseFloat(cs.paddingRight) +
-          parseFloat(cs.borderLeftWidth) +
-          parseFloat(cs.borderRightWidth);
-        var gap = parseFloat(cs.columnGap) || 0,
-          n = 0;
-        Array.prototype.forEach.call(info.children, function (c) {
-          if (c.classList.contains('p-debt')) return;
-          infoMin += c.offsetWidth;
-          n++;
-        });
-        if (n > 1) infoMin += gap * (n - 1);
-
-        var label = el.querySelector('.waits-label');
-        var labelW = label ? label.offsetWidth : 0,
-          tilesW = 0;
-        el.querySelectorAll('.tile').forEach(function (t) {
-          tilesW += t.offsetWidth;
-        });
-        var scalable = tilesW + 3 * (el.children.length - 1);
-        var budget = row.clientWidth - infoMin - 10;
-        if (scalable > 0 && labelW + scalable > budget)
-          el.style.setProperty('--wait-scale', Math.max(0.2, (budget - labelW) / scalable).toFixed(4));
-      }
-
       function fitSeatMelds() {
-        var stageRect = stageEl.getBoundingClientRect();
-        var scale =
-          (stageRect.width + stageRect.height) / Math.max(1, stageEl.offsetWidth + stageEl.offsetHeight);
-        var rotated = stageEl.offsetWidth > stageEl.offsetHeight && stageRect.width < stageRect.height;
-        var tableRect = tableEl.getBoundingClientRect();
-        [1, 2, 3].forEach(function (i) {
-          var seat = seatElOf(i);
-          var el = seat.querySelector('.seat-melds');
-          if (!el) return;
-          el.style.removeProperty('--seat-meld-scale');
-          var avail;
-          if (i === 2) {
-            var cs = getComputedStyle(seat);
-            avail = seat.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-          } else {
-            var seatRect = seat.getBoundingClientRect();
-            var top = rotated
-              ? (tableRect.right - seatRect.right) / scale + 2
-              : (tableRect.top - seatRect.top) / scale + 2;
-            var height = (rotated ? tableRect.width : tableRect.height) / scale - 4;
-            el.style.top = top.toFixed(1) + 'px';
-            el.style.height = Math.max(0, height).toFixed(1) + 'px';
-            avail = height;
-          }
-          if (!el.children.length || !(avail > 0)) return;
-          var gap = parseFloat(getComputedStyle(el).gap) || 0;
-          var fit = 1;
-          for (var pass = 0; pass < 3; pass++) {
-            var total = gap * (el.children.length - 1);
-            for (var c = 0; c < el.children.length; c++)
-              total += i === 2 ? el.children[c].offsetWidth : el.children[c].offsetHeight;
-            if (total <= avail + 0.5) break;
-            fit *= avail / total;
-            el.style.setProperty('--seat-meld-scale', fit.toFixed(4));
-          }
-        });
+        var seat = seatElOf(2);
+        var el = seat.querySelector('.seat-melds');
+        if (!el) return;
+        el.style.removeProperty('--seat-meld-scale');
+        if (!el.children.length) return;
+        var cs = getComputedStyle(seat);
+        var avail = seat.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        if (!(avail > 0)) return;
+        var gap = parseFloat(getComputedStyle(el).gap) || 0;
+        var fit = 1;
+        for (var pass = 0; pass < 3; pass++) {
+          var total = gap * (el.children.length - 1);
+          for (var c = 0; c < el.children.length; c++) total += el.children[c].offsetWidth;
+          if (total <= avail + 0.5) break;
+          fit *= avail / total;
+          el.style.setProperty('--seat-meld-scale', fit.toFixed(4));
+        }
       }
 
       function syncActionsReserve() {
@@ -10319,7 +10264,6 @@
           reserve.style.width = width.toFixed(1) + 'px';
         }
         fitSelfMelds();
-        fitWaits();
       }
       function poolHTML(i) {
         var p = G.players[i],
