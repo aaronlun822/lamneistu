@@ -2759,8 +2759,13 @@
       .name-input { width:100%; box-sizing:border-box; margin-top:12px; padding:12px; border-radius:10px; border:1px solid var(--gold-line); background:#17191d; color:#fff; font:inherit; font-size:1.1rem; }
       .edit-name-btn { border:0; background:transparent; color:var(--gold); font:inherit; font-weight:800; cursor:pointer; padding:2px 4px; }
       .center-board.lobby-room { z-index:3; pointer-events:auto; cursor:pointer; flex-direction:column; justify-content:center; gap:2px; width:min(calc(var(--pool-len) * 1.55), 92cqw); height:calc(var(--center-size) * 1.45); font:inherit; color:var(--table-ink); text-align:center; }
-      .room-link { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:calc(var(--center-size) * 0.27 * var(--text-boost)); font-weight:800; color:var(--gold-hi); line-height:1.15; }
+      .room-code { font-size:calc(var(--center-size) * 0.52 * var(--text-boost)); font-weight:900; letter-spacing:.14em; color:var(--gold-hi); line-height:1.1; }
       .room-copy-hint { font-size:calc(var(--center-size) * 0.2 * var(--text-boost)); font-weight:700; color:var(--table-ink); opacity:.78; line-height:1.1; }
+      .lobby-centre-actions { display:flex; gap:10px; align-items:center; justify-content:center; width:100%; padding:0 10px; box-sizing:border-box; }
+      .lobby-centre-btn { flex:1; min-height:44px; border:1px solid var(--gold-line); border-radius:12px; background:rgba(0,0,0,.38); color:var(--gold-hi); font:inherit; font-size:calc(var(--center-size) * 0.34 * var(--text-boost)); font-weight:900; cursor:pointer; }
+      .lobby-centre-btn:disabled { opacity:.55; cursor:default; }
+      .room-code-input { flex:1.6; min-width:0; min-height:44px; box-sizing:border-box; padding:6px 10px; border:1px solid var(--gold-line); border-radius:12px; background:#17191d; color:#fff; font:inherit; font-size:calc(var(--center-size) * 0.34 * var(--text-boost)); font-weight:800; letter-spacing:.12em; text-transform:uppercase; text-align:center; }
+      .lobby-centre-error { font-size:calc(var(--center-size) * 0.2 * var(--text-boost)); font-weight:700; color:#ffb4a2; line-height:1.15; padding:0 8px; }
     </style>
   </head>
   <body>
@@ -4889,10 +4894,11 @@
           });
         });
       }
-      function playVoiceCall(pIdx, call) {
+      function playVoiceCall(pIdx, call, voiceOverride, skipEmit) {
+        if (!skipEmit && typeof online !== 'undefined' && online.hostGame) emitOnlineEvent('voice', { seat: pIdx, call: call, voice: SEAT_VOICES[pIdx] || 'female' });
         if (!soundReady()) return;
         loadVoiceBuffers();
-        var voice = SEAT_VOICES[pIdx] || 'female';
+        var voice = voiceOverride || SEAT_VOICES[pIdx] || 'female';
         var buf = voiceBuffers[voice] && voiceBuffers[voice][call];
         if (buf) playAudioBuffer(buf);
       }
@@ -4910,7 +4916,7 @@
           }
         );
       }
-      function playDiscardSound() {
+      function playDiscardSound(skipEmit) {
         if (!soundReady()) return;
         if (!discardBuffer) {
           loadDiscardBuffer();
@@ -5059,7 +5065,7 @@
       var SUPABASE_URL = 'https://epzmtvudowobksresvue.supabase.co';
       var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwem10dnVkb3dvYmtzcmVzdnVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg4MTY2ODYsImV4cCI6MjExNDM5MjY4Nn0.clwRiCtbN33HO7k-AAig20dOxqRIZ5w-mv8bx_p23rs';
       var SUPABASE_SESSION_KEY = 'gang-shi-tai-pai-supabase-session';
-      var online = { code: '', isHost: false, mySeat: null, seats: null, status: '', error: '', busy: false, pollTimer: null, startedNotified: false, pendingJoinSeat: null, pendingCopy: false, initDone: false, lastStateJson: '', gameActive:false, hostGame:false, guestGame:false, humanSeats:[0], prompts:{}, promptSeq:0, viewSeq:0, guestSeq:0, guestPrompt:null, guestDingArmed:false, guestModalPromptId:0, endDesc:null, endSeq:0, guestEndSeq:0, lastActionId:0, actionTimer:null, viewTimer:null, publishTimer:null, publishing:false, publishQueued:false, dingArmedBySeat:{}, diDingPassedBySeat:{}, rtSocket:null, rtCode:'', rtJoined:false, rtRef:0, rtHeartbeat:null, rtReconnect:null, rtConnecting:false, actionPolling:false, viewPolling:false };
+      var online = { code: '', isHost: false, mySeat: null, seats: null, status: '', error: '', busy: false, pollTimer: null, startedNotified: false, pendingJoinSeat: null, pendingCopy: false, pendingCreate: false, pendingJoinCode: '', joinMode: false, joinCodeInput: '', initDone: false, lastStateJson: '', gameActive:false, hostGame:false, guestGame:false, humanSeats:[0], prompts:{}, promptSeq:0, viewSeq:0, guestSeq:0, guestPrompt:null, guestDingArmed:false, guestModalPromptId:0, endDesc:null, endSeq:0, guestEndSeq:0, lastActionId:0, actionTimer:null, viewTimer:null, publishTimer:null, publishing:false, publishQueued:false, dingArmedBySeat:{}, diDingPassedBySeat:{}, eventSeq:0, events:[], guestEventSeq:null, rtSocket:null, rtCode:'', rtJoined:false, rtRef:0, rtHeartbeat:null, rtReconnect:null, rtConnecting:false, actionPolling:false, viewPolling:false };
       try { var roomParam = new URLSearchParams(window.location.search).get('room') || ''; if (/^[A-Za-z0-9]{4,16}$/.test(roomParam)) online.code = roomParam.toUpperCase(); } catch (e) {}
       var currentRoomCode = online.code;
       function onlineActive() { return !!online.code && !!online.seats; }
@@ -5187,9 +5193,9 @@
         });
       }
       function initOnlineLobby() { if (online.initDone || !online.code) return; online.initDone = true; fetchRoom(); }
-      function resetOnlineLobby() { stopPolling(); stopRealtime(); stopOnlineGame(); NAMES = ['你', '下家', '對家', '上家']; online.code = ''; online.isHost = false; online.mySeat = null; online.seats = null; online.status = ''; online.error = ''; online.startedNotified = false; online.pendingJoinSeat = null; online.pendingCopy = false; online.initDone = false; online.lastStateJson = ''; setRoomUrl(''); }
+      function resetOnlineLobby() { stopPolling(); stopRealtime(); stopOnlineGame(); NAMES = ['你', '下家', '對家', '上家']; online.code = ''; online.isHost = false; online.mySeat = null; online.seats = null; online.status = ''; online.error = ''; online.startedNotified = false; online.pendingJoinSeat = null; online.pendingCopy = false; online.pendingCreate = false; online.pendingJoinCode = ''; online.joinMode = false; online.joinCodeInput = ''; online.initDone = false; online.lastStateJson = ''; setRoomUrl(''); }
       function createOnlineRoom() {
-        if (!playerName) { online.pendingCopy = true; showNamePrompt(false); return Promise.resolve(false); }
+        if (!playerName) { online.pendingCreate = true; showNamePrompt(false); return Promise.resolve(false); }
         online.busy = true;
         return rpc('mj_create_room', { p_nickname: playerName }).then(function (state) {
           applyRoomState(state);
@@ -5200,7 +5206,7 @@
       }
       function copyText(link) {
         var hint = document.querySelector('.room-copy-hint');
-        function done(ok) { if (!hint) return; hint.textContent = ok ? '已複製' : '複製失敗，請手動複製連結'; window.setTimeout(function () { if (hint.isConnected) hint.textContent = '按一下複製'; }, 1800); }
+        function done(ok) { if (!hint) return; hint.textContent = ok ? '已複製' : '複製失敗，請手動複製連結'; window.setTimeout(function () { if (hint.isConnected) hint.textContent = '按一下複製連結'; }, 1800); }
         function fallback() { var ta = document.createElement('textarea'); ta.value = link; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); done(ok); }
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(function () { done(true); }, fallback);
         else fallback();
@@ -5211,6 +5217,26 @@
         var hint = document.querySelector('.room-copy-hint');
         if (hint) hint.textContent = '正在建立房間…';
         createOnlineRoom().then(function (ok) { if (ok) copyText(roomLink()); else if (hint && hint.isConnected) hint.textContent = online.error || '連線失敗，請再試'; });
+      }
+      function openRoom() {
+        if (online.busy || online.code) return;
+        online.error = ''; online.joinMode = false;
+        createOnlineRoom().then(function () { Renderer.render(); });
+        Renderer.render();
+      }
+      function joinRoomByCode(raw) {
+        var code = String(raw || '').trim().toUpperCase();
+        online.joinCodeInput = code;
+        if (!/^[A-Z0-9]{8}$/.test(code)) { online.error = '請輸入8位房間碼'; Renderer.render(); var inp = document.getElementById('room-code-input'); if (inp) inp.focus(); return; }
+        if (!playerName) { online.pendingJoinCode = code; showNamePrompt(false); return; }
+        online.error = ''; online.busy = true; Renderer.render();
+        online.code = code; online.seats = null; online.mySeat = null; online.isHost = false; online.initDone = true; online.lastStateJson = '';
+        fetchRoom().then(function (ok) {
+          online.busy = false;
+          if (ok) { online.joinMode = false; online.joinCodeInput = ''; }
+          else { online.joinMode = true; }
+          Renderer.render();
+        });
       }
       function joinOnlineSeat(serverSeat) {
         if (!playerName) { online.pendingJoinSeat = serverSeat; showNamePrompt(false); return; }
@@ -5242,7 +5268,7 @@
         if (online.publishTimer) window.clearTimeout(online.publishTimer);
         online.actionTimer = null; online.viewTimer = null; online.publishTimer = null; online.actionPolling = false; online.viewPolling = false; online.publishing = false; online.publishQueued = false;
         online.gameActive = false; online.hostGame = false; online.guestGame = false;
-        online.prompts = {}; online.guestPrompt = null; online.endDesc = null; online.lastActionId = 0;
+        online.prompts = {}; online.guestPrompt = null; online.endDesc = null; online.lastActionId = 0; online.events = []; online.guestEventSeq = null;
       }
       function onlineLevels() {
         return [0, 1, 2, 3].map(function (i) {
@@ -5255,7 +5281,7 @@
         stopPolling();
         online.gameActive = true; online.hostGame = true; online.guestGame = false;
         online.humanSeats = online.seats.filter(function (x) { return x.kind === 'human'; }).map(function (x) { return x.seat; });
-        online.prompts = {}; online.endDesc = null; online.lastActionId = 0; online.dingArmedBySeat = {}; online.diDingPassedBySeat = {};
+        online.prompts = {}; online.endDesc = null; online.lastActionId = 0; online.dingArmedBySeat = {}; online.diDingPassedBySeat = {}; online.eventSeq = 0; online.events = [];
         setOnlineNames(0);
         clearSavedGame();
         GameController.dispatch({ type: 'newGame', mode: onlineLevels() });
@@ -5266,7 +5292,7 @@
         stopPolling();
         online.gameActive = true; online.guestGame = true; online.hostGame = false;
         online.humanSeats = online.seats.filter(function (x) { return x.kind === 'human'; }).map(function (x) { return x.seat; });
-        setOnlineNames(online.mySeat || 0);
+        setOnlineNames(online.mySeat || 0); online.guestEventSeq = null;
         clearSavedGame();
         setHint('房主已開始，正在同步牌局…');
         startRealtime(); pollGuestView();
@@ -5276,6 +5302,52 @@
       function rotArr(arr, base) { return [0, 1, 2, 3].map(function (i) { return arr ? arr[(base + i) % 4] : null; }); }
       function rotMatrix(m, base) { return [0, 1, 2, 3].map(function (i) { return [0, 1, 2, 3].map(function (j) { return m[(base + i) % 4][(base + j) % 4]; }); }); }
       function rotKeyMap(o, base) { var out = {}; Object.keys(o || {}).forEach(function (k) { out[rotSeat(+k, base)] = o[k]; }); return out; }
+
+      function emitOnlineEvent(type, data) {
+        if (!online.hostGame) return;
+        var ev = Object.assign({ id: ++online.eventSeq, at: Date.now(), type: type }, data || {});
+        online.events.push(ev);
+        online.events = online.events.filter(function (x) { return ev.at - x.at < 30000; }).slice(-60);
+        schedulePublishViews();
+      }
+      function rotateOnlineEvent(ev, base) {
+        var out = cloneJSON(ev);
+        if (out.seat !== null && out.seat !== undefined) out.seat = rotSeat(out.seat, base);
+        if (out.from !== null && out.from !== undefined) out.from = rotSeat(out.from, base);
+        if (out.winners) out.winners = out.winners.map(function (w) { return rotSeat(w, base); });
+        return out;
+      }
+      function guestEventSource(ev) {
+        if (ev.sourceKind === 'pool') {
+          var pool = poolElOf(ev.from), rect = layoutRect(pool);
+          if (!rect) return null;
+          var size = Math.max(18, Math.min(rect.w, rect.h) / 3);
+          return { rect: { x: rect.x + rect.w / 2 - size / 2, y: rect.y + rect.h / 2 - size / 2, w: size, h: size * 1.35 }, rot: SEAT_ROT[ev.from] };
+        }
+        if (ev.sourceKind === 'meld') return captureMeldTile(ev.from, ev.tile);
+        return captureHandTile(ev.seat, ev.tile);
+      }
+      function consumeGuestEvents(events) {
+        events = events || [];
+        var maxId = events.reduce(function (m, ev) { return Math.max(m, ev.id || 0); }, 0);
+        if (online.guestEventSeq === null) { online.guestEventSeq = maxId; return; }
+        events.filter(function (ev) { return ev.id > online.guestEventSeq; }).sort(function (a, b) { return a.id - b.id; }).forEach(function (ev) {
+          online.guestEventSeq = ev.id;
+          if (Date.now() - (ev.at || 0) > 15000) return;
+          if (ev.type === 'flash') flashText(ev.seat, ev.text, ev.kind, true);
+          else if (ev.type === 'voice') playVoiceCall(ev.seat, ev.call, ev.voice, true);
+          else if (ev.type === 'discard') {
+            playDiscardSound(true);
+            var pool = poolElOf(ev.seat), dest = pool && pool.children.length ? pool.children[pool.children.length - 1] : null;
+            if (dest) flyTileTo(ev.tile, guestEventSource(ev), dest, SEAT_ROT[ev.seat], 'pool:' + ev.seat + ':' + (pool.children.length - 1));
+          } else if (ev.type === 'meld') meldFeedback(ev.seat, ev.meldIndex, ev.tile, guestEventSource(ev), ev.destTileIdx, ev.faceDown, true);
+          else if (ev.type === 'win') winFeedback(ev.winners, ev.tile, ev.winners.map(function () { return guestEventSource(ev); }), true);
+          else if (ev.type === 'flower') {
+            var box = meldBoxOf(ev.seat);
+            if (box) flyTileTo(ev.tile, guestEventSource(Object.assign({}, ev, { sourceKind: 'pool', from: ev.seat })), box, SEAT_ROT[ev.seat], null);
+          }
+        });
+      }
       function makeView(seat) {
         var base = seat, reveal = !!(G.players[seat].ding || G.handOver);
         var state = cloneJSON(G);
@@ -5318,7 +5390,8 @@
           state.handInstant.bonusPenaltyDelta = rotArr(state.handInstant.bonusPenaltyDelta, base);
         }
         var names = [0, 1, 2, 3].map(function (i) { return seatNickname((base + i) % 4); });
-        return { seq: online.viewSeq, seat: seat, names: names, state: state, prompt: online.prompts[seat] || null, endDesc: endDescForSeat(seat), hint: online.prompts[seat] ? online.prompts[seat].hint || '' : '' };
+        var events = online.events.map(function (ev) { var out = rotateOnlineEvent(ev, base); if (out.faceDown && (reveal || seat === ev.seat)) out.faceDown = false; else if (out.faceDown) out.tile = 0; return out; });
+        return { seq: online.viewSeq, seat: seat, names: names, state: state, prompt: online.prompts[seat] || null, endDesc: endDescForSeat(seat), hint: online.prompts[seat] ? online.prompts[seat].hint || '' : '', events: events };
       }
       function schedulePublishViews() {
         if (!online.hostGame || !G || G.phase === 'setup') return;
@@ -5389,6 +5462,7 @@
         Renderer.renderLog();
         Renderer.render();
         renderGuestPrompt();
+        consumeGuestEvents(view.events);
       }
       function guestActionButton(label, action, primary) {
         return { label: label, primary: !!primary, fn: function () { sendGuestAction(action); } };
@@ -5579,7 +5653,7 @@
         return (G && G.aiLevels && G.aiLevels[pIdx]) || 2;
       }
 
-      var GAME_VERSION = 'v0.9.9x';
+      var GAME_VERSION = 'v0.9.9z';
       var SAVE_STORAGE_KEY = 'gang-shi-tai-pai-save';
       var SAVE_VERSION = 1;
       var resumeState = null;
@@ -6855,7 +6929,8 @@
           }
         });
       }
-      function flashText(pIdx, text, kind) {
+      function flashText(pIdx, text, kind, skipEmit) {
+        if (!skipEmit && typeof online !== 'undefined' && online.hostGame) emitOnlineEvent('flash', { seat: pIdx, text: text, kind: kind });
         flashQueues[pIdx].push({ text: text, kind: kind });
         pumpFlash(pIdx);
       }
@@ -7030,7 +7105,7 @@
 
         holder.innerHTML = faceDown
           ? '<span class="tile small tile-back' + rotCls(src.rot) + '" aria-hidden="true"></span>'
-          : tileHTML(tile, 'small' + rotCls(src.rot));
+          : typeof tile === 'string' && /^[fh][1-4]$/.test(tile) ? flowerHTML(tile, 'small' + rotCls(src.rot)) : tileHTML(tile, 'small' + rotCls(src.rot));
         var el = holder.firstChild;
         el.className += ' fly-tile';
         el.setAttribute('aria-hidden', 'true');
@@ -7085,7 +7160,8 @@
         return true;
       }
 
-      function meldFeedback(pIdx, meldIndex, tile, src, destTileIdx, faceDown) {
+      function meldFeedback(pIdx, meldIndex, tile, src, destTileIdx, faceDown, skipEmit, sourceKind, from) {
+        if (!skipEmit && typeof online !== 'undefined' && online.hostGame) emitOnlineEvent('meld', { seat: pIdx, meldIndex: meldIndex, tile: tile, destTileIdx: destTileIdx || 0, faceDown: !!faceDown, sourceKind: sourceKind || 'hand', from: from === undefined ? pIdx : from });
         var meld = meldElOf(pIdx, meldIndex);
         var destEl =
           meld && meld.children.length ? meld.children[destTileIdx] || meld.children[1] || meld.children[0] : null;
@@ -7110,7 +7186,8 @@
       function winDestEl(w) {
         return w === 0 ? document.querySelector('#hand .win-side') : seatElOf(w).querySelector('.opp-hand .win-side');
       }
-      function winFeedback(winners, tile, srcs) {
+      function winFeedback(winners, tile, srcs, skipEmit, sourceKind, from) {
+        if (!skipEmit && typeof online !== 'undefined' && online.hostGame) emitOnlineEvent('win', { seat: winners[0], winners: winners.slice(), tile: tile, sourceKind: sourceKind || 'hand', from: from === undefined ? winners[0] : from });
         winSpotState = { winners: winners.slice(), start: Date.now(), dur: WIN_DIM_MS };
         winners.forEach(function (w, i) {
           flyTileTo(tile, srcs ? srcs[i] : null, winDestEl(w), (SEAT_ROT[w] + 90) % 360, 'win:' + w);
@@ -7125,6 +7202,7 @@
           return m && m.children.length ? m.children[+parts[3]] || null : null;
         }
         if (parts[0] === 'win') return winDestEl(+parts[1]);
+        if (parts[0] === 'pool') { var pool = poolElOf(+parts[1]); return pool && pool.children.length ? pool.children[+parts[2]] || null : null; }
         return null;
       }
 
@@ -7733,11 +7811,13 @@
         var drawn = drawHandTileFromWall(G.wall);
         G.wall = drawn.wall;
         drawn.flowers.forEach(function (f) {
+          if (typeof online !== 'undefined' && online.hostGame) emitOnlineEvent('flower', { seat: pIdx, tile: f, sourceKind: 'pool', from: pIdx });
           p.flowers.push(f);
           onFlowerDrawn(pIdx);
           G.drawKind = 'flower';
         });
         if (drawn.tile === null) return null;
+        if (typeof online !== 'undefined' && online.hostGame) emitOnlineEvent('draw', { seat: pIdx, kind: G.drawKind });
         p.hand.push(drawn.tile);
         sortTiles(p.hand);
         p.lastDrawn = drawn.tile;
@@ -8233,7 +8313,7 @@
         if (opt.type === 'dark') transferAll(pIdx, FAN.base, '暗槓');
         var t = drawFor(pIdx, 'kong');
         GameController.commit();
-        meldFeedback(pIdx, kongMeldIdx, opt.tile, kongSrc, 3, opt.type === 'dark' && !canSeeDark);
+        meldFeedback(pIdx, kongMeldIdx, opt.tile, kongSrc, 3, opt.type === 'dark' && !canSeeDark, false, 'hand', pIdx);
         if (t === null) {
           endDrawGame();
           return;
@@ -8293,6 +8373,7 @@
               ' 番。'
           );
         }
+        if (typeof online !== 'undefined' && online.hostGame) emitOnlineEvent('discard', { seat: pIdx, tile: tile, ding: !!isDingDiscard, sourceKind: 'hand', from: pIdx });
         playDiscardSound();
         GameController.commit();
         later(
@@ -8982,7 +9063,7 @@
         sortTiles(p.hand);
         GameController.commit();
 
-        meldFeedback(pIdx, claimMeldIdx, tile, claimSrc, 1);
+        meldFeedback(pIdx, claimMeldIdx, tile, claimSrc, 1, false, false, 'pool', from);
         if (pIdx === 0) humanTurn();
         else if (online.hostGame && isHumanSeat(pIdx)) remoteTurn(pIdx);
         else {
@@ -9559,7 +9640,7 @@
         updateLossStreaks(payments, winners);
         GameController.commit();
 
-        winFeedback(winners, winTile, winSrcs);
+        winFeedback(winners, winTile, winSrcs, false, from === null ? 'hand' : special === 'qiangGang' ? 'meld' : 'pool', from === null ? winners[0] : from);
 
         showSettlement(results, settleLog, selfDraw, from, winTile, true);
       }
@@ -10788,8 +10869,11 @@
       }
 
       function centerHTML() {
-        if (G.phase === 'setup')
-          return '<span class="room-link">' + escHtml(roomLink()) + '</span><span class="room-copy-hint">按一下複製</span>';
+        if (G.phase === 'setup') {
+          if (online.code) return '<span class="room-code">' + escHtml(online.code) + '</span><span class="room-copy-hint">按一下複製連結</span>';
+          if (online.joinMode) return '<div class="lobby-centre-actions"><input class="room-code-input" id="room-code-input" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="房間碼" aria-label="房間碼" value="' + escHtml(online.joinCodeInput) + '"><button type="button" class="lobby-centre-btn" id="btn-join-room"' + (online.busy ? ' disabled' : '') + '>加入</button><button type="button" class="lobby-centre-btn" id="btn-join-cancel">取消</button></div>' + (online.error ? '<span class="lobby-centre-error">' + escHtml(online.error) + '</span>' : '');
+          return '<div class="lobby-centre-actions"><button type="button" class="lobby-centre-btn" id="btn-open-room"' + (online.busy ? ' disabled' : '') + '>' + (online.busy ? '建立中…' : '開房') + '</button><button type="button" class="lobby-centre-btn" id="btn-join-mode">加入</button></div>' + (online.error ? '<span class="lobby-centre-error">' + escHtml(online.error) + '</span>' : '');
+        }
         return (
           '<div class="center-wind">' +
           WINDCH[G.roundWind] +
@@ -10847,7 +10931,7 @@
       function renderTableView() {
         if (!G) return;
 
-        document.getElementById('status').innerHTML = G.phase === 'setup' ? escHtml(online.error || (onlineActive() ? '房間 ' + online.code + '　' + (online.mySeat === null ? '房主：' + ((online.seats[0] && online.seats[0].nickname) || '') + '　點按空位加入' : '等待開始　四個位置齊晒先可以開始') : '等待開始　四個位置齊晒先可以開始')) :
+        document.getElementById('status').innerHTML = G.phase === 'setup' ? escHtml((online.code ? online.error : '') || (onlineActive() ? '房間 ' + online.code + '　' + (online.mySeat === null ? '房主：' + ((online.seats[0] && online.seats[0].nickname) || '') + '　點按空位加入' : '等待開始　四個位置齊晒先可以開始') : '等待開始　四個位置齊晒先可以開始')) :
           '第' +
           handNoCH(G.handNo) +
           '局　莊家　' +
@@ -10876,12 +10960,31 @@
         var centerEl = document.getElementById('center-board');
         centerEl.innerHTML = centerHTML();
         centerEl.classList.toggle('lobby-room', G.phase === 'setup');
-        if (G.phase === 'setup') {
+        if (G.phase === 'setup' && online.code) {
           centerEl.setAttribute('role', 'button');
           centerEl.setAttribute('tabindex', '0');
-          centerEl.setAttribute('aria-label', '遊戲房連結，按一下複製');
+          centerEl.setAttribute('aria-label', '房間碼 ' + online.code + '，按一下複製連結');
           centerEl.onclick = copyRoomLink;
           centerEl.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); copyRoomLink(); } };
+        } else if (G.phase === 'setup') {
+          centerEl.removeAttribute('role');
+          centerEl.removeAttribute('tabindex');
+          centerEl.setAttribute('aria-label', online.joinMode ? '輸入房間碼加入' : '開房或加入房間');
+          centerEl.onclick = null;
+          centerEl.onkeydown = null;
+          var openBtn = document.getElementById('btn-open-room');
+          if (openBtn) openBtn.addEventListener('click', openRoom);
+          var joinModeBtn = document.getElementById('btn-join-mode');
+          if (joinModeBtn) joinModeBtn.addEventListener('click', function () { online.joinMode = true; online.error = ''; Renderer.render(); var inp = document.getElementById('room-code-input'); if (inp) inp.focus(); });
+          var codeInput = document.getElementById('room-code-input');
+          if (codeInput) {
+            codeInput.addEventListener('input', function () { online.joinCodeInput = codeInput.value.toUpperCase(); });
+            codeInput.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); joinRoomByCode(codeInput.value); } ev.stopPropagation(); });
+          }
+          var joinBtn = document.getElementById('btn-join-room');
+          if (joinBtn) joinBtn.addEventListener('click', function () { joinRoomByCode(codeInput ? codeInput.value : online.joinCodeInput); });
+          var cancelBtn = document.getElementById('btn-join-cancel');
+          if (cancelBtn) cancelBtn.addEventListener('click', function () { online.joinMode = false; online.error = ''; Renderer.render(); });
         } else {
           centerEl.removeAttribute('role');
           centerEl.removeAttribute('tabindex');
@@ -11381,7 +11484,7 @@
       function showNamePrompt(editing) {
         showModal('<h2>' + (editing ? '更改名稱' : '你的名稱') + '</h2><p>名稱會顯示在你的座位，網頁會記住，開始前可以更改。</p><input class="name-input" id="player-name-input" maxlength="16" autocomplete="nickname" value="' + escHtml(playerName) + '" aria-label="你的名稱">', [
           { label: editing ? '取消' : '稍後', fn: function () { hideModal(); Renderer.render(); } },
-          { label: '確定', primary: true, fn: function () { var v = document.getElementById('player-name-input').value.trim(); if (!v) { document.getElementById('player-name-input').focus(); return; } savePlayerName(v); hideModal(); Renderer.render(); if (online.pendingJoinSeat !== null) { var js = online.pendingJoinSeat; online.pendingJoinSeat = null; joinOnlineSeat(js); } else if (online.pendingCopy) { online.pendingCopy = false; copyRoomLink(); } else changeOnlineName(); } },
+          { label: '確定', primary: true, fn: function () { var v = document.getElementById('player-name-input').value.trim(); if (!v) { document.getElementById('player-name-input').focus(); return; } savePlayerName(v); hideModal(); Renderer.render(); if (online.pendingJoinSeat !== null) { var js = online.pendingJoinSeat; online.pendingJoinSeat = null; joinOnlineSeat(js); } else if (online.pendingJoinCode) { var jc = online.pendingJoinCode; online.pendingJoinCode = ''; joinRoomByCode(jc); } else if (online.pendingCreate) { online.pendingCreate = false; openRoom(); } else if (online.pendingCopy) { online.pendingCopy = false; copyRoomLink(); } else changeOnlineName(); } },
         ]);
         modalEscapable = !!editing;
         var inp = document.getElementById('player-name-input'); if (inp) { inp.focus(); inp.select(); }
