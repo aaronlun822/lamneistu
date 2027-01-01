@@ -4963,6 +4963,7 @@
       var GameController = {
         commit: function () {
           Renderer.render();
+          if (typeof online !== 'undefined' && online.hostGame) schedulePublishViews();
           saveGame();
         },
         dispatch: function (action) {
@@ -5058,7 +5059,7 @@
       var SUPABASE_URL = 'https://epzmtvudowobksresvue.supabase.co';
       var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwem10dnVkb3dvYmtzcmVzdnVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg4MTY2ODYsImV4cCI6MjExNDM5MjY4Nn0.clwRiCtbN33HO7k-AAig20dOxqRIZ5w-mv8bx_p23rs';
       var SUPABASE_SESSION_KEY = 'gang-shi-tai-pai-supabase-session';
-      var online = { code: '', isHost: false, mySeat: null, seats: null, status: '', error: '', busy: false, pollTimer: null, startedNotified: false, pendingJoinSeat: null, pendingCopy: false, initDone: false, lastStateJson: '' };
+      var online = { code: '', isHost: false, mySeat: null, seats: null, status: '', error: '', busy: false, pollTimer: null, startedNotified: false, pendingJoinSeat: null, pendingCopy: false, initDone: false, lastStateJson: '', gameActive:false, hostGame:false, guestGame:false, humanSeats:[0], prompts:{}, promptSeq:0, viewSeq:0, guestSeq:0, guestPrompt:null, guestDingArmed:false, guestModalPromptId:0, endDesc:null, endSeq:0, guestEndSeq:0, lastActionId:0, actionTimer:null, viewTimer:null, publishTimer:null, publishing:false, publishQueued:false, dingArmedBySeat:{}, diDingPassedBySeat:{} };
       try { var roomParam = new URLSearchParams(window.location.search).get('room') || ''; if (/^[A-Za-z0-9]{4,16}$/.test(roomParam)) online.code = roomParam.toUpperCase(); } catch (e) {}
       var currentRoomCode = online.code;
       function onlineActive() { return !!online.code && !!online.seats; }
@@ -5114,7 +5115,7 @@
         online.error = ''; setRoomUrl(state.code);
         var json = JSON.stringify(state);
         var changed = json !== online.lastStateJson; online.lastStateJson = json;
-        if (online.status === 'started' && !online.isHost && !online.startedNotified) { online.startedNotified = true; showModal('<h2>房主已開始牌局</h2><p>真人牌局同步下一階段先接上，現在未可以連線打牌。</p>', [{ label: '知道了', primary: true, fn: hideModal }]); modalEscapable = true; }
+        if (online.status === 'started' && !online.isHost && online.mySeat !== null && !online.guestGame) startGuestGame();
         if (changed && typeof G !== 'undefined' && G && G.phase === 'setup') Renderer.render();
       }
       function startPolling() {
@@ -5136,7 +5137,7 @@
         });
       }
       function initOnlineLobby() { if (online.initDone || !online.code) return; online.initDone = true; fetchRoom(); }
-      function resetOnlineLobby() { stopPolling(); online.code = ''; online.isHost = false; online.mySeat = null; online.seats = null; online.status = ''; online.error = ''; online.startedNotified = false; online.pendingJoinSeat = null; online.pendingCopy = false; online.initDone = false; online.lastStateJson = ''; setRoomUrl(''); }
+      function resetOnlineLobby() { stopPolling(); stopOnlineGame(); NAMES = ['你', '下家', '對家', '上家']; online.code = ''; online.isHost = false; online.mySeat = null; online.seats = null; online.status = ''; online.error = ''; online.startedNotified = false; online.pendingJoinSeat = null; online.pendingCopy = false; online.initDone = false; online.lastStateJson = ''; setRoomUrl(''); }
       function createOnlineRoom() {
         if (!playerName) { online.pendingCopy = true; showNamePrompt(false); return Promise.resolve(false); }
         online.busy = true;
@@ -5180,11 +5181,328 @@
         if (!onlineActive() || online.mySeat === null) return;
         rpc('mj_change_name', { p_code: online.code, p_nickname: playerName }).then(applyRoomState).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); });
       }
+      function isOnlineGame() { return !!(online.gameActive && (online.hostGame || online.guestGame)); }
+      function isHumanSeat(i) { return online.hostGame ? online.humanSeats.indexOf(i) >= 0 : i === 0; }
+      function isAiSeat(i) { return online.hostGame ? online.humanSeats.indexOf(i) < 0 : i !== 0; }
+      function seatNickname(i) { var x = online.seats && online.seats[i]; return x ? (x.kind === 'ai' ? '電腦' : (x.nickname || '玩家')) : NAMES[i]; }
+      function setOnlineNames(base) { NAMES = [0, 1, 2, 3].map(function (i) { return seatNickname((base + i) % 4); }); }
+      function stopOnlineGame() {
+        if (online.actionTimer) window.clearInterval(online.actionTimer);
+        if (online.viewTimer) window.clearInterval(online.viewTimer);
+        if (online.publishTimer) window.clearTimeout(online.publishTimer);
+        online.actionTimer = null; online.viewTimer = null; online.publishTimer = null;
+        online.gameActive = false; online.hostGame = false; online.guestGame = false;
+        online.prompts = {}; online.guestPrompt = null; online.endDesc = null; online.lastActionId = 0;
+      }
+      function onlineLevels() {
+        return [0, 1, 2, 3].map(function (i) {
+          var x = online.seats[i];
+          if (!x || x.kind !== 'ai') return null;
+          return x.ai_level === 'random' ? 1 + Math.floor(Math.random() * 3) : x.ai_level === 'beginner' ? 1 : x.ai_level === 'advanced' ? 3 : 2;
+        });
+      }
+      function startHostGame() {
+        stopPolling();
+        online.gameActive = true; online.hostGame = true; online.guestGame = false;
+        online.humanSeats = online.seats.filter(function (x) { return x.kind === 'human'; }).map(function (x) { return x.seat; });
+        online.prompts = {}; online.endDesc = null; online.lastActionId = 0; online.dingArmedBySeat = {}; online.diDingPassedBySeat = {};
+        setOnlineNames(0);
+        clearSavedGame();
+        GameController.dispatch({ type: 'newGame', mode: onlineLevels() });
+        startActionPolling();
+        schedulePublishViews();
+      }
+      function startGuestGame() {
+        stopPolling();
+        online.gameActive = true; online.guestGame = true; online.hostGame = false;
+        online.humanSeats = online.seats.filter(function (x) { return x.kind === 'human'; }).map(function (x) { return x.seat; });
+        setOnlineNames(online.mySeat || 0);
+        clearSavedGame();
+        setHint('房主已開始，正在同步牌局…');
+        pollGuestView();
+        if (!online.viewTimer) online.viewTimer = window.setInterval(pollGuestView, 700);
+      }
+      function rotSeat(seat, base) { return seat === null || seat === undefined ? seat : (seat - base + 4) % 4; }
+      function rotArr(arr, base) { return [0, 1, 2, 3].map(function (i) { return arr ? arr[(base + i) % 4] : null; }); }
+      function rotMatrix(m, base) { return [0, 1, 2, 3].map(function (i) { return [0, 1, 2, 3].map(function (j) { return m[(base + i) % 4][(base + j) % 4]; }); }); }
+      function rotKeyMap(o, base) { var out = {}; Object.keys(o || {}).forEach(function (k) { out[rotSeat(+k, base)] = o[k]; }); return out; }
+      function makeView(seat) {
+        var base = seat, reveal = !!(G.players[seat].ding || G.handOver);
+        var state = cloneJSON(G);
+        delete state.token;
+        state.wall = new Array(G.wall.length);
+        state.selected = null; state.dingArmed = false; state.dingArmedKind = null;
+        state.pendingClaim = null;
+        state.openingDing = { tianPending: null, tianResolved: !!G.openingDing.tianResolved, claimOrKongOccurred: !!G.openingDing.claimOrKongOccurred, diDingPassed: false };
+        state.players = rotArr(state.players, base);
+        state.players.forEach(function (pl, i) {
+          var canonical = (base + i) % 4;
+          if (i !== 0 && !reveal) {
+            pl.hand = pl.hand.map(function () { return 0; });
+            pl.drawnTile = null; pl.lastDrawn = null;
+            pl.passWin = false; pl.passPung = []; pl.discardedThisRound = []; pl.noDiscard = [];
+            pl.lossStreak = {}; pl.surrenderNext = {};
+            pl.melds.forEach(function (m) { if (m.kind === 'kong' && m.kongType === 'dark') m.tile = 0; });
+          } else {
+            pl.lossStreak = rotKeyMap(pl.lossStreak, base);
+            pl.surrenderNext = rotKeyMap(pl.surrenderNext, base);
+          }
+          if (canonical === seat) pl.noDiscard = G.players[seat].noDiscard.slice();
+        });
+        state.debt = rotMatrix(state.debt, base);
+        state.laCount = rotMatrix(state.laCount, base);
+        state.aiLevels = rotArr(state.aiLevels, base);
+        state.stats = rotArr(state.stats, base);
+        state.firstDrawDone = rotArr(state.firstDrawDone, base);
+        state.dealer = rotSeat(state.dealer, base);
+        state.startDealer = rotSeat(state.startDealer, base);
+        state.turn = rotSeat(state.turn, base);
+        if (state.lastDiscard) state.lastDiscard.from = rotSeat(state.lastDiscard.from, base);
+        if (state.chase) state.chase.first = rotSeat(state.chase.first, base);
+        if (state.winReveal) {
+          state.winReveal.winners = state.winReveal.winners.map(function (w) { return rotSeat(w, base); });
+          state.winReveal.from = rotSeat(state.winReveal.from, base);
+        }
+        if (state.handInstant) {
+          state.handInstant.scoreDelta = rotArr(state.handInstant.scoreDelta, base);
+          state.handInstant.bonusPenaltyDelta = rotArr(state.handInstant.bonusPenaltyDelta, base);
+        }
+        var names = [0, 1, 2, 3].map(function (i) { return seatNickname((base + i) % 4); });
+        return { seq: online.viewSeq, seat: seat, names: names, state: state, prompt: online.prompts[seat] || null, endDesc: endDescForSeat(seat), hint: online.prompts[seat] ? online.prompts[seat].hint || '' : '' };
+      }
+      function schedulePublishViews() {
+        if (!online.hostGame || !G || G.phase === 'setup') return;
+        if (online.publishTimer) return;
+        online.publishTimer = window.setTimeout(function () { online.publishTimer = null; publishViews(); }, 60);
+      }
+      function publishViews() {
+        if (!online.hostGame || !G || G.phase === 'setup') return;
+        if (online.publishing) { online.publishQueued = true; return; }
+        online.viewSeq++;
+        var views = online.humanSeats.filter(function (s) { return s !== 0; }).map(function (s) { return { seat: s, view: makeView(s) }; });
+        if (!views.length) return;
+        online.publishing = true;
+        rpc('mj_publish_views', { p_code: online.code, p_views: views }).catch(function () {}).then(function () {
+          online.publishing = false;
+          if (online.publishQueued) { online.publishQueued = false; schedulePublishViews(); }
+        });
+      }
+      function setPrompt(seat, prompt) {
+        if (!online.hostGame) return null;
+        if (!prompt) { delete online.prompts[seat]; }
+        else { prompt.id = ++online.promptSeq; online.prompts[seat] = prompt; }
+        schedulePublishViews();
+        return prompt;
+      }
+      function clearPrompts() { online.prompts = {}; schedulePublishViews(); }
+      function startActionPolling() {
+        if (online.actionTimer) return;
+        online.actionTimer = window.setInterval(pollHostActions, 700);
+      }
+      function pollHostActions() {
+        if (!online.hostGame || online.busy) return;
+        rpc('mj_get_actions', { p_code: online.code, p_after: online.lastActionId }).then(function (rows) {
+          if (!rows || !rows.length) return;
+          var maxId = online.lastActionId;
+          rows.forEach(function (row) {
+            maxId = Math.max(maxId, row.id);
+            try { handleGuestAction(row.seat, row.action || {}); } catch (e) {}
+          });
+          online.lastActionId = maxId;
+          rpc('mj_ack_actions', { p_code: online.code, p_up_to: maxId }).catch(function () {});
+          schedulePublishViews();
+        }).catch(function () {});
+      }
+      function sendGuestAction(action) {
+        if (!online.guestGame) return;
+        showActions([]);
+        rpc('mj_send_action', { p_code: online.code, p_action: action }).then(function () { window.setTimeout(pollGuestView, 250); }).catch(function (e) { setHint(onlineErrorText(e)); pollGuestView(); });
+      }
+      function pollGuestView() {
+        if (!online.guestGame) return;
+        rpc('mj_get_view', { p_code: online.code }).then(function (view) {
+          if (view && view.state && view.seq > online.guestSeq) applyGuestView(view);
+        }).catch(function () {});
+      }
+      function applyGuestView(view) {
+        online.guestSeq = view.seq;
+        NAMES = view.names || NAMES;
+        GameState.replace(view.state);
+        G.token = ++handSeq;
+        online.guestPrompt = view.prompt || null;
+        online.endDesc = view.endDesc || null;
+        if (!online.guestPrompt || online.guestPrompt.kind !== 'turn') online.guestDingArmed = false;
+        Renderer.renderLog();
+        Renderer.render();
+        renderGuestPrompt();
+      }
+      function guestActionButton(label, action, primary) {
+        return { label: label, primary: !!primary, fn: function () { sendGuestAction(action); } };
+      }
+      function renderGuestPrompt() {
+        var prompt = online.guestPrompt;
+        if (online.endDesc && G.handOver) { renderGuestEnd(); return; }
+        if (!prompt) { showActions([]); setHint(G.handOver ? '' : '等待其他玩家…'); return; }
+        setHint(prompt.hint || '');
+        if (prompt.kind === 'tianDing' || prompt.kind === 'diDing') {
+          if (online.guestModalPromptId === prompt.id) return;
+          online.guestModalPromptId = prompt.id;
+          var isTian = prompt.kind === 'tianDing';
+          showModal('<h2>是否宣告' + (isTian ? '天叮' : '地叮') + '？</h2><p>' + (isTian ? '所有符合天叮條件的玩家會同時決定；宣告後會鎖牌。放棄後第一次摸牌仍可選擇地叮。' : '宣告後須打出一隻保持叫糊的牌，之後會鎖牌；放棄後本巡不可以改為普通叮。') + '</p>', [
+            { label: isTian ? '天叮' : '地叮', primary: true, fn: function () { hideModal(); sendGuestAction({ type: prompt.kind, promptId: prompt.id, choice: true }); } },
+            { label: isTian ? '放棄天叮' : '放棄地叮', fn: function () { hideModal(); sendGuestAction({ type: prompt.kind, promptId: prompt.id, choice: false }); } },
+          ]);
+          modalEscapable = false;
+          return;
+        }
+        var acts = [];
+        (prompt.actions || []).forEach(function (a) {
+          if (a.local === 'dingToggle') {
+            acts.push({ label: online.guestDingArmed ? '叮：選牌打出（再按取消）' : '叮', primary: online.guestDingArmed, fn: function () { online.guestDingArmed = !online.guestDingArmed; if (online.guestDingArmed && G.selected && (prompt.dingBlocked || []).indexOf(G.selected.tile) >= 0) GameState.select(null); Renderer.render(); renderGuestPrompt(); } });
+          } else acts.push(guestActionButton(a.label, Object.assign({ promptId: prompt.id }, a.action), a.primary));
+        });
+        showActions(acts);
+      }
+      function renderGuestEnd() {
+        var desc = online.endDesc;
+        showActions([
+          { label: '查看' + (desc.label || '結算'), kind: 'act-pung', fn: function () { openGuestEnd(); } },
+          { label: desc.kind === 'settlement' || desc.kind === 'drawGame' ? '等待房主下一局' : '等待房主', kind: 'act-kong', primary: true, fn: function () { renderGuestEnd(); } },
+        ]);
+        setHint('本局結束，等待房主下一局。');
+        if (online.guestEndSeq !== desc.seq) { online.guestEndSeq = desc.seq; openGuestEnd(); }
+      }
+      function openGuestEnd() {
+        var desc = online.endDesc;
+        if (!desc) return;
+        var acts = [];
+        (desc.surrender || []).forEach(function (w) {
+          acts.push({ label: '投降結算給' + NAMES[w] + '（' + fmt(G.debt[0][w]) + '番）', fn: function () { hideDrawer(); sendGuestAction({ type: 'surrender', winner: desc.surrenderCanonical[w] }); } });
+        });
+        acts.push({ label: '關閉', primary: true, fn: hideDrawer });
+        showDrawer(desc.html, acts, { pendingLabel: desc.label || '結算' });
+      }
+      function captureEndDesc(desc) {
+        if (!online.hostGame || !desc) return;
+        var surrenderBySeat = {};
+        [0, 1, 2, 3].forEach(function (i) { surrenderBySeat[i] = surrenderEligible(i); });
+        online.endDesc = { seq: ++online.endSeq, kind: desc.kind, label: desc.kind === 'drawGame' ? '流局' : '結算', html: desc.html, surrenderBySeat: surrenderBySeat };
+        clearPrompts();
+        schedulePublishViews();
+      }
+      function endDescForSeat(seat) {
+        if (!online.endDesc) return null;
+        var surrender = (online.endDesc.surrenderBySeat[seat] || []).map(function (w) { return rotSeat(w, seat); });
+        var canonical = {};
+        (online.endDesc.surrenderBySeat[seat] || []).forEach(function (w) { canonical[rotSeat(w, seat)] = w; });
+        return { seq: online.endDesc.seq, kind: online.endDesc.kind, label: online.endDesc.label, html: online.endDesc.html, surrender: surrender, surrenderCanonical: canonical };
+      }
+      function turnPromptFor(pIdx) {
+        var p = G.players[pIdx], acts = [];
+        var canSelfWin = canWinNow(pIdx) && !p.passWin;
+        if (canSelfWin) acts.push({ label: '自摸！', primary: true, action: { type: 'selfWin' } });
+        kongOptions(pIdx).forEach(function (opt) { acts.push({ label: opt.label, primary: true, action: { type: 'kong', option: { type: opt.type, tile: opt.tile } } }); });
+        var dingArmedKind = online.dingArmedBySeat[pIdx] || null;
+        var canDing = !canSelfWin && !dingArmedKind && canDingHand(p.hand, p.melds, p.qiHu, p.noDiscard);
+        if (canDing) acts.push({ label: '叮', local: 'dingToggle' });
+        var blocked = [];
+        if (dingArmedKind || canDing) blocked = Array.from(new Set(p.hand)).filter(function (t) {
+          var rest = p.hand.slice(); rest.splice(rest.indexOf(t), 1);
+          return waitingTiles(rest, p.melds).length === 0;
+        });
+        return { kind: 'turn', hint: dingArmedKind === 'diDing' ? '地叮：請打出一隻保持叫糊的牌。' : canSelfWin ? '到你！你可以自摸。' : '到你！', actions: acts, canDiscard: true, dingBlocked: blocked, dingKind: dingArmedKind, noDiscard: p.noDiscard.slice() };
+      }
+      function remoteTurn(pIdx) {
+        if (G.handOver || G.turn !== pIdx) return;
+        var p = G.players[pIdx];
+        if (p.hand.length % 3 !== 2) return;
+        G.phase = 'humanDiscard';
+        if (p.qiHu || p.ding) {
+          setPrompt(pIdx, null);
+          GameController.commit();
+          later(function () {
+            if (G.handOver || G.turn !== pIdx) return;
+            if (p.ding && canWinNow(pIdx) && !p.passWin) declareSelfWin(pIdx);
+            else doDiscard(pIdx, p.lastDrawn, !!(p.ding && p.discards.length === 0 && (p.ding === 'tianDing' || p.ding === 'diDing')));
+          }, 550);
+          return;
+        }
+        if (!(canWinNow(pIdx) && !p.passWin) && canOfferDiDing(pIdx) && !online.diDingPassedBySeat[pIdx] && online.dingArmedBySeat[pIdx] !== 'diDing') {
+          setPrompt(pIdx, { kind: 'diDing', hint: '是否宣告地叮？', actions: [] });
+          GameController.commit();
+          return;
+        }
+        setPrompt(pIdx, turnPromptFor(pIdx));
+        GameController.commit();
+      }
+      function handleGuestAction(seat, action) {
+        if (!online.hostGame || online.humanSeats.indexOf(seat) < 0 || seat === 0) return;
+        if (action.type === 'surrender') {
+          if (G.handOver && surrenderEligible(seat).indexOf(action.winner) >= 0) {
+            doSurrender(seat, action.winner);
+            if (online.endDesc) captureEndDesc({ kind: online.endDesc.kind, html: online.endDesc.html });
+          }
+          return;
+        }
+        var prompt = online.prompts[seat];
+        if (!prompt || action.promptId !== prompt.id) return;
+        if (action.type === 'tianDing' && prompt.kind === 'tianDing') { tianDingDecision(seat, !!action.choice); return; }
+        if (action.type === 'diDing' && prompt.kind === 'diDing') {
+          setPrompt(seat, null);
+          if (action.choice) online.dingArmedBySeat[seat] = 'diDing';
+          else { online.diDingPassedBySeat[seat] = true; delete online.dingArmedBySeat[seat]; }
+          remoteTurn(seat);
+          return;
+        }
+        if (prompt.kind === 'turn') {
+          if (action.type === 'selfWin' && canWinNow(seat) && !G.players[seat].passWin) { setPrompt(seat, null); declareSelfWin(seat); }
+          else if (action.type === 'kong' && action.option) { setPrompt(seat, null); doKong(seat, action.option); }
+          else if (action.type === 'discard') guestDiscard(seat, action);
+          return;
+        }
+        if (prompt.kind === 'claim') { claimDecision(seat, action.want || 'pass'); return; }
+        if (prompt.kind === 'robKong') { robKongDecision(seat, !!action.choice); return; }
+        if (prompt.kind === 'robDarkKong') { robDarkKongDecision(seat, !!action.choice); return; }
+      }
+      function guestDiscard(seat, action) {
+        var p = G.players[seat], tile = action.tile;
+        if (G.turn !== seat || p.hand.indexOf(tile) < 0 || !canDiscardNow(p, tile)) { remoteTurn(seat); return; }
+        var dingKind = online.dingArmedBySeat[seat] || (action.dingKind === 'ding' ? 'ding' : null);
+        if (dingKind) {
+          var rest = p.hand.slice(); rest.splice(rest.indexOf(tile), 1);
+          if (waitingTiles(rest, p.melds).length === 0 || !canDingHand(p.hand, p.melds, p.qiHu, p.noDiscard)) { remoteTurn(seat); return; }
+          declareDing(seat, dingKind);
+        }
+        delete online.dingArmedBySeat[seat];
+        setPrompt(seat, null);
+        doDiscard(seat, tile, !!dingKind);
+      }
+      function tianDingDecision(seat, choice) {
+        var pending = G.openingDing.tianPending;
+        if (!pending) return;
+        pending.humanDecisions = pending.humanDecisions || {};
+        pending.humanDecisions[seat] = !!choice;
+        setPrompt(seat, null);
+        maybeRevealTianDing();
+      }
+      function maybeRevealTianDing() {
+        var pending = G.openingDing.tianPending;
+        if (!pending) return;
+        var waiting = pending.eligible.filter(function (seat) {
+          return isHumanSeat(seat) && !(pending.humanDecisions && seat in pending.humanDecisions);
+        });
+        if (waiting.length) { schedulePublishViews(); return; }
+        revealTianDing(pending.humanDecisions ? pending.humanDecisions[0] : null);
+      }
       function startLobby() {
         if (!lobbyFull()) return;
         if (onlineActive() && lobbyHasOtherHuman()) {
+          if (!online.isHost) return;
           online.busy = true;
-          rpc('mj_start_room', { p_code: online.code }).then(function (state) { applyRoomState(state); showModal('<h2>真人牌局同步下一階段</h2><p>房間已標記開始，但真人連線打牌未接上，現在不會開始本機假牌局。</p>', [{ label: '知道了', primary: true, fn: hideModal }]); modalEscapable = true; }).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); }).then(function () { online.busy = false; });
+          rpc('mj_start_room', { p_code: online.code }).then(function (state) {
+            applyRoomState(state);
+            startHostGame();
+          }).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); }).then(function () { online.busy = false; });
           return;
         }
         var levels = lobbyAiLevels();
@@ -5207,7 +5525,7 @@
         return (G && G.aiLevels && G.aiLevels[pIdx]) || 2;
       }
 
-      var GAME_VERSION = 'v0.9.9u';
+      var GAME_VERSION = 'v0.9.9v';
       var SAVE_STORAGE_KEY = 'gang-shi-tai-pai-save';
       var SAVE_VERSION = 1;
       var resumeState = null;
@@ -5293,6 +5611,7 @@
         return null;
       }
       function saveGame() {
+        if (online.gameActive) return;
         if (!G || G.phase === 'setup' || G.handNo < 1 || G.roundWind > 3) return;
         if (
           !G.aiLevels ||
@@ -6056,6 +6375,7 @@
             return { scored: r.scored, melds: G.players[r.winner].melds.slice() };
           });
         }
+        captureEndDesc(desc);
         pendingEnd = {
           html: desc.html,
           acts: pendingEndActs(desc),
@@ -6890,17 +7210,7 @@
         SEAT_VOICES = randomSeatVoices();
         var startDealer = Math.floor(Math.random() * 4);
         GameState.replace(GameState.create(0, [], 'idle', levels || aiLevelsForMode(mode), startDealer));
-        log(
-          '新局開始，莊家：' +
-            NAMES[startDealer] +
-            '。AI 等級：下家・' +
-            AI_LEVEL_NAMES[G.aiLevels[1]] +
-            '、對家・' +
-            AI_LEVEL_NAMES[G.aiLevels[2]] +
-            '、上家・' +
-            AI_LEVEL_NAMES[G.aiLevels[3]] +
-            '。'
-        );
+        log('新局開始，莊家：' + NAMES[startDealer] + '。' + (online.hostGame ? '真人連線牌局由房主主機運行。' : 'AI 等級：下家・' + AI_LEVEL_NAMES[G.aiLevels[1]] + '、對家・' + AI_LEVEL_NAMES[G.aiLevels[2]] + '、上家・' + AI_LEVEL_NAMES[G.aiLevels[3]] + '。'));
         startHand();
       }
 
@@ -7023,6 +7333,7 @@
         G.resolvedDiscard = -1;
         pendingEnd = null;
         resumeState = null;
+        if (online.hostGame) { online.endDesc = null; online.prompts = {}; online.dingArmedBySeat = {}; online.diDingPassedBySeat = {}; }
         clearFlashes();
         showActions([]);
         G.handNo++;
@@ -7124,14 +7435,15 @@
         });
         var aiDecisions = {};
         tianEligible.forEach(function (seat) {
-          if (seat !== 0) aiDecisions[seat] = aiShouldDing(seat, G.players[seat].hand.slice(), 'tianDing');
+          if (isAiSeat(seat)) aiDecisions[seat] = aiShouldDing(seat, G.players[seat].hand.slice(), 'tianDing');
         });
-        G.openingDing.tianPending = { eligible: tianEligible, aiDecisions: aiDecisions };
+        G.openingDing.tianPending = { eligible: tianEligible, aiDecisions: aiDecisions, humanDecisions: {} };
+        if (online.hostGame) tianEligible.forEach(function (seat) { if (seat !== 0 && isHumanSeat(seat)) setPrompt(seat, { kind: 'tianDing', hint: '是否宣告天叮？', actions: [] }); });
         G.turn = G.dealer;
         GameController.commit();
         later(function () {
-          if (tianEligible.indexOf(0) >= 0) showTianDingPrompt();
-          else revealTianDing(null);
+          if (tianEligible.indexOf(0) >= 0 && isHumanSeat(0)) showTianDingPrompt();
+          else maybeRevealTianDing();
         }, 450);
       }
       function freshHandInstantLedger(tracked) {
@@ -7424,14 +7736,14 @@
               primary: true,
               fn: function () {
                 hideModal();
-                revealTianDing(true);
+                tianDingDecision(0, true);
               },
             },
             {
               label: '放棄天叮',
               fn: function () {
                 hideModal();
-                revealTianDing(false);
+                tianDingDecision(0, false);
               },
             },
           ]
@@ -7442,7 +7754,7 @@
         var pending = G.openingDing.tianPending;
         if (!pending || G.handOver) return;
         var choosers = pending.eligible.filter(function (seat) {
-          return seat === 0 ? !!humanChoice : !!pending.aiDecisions[seat];
+          return isHumanSeat(seat) ? !!(pending.humanDecisions && pending.humanDecisions[seat]) : !!pending.aiDecisions[seat];
         });
         G.openingDing.tianPending = null;
         G.openingDing.tianResolved = true;
@@ -7506,6 +7818,7 @@
         if (!G.firstDrawDone[pIdx]) G.firstDrawDone[pIdx] = true;
         GameController.commit();
         if (pIdx === 0) humanTurn();
+        else if (online.hostGame && isHumanSeat(pIdx)) remoteTurn(pIdx);
         else {
           setHint('');
           later(function () {
@@ -7687,6 +8000,7 @@
 
       function dingBlockedTiles() {
         var p = G.players[0];
+        if (online.guestGame) return online.guestDingArmed && online.guestPrompt ? (online.guestPrompt.dingBlocked || []) : [];
         if (!G.dingArmed || p.hand.length % 3 !== 2) return [];
         return Array.from(new Set(p.hand)).filter(function (t) {
           var rest = p.hand.slice();
@@ -7709,149 +8023,106 @@
       function doKong(pIdx, opt) {
         resumeState = null;
         var p = G.players[pIdx];
-
         if (p.hand.length % 3 !== 2) return;
-        if (
-          !kongOptions(pIdx).some(function (o) {
-            return o.type === opt.type && o.tile === opt.tile;
-          })
-        )
-          return;
+        if (!kongOptions(pIdx).some(function (o) { return o.type === opt.type && o.tile === opt.tile; })) return;
         if (opt.type === 'add') {
           var robbers = robbersFor(pIdx, opt.tile, 'add');
-          if (robbers.length && robbers.indexOf(0) >= 0 && pIdx !== 0 && (G.players[0].ding || autoOpts.win)) {
-            var robHandNo = G.handNo,
-              robDing = !!G.players[0].ding;
-            resumeState = {
-              kind: 'autoRobKong',
-              from: pIdx,
-              tile: opt.tile,
-              robbers: robbers.slice(),
-              humanDing: robDing,
-              handNo: robHandNo,
-            };
-            showActions([]);
-            setHint('');
-            GameController.commit();
-            later(function () {
-              if (G.handNo !== robHandNo || G.handOver) return;
-              if (!robDing && !autoOpts.win) {
-                resumeState = null;
-                doKong(pIdx, opt);
-                return;
-              }
-              resolveWins(robbers, opt.tile, pIdx, 'qiangGang');
-            }, 650);
-            return;
-          }
-          if (robbers.length && robbers.indexOf(0) >= 0 && pIdx !== 0) {
-            G.pendingClaim = { kind: 'robKong', tile: opt.tile, from: pIdx, robbers: robbers };
-            showRobKongPrompt();
-            return;
-          }
           if (robbers.length) {
-            resolveWins(robbers, opt.tile, pIdx, 'qiangGang');
+            var decisions = {}, waiting = [];
+            robbers.forEach(function (seat) {
+              if (isAiSeat(seat) || G.players[seat].ding || (seat === 0 && autoOpts.win)) decisions[seat] = true;
+              else waiting.push(seat);
+            });
+            G.pendingClaim = { kind: 'robKong', tile: opt.tile, from: pIdx, robbers: robbers, decisions: decisions, waiting: waiting };
+            if (!waiting.length) { finishRobKongDecisions(); return; }
+            waiting.forEach(function (seat) {
+              if (seat !== 0) setPrompt(seat, { kind: 'robKong', hint: NAMES[pIdx] + ' 補槓 ' + tileName(opt.tile) + '，你可以搶槓。', actions: [{ label: '搶槓食糊！', primary: true, action: { type: 'robKong', choice: true } }, { label: '過', action: { type: 'robKong', choice: false } }] });
+            });
+            if (waiting.indexOf(0) >= 0) showRobKongPrompt();
+            else { showActions([]); setHint('等待其他玩家決定是否搶槓…'); GameController.commit(); }
             return;
           }
         }
         if (opt.type === 'dark') {
           var darkRobbers = robbersFor(pIdx, opt.tile, 'dark');
-          var human = G.players[0];
-          if (pIdx !== 0 && human.ding && darkRobbers.indexOf(0) >= 0) {
-            var darkRobHandNo = G.handNo;
-            resumeState = {
-              kind: 'autoRobDarkKong',
-              from: pIdx,
-              tile: opt.tile,
-              robbers: darkRobbers.slice(),
-              handNo: darkRobHandNo,
-            };
-            showActions([]);
-            setHint('');
-            GameController.commit();
-            later(function () {
-              if (G.handNo === darkRobHandNo && !G.handOver) resolveWins(darkRobbers, opt.tile, pIdx, 'qiangGang');
-            }, 650);
-            return;
-          }
-          if (
-            pIdx !== 0 &&
-            !human.ding &&
-            !human.passWin &&
-            isSapSaamWaitingHand(human.hand, human.melds, human.qiHu)
-          ) {
-            G.pendingClaim = { kind: 'robDarkKong', tile: opt.tile, from: pIdx, robbers: darkRobbers.slice() };
-            showRobDarkKongPrompt();
-            return;
-          }
-          if (darkRobbers.length) {
-            resolveWins(darkRobbers, opt.tile, pIdx, 'qiangGang');
+          var darkDecisions = {}, darkWaiting = [];
+          [0, 1, 2, 3].forEach(function (seat) {
+            if (seat === pIdx) return;
+            if (isAiSeat(seat)) { if (darkRobbers.indexOf(seat) >= 0) darkDecisions[seat] = true; return; }
+            var human = G.players[seat];
+            if (human.ding) { if (darkRobbers.indexOf(seat) >= 0) darkDecisions[seat] = true; return; }
+            if (!human.passWin && isSapSaamWaitingHand(human.hand, human.melds, human.qiHu)) darkWaiting.push(seat);
+          });
+          if (darkWaiting.length || Object.keys(darkDecisions).length) {
+            G.pendingClaim = { kind: 'robDarkKong', tile: opt.tile, from: pIdx, robbers: darkRobbers, decisions: darkDecisions, waiting: darkWaiting };
+            if (!darkWaiting.length) { finishRobDarkKongDecisions(); return; }
+            darkWaiting.forEach(function (seat) {
+              if (seat !== 0) setPrompt(seat, { kind: 'robDarkKong', hint: NAMES[pIdx] + ' 暗槓，你叫十三么，是否要搶暗槓？搶不到會企糊。', actions: [{ label: '搶暗槓（十三么）', primary: true, action: { type: 'robDarkKong', choice: true } }, { label: '不搶', action: { type: 'robDarkKong', choice: false } }] });
+            });
+            if (darkWaiting.indexOf(0) >= 0) showRobDarkKongPrompt();
+            else { showActions([]); setHint('等待其他玩家決定是否搶暗槓…'); GameController.commit(); }
             return;
           }
         }
         finishKong(pIdx, opt);
       }
-
+      function robKongDecision(seat, choice) {
+        var pc = G.pendingClaim;
+        if (!pc || pc.kind !== 'robKong' || pc.waiting.indexOf(seat) < 0 || seat in pc.decisions) return;
+        pc.decisions[seat] = !!choice;
+        if (seat !== 0) setPrompt(seat, null);
+        if (pc.waiting.every(function (s) { return s in pc.decisions; })) finishRobKongDecisions();
+        else { showActions([]); setHint('等待其他玩家決定是否搶槓…'); GameController.commit(); }
+      }
+      function finishRobKongDecisions() {
+        var pc = G.pendingClaim;
+        if (!pc || pc.kind !== 'robKong') return;
+        var winners = pc.robbers.filter(function (seat) { return pc.decisions[seat]; });
+        pc.waiting.forEach(function (seat) { if (!pc.decisions[seat]) G.players[seat].passWin = true; });
+        G.pendingClaim = null;
+        clearPrompts();
+        if (winners.length) resolveWins(winners, pc.tile, pc.from, 'qiangGang');
+        else finishKong(pc.from, { type: 'add', tile: pc.tile });
+      }
       function showRobKongPrompt() {
-        var pc = G.pendingClaim,
-          robbers = pc.robbers,
-          pIdx = pc.from;
+        var pc = G.pendingClaim;
         showActions([
-          {
-            label: '搶槓食糊！',
-            fn: function () {
-              resolveWins(robbers, pc.tile, pIdx, 'qiangGang');
-            },
-            primary: true,
-          },
-          {
-            label: '過',
-            fn: function () {
-              G.players[0].passWin = true;
-              var others = robbers.filter(function (i) {
-                return i !== 0;
-              });
-              if (others.length) resolveWins(others, pc.tile, pIdx, 'qiangGang');
-              else finishKong(pIdx, { type: 'add', tile: pc.tile });
-            },
-          },
+          { label: '搶槓食糊！', primary: true, fn: function () { robKongDecision(0, true); } },
+          { label: '過', fn: function () { robKongDecision(0, false); } },
         ]);
-        setHint(NAMES[pIdx] + ' 補槓 ' + tileName(pc.tile) + '，你可以搶槓。');
+        setHint(NAMES[pc.from] + ' 補槓 ' + tileName(pc.tile) + '，你可以搶槓。');
         GameController.commit();
       }
-
+      function robDarkKongDecision(seat, choice) {
+        var pc = G.pendingClaim;
+        if (!pc || pc.kind !== 'robDarkKong' || pc.waiting.indexOf(seat) < 0 || seat in pc.decisions) return;
+        pc.decisions[seat] = !!choice;
+        if (seat !== 0) setPrompt(seat, null);
+        if (pc.waiting.every(function (s) { return s in pc.decisions; })) finishRobDarkKongDecisions();
+        else { showActions([]); setHint('等待其他玩家決定是否搶暗槓…'); GameController.commit(); }
+      }
+      function finishRobDarkKongDecisions() {
+        var pc = G.pendingClaim;
+        if (!pc || pc.kind !== 'robDarkKong') return;
+        var winners = pc.robbers.filter(function (seat) { return pc.decisions[seat]; });
+        pc.waiting.forEach(function (seat) {
+          if (pc.decisions[seat] && pc.robbers.indexOf(seat) < 0) {
+            G.players[seat].qiHu = true;
+            log(NAMES[seat] + ' 搶暗槓失敗，企糊：整局摸打、不能換手牌、不能食糊。');
+          } else if (pc.decisions[seat]) log(NAMES[seat] + ' 搶暗槓成功，十三么食糊！');
+        });
+        G.pendingClaim = null;
+        clearPrompts();
+        if (winners.length) resolveWins(winners, pc.tile, pc.from, 'qiangGang');
+        else finishKong(pc.from, { type: 'dark', tile: pc.tile });
+      }
       function showRobDarkKongPrompt() {
-        var pc = G.pendingClaim,
-          darkRobbers = pc.robbers,
-          pIdx = pc.from;
-        var human = G.players[0];
+        var pc = G.pendingClaim;
         showActions([
-          {
-            label: '搶暗槓（十三么）',
-            primary: true,
-            fn: function () {
-              G.pendingClaim = null;
-              if (darkRobbers.indexOf(0) >= 0) {
-                log('你搶暗槓成功，十三么食糊！');
-                resolveWins(darkRobbers, pc.tile, pIdx, 'qiangGang');
-              } else {
-                human.qiHu = true;
-                log('你搶暗槓失敗，企糊：整局摸打、不能換手牌、不能食糊。');
-                if (darkRobbers.length) resolveWins(darkRobbers, pc.tile, pIdx, 'qiangGang');
-                else finishKong(pIdx, { type: 'dark', tile: pc.tile });
-              }
-            },
-          },
-          {
-            label: '不搶',
-            fn: function () {
-              G.pendingClaim = null;
-              if (darkRobbers.length) resolveWins(darkRobbers, pc.tile, pIdx, 'qiangGang');
-              else finishKong(pIdx, { type: 'dark', tile: pc.tile });
-            },
-          },
+          { label: '搶暗槓（十三么）', primary: true, fn: function () { robDarkKongDecision(0, true); } },
+          { label: '不搶', fn: function () { robDarkKongDecision(0, false); } },
         ]);
-        setHint(NAMES[pIdx] + ' 暗槓，你叫十三么，是否要搶暗槓？搶不到會企糊。');
+        setHint(NAMES[pc.from] + ' 暗槓，你叫十三么，是否要搶暗槓？搶不到會企糊。');
         GameController.commit();
       }
       function finishKong(pIdx, opt) {
@@ -7912,6 +8183,7 @@
           return;
         }
         if (pIdx === 0) humanTurn();
+        else if (online.hostGame && isHumanSeat(pIdx)) remoteTurn(pIdx);
         else {
           setHint('');
           later(function () {
@@ -8491,175 +8763,103 @@
       function resolveClaims(from, tile, isDingDiscard) {
         resumeState = null;
         if (G.handOver) return;
-
         if (!G.lastDiscard || G.lastDiscard.from !== from || G.lastDiscard.tile !== tile) return;
         if (G.resolvedDiscard === G.discardCount) return;
         G.resolvedDiscard = G.discardCount;
-
-        var aiWins = [],
-          aiClaims = [];
-        for (var i = 1; i < 4; i++) {
+        var aiWins = [], aiClaims = [], humanOptsBySeat = {}, decisions = {};
+        for (var i = 0; i < 4; i++) {
           if (i === from) continue;
           var opts = claimOptions(i, tile, from);
-          var want = aiWantsClaim(i, tile, opts);
-          if (want === 'win') aiWins.push(i);
-          else if (want) aiClaims.push({ player: i, want: want });
-          else if (opts.pung || opts.kong) markPassPung(i, tile);
+          if (isAiSeat(i)) {
+            var want = aiWantsClaim(i, tile, opts);
+            if (want === 'win') aiWins.push(i);
+            else if (want) aiClaims.push({ player: i, want: want });
+            else if (opts.pung || opts.kong) markPassPung(i, tile);
+          } else if (opts.win || opts.kong || opts.pung || opts.chow.length) {
+            humanOptsBySeat[i] = { win: !!opts.win, kong: !!opts.kong, pung: !!opts.pung, chow: cloneJSON(opts.chow) };
+            if (opts.win && G.players[i].ding) decisions[i] = 'win';
+            else if (i === 0 && opts.win && autoOpts.win) decisions[i] = 'win';
+          }
         }
         var aiClaim = pickBestClaim(aiClaims, from);
-
-        var bySeatOrder = function (winners) {
-          return winners.slice().sort(function (a, b) {
-            return ((a - from + 4) % 4) - ((b - from + 4) % 4);
-          });
-        };
-        aiWins = bySeatOrder(aiWins);
-        var humanOpts = from !== 0 ? claimOptions(0, tile, from) : null;
-        if (humanOpts && humanOpts.win && (G.players[0].ding || autoOpts.win)) {
-          var autoWinners = bySeatOrder(aiWins.concat([0])),
-            autoHandNo = G.handNo;
-          var humanDing = !!G.players[0].ding;
-          resumeState = {
-            kind: 'autoClaimWin',
-            from: from,
-            tile: tile,
-            ding: !!isDingDiscard,
-            winners: autoWinners.slice(),
-            humanDing: humanDing,
-            handNo: autoHandNo,
+        var humanCanBySeat = {};
+        Object.keys(humanOptsBySeat).forEach(function (key) {
+          var seat = +key, opts = humanOptsBySeat[seat];
+          if (seat in decisions) return;
+          var beaten = function (want) {
+            if (aiWins.length && want !== 'win') return true;
+            return !!(aiClaim && claimBeats(aiClaim, { player: seat, want: want }, from));
           };
-          showActions([]);
-          setHint('');
-          GameController.commit();
-          later(function () {
-            if (G.handNo !== autoHandNo || G.handOver) return;
-            if (!humanDing && !autoOpts.win) {
-              resumeState = null;
-              G.resolvedDiscard = -1;
-              resolveClaims(from, tile, isDingDiscard);
-              return;
-            }
-            resolveWins(autoWinners, tile, from, isDingDiscard ? 'dingChong' : null);
-          }, 650);
-          return;
-        }
-
-        var beatenByAi = function (want) {
-          if (aiWins.length && want !== 'win') return true;
-          return !!(aiClaim && claimBeats(aiClaim, { player: 0, want: want }, from));
-        };
-        var humanCanWin = !!(humanOpts && humanOpts.win);
-
-        var humanCanKong = !!(humanOpts && humanOpts.kong && !autoOpts.noClaim && !beatenByAi('kong'));
-        var humanCanPung = !!(humanOpts && humanOpts.pung && !autoOpts.noClaim && !beatenByAi('pung'));
-        var humanCanChow = !!(
-          humanOpts &&
-          humanOpts.chow.length &&
-          !autoOpts.noClaim &&
-          !beatenByAi({ chow: humanOpts.chow[0] })
-        );
-        if (humanCanWin || humanCanKong || humanCanPung || humanCanChow) {
-          G.pendingClaim = {
-            from: from,
-            tile: tile,
-            ding: !!isDingDiscard,
-            aiWins: aiWins.slice(),
-            aiClaim: aiClaim ? { player: aiClaim.player, want: cloneJSON(aiClaim.want) } : null,
-            humanOpts: {
-              win: !!humanOpts.win,
-              kong: !!humanOpts.kong,
-              pung: !!humanOpts.pung,
-              chow: cloneJSON(humanOpts.chow),
-            },
-            humanCan: { win: humanCanWin, kong: humanCanKong, pung: humanCanPung, chow: humanCanChow },
+          var noClaim = seat === 0 && autoOpts.noClaim;
+          var can = {
+            win: !!opts.win,
+            kong: !!(opts.kong && !noClaim && !beaten('kong')),
+            pung: !!(opts.pung && !noClaim && !beaten('pung')),
+            chow: !!(opts.chow.length && !noClaim && !beaten({ chow: opts.chow[0] })),
           };
-          showClaimPrompt();
-          return;
-        }
-        if (aiWins.length) {
-          resolveWins(aiWins, tile, from, isDingDiscard ? 'dingChong' : null);
-          return;
-        }
-        if (aiClaim) {
-          takeClaim(aiClaim.player, aiClaim.want, tile, from);
-          return;
-        }
-        beginTurn((from + 1) % 4);
-      }
-
-      function showClaimPrompt() {
-        var pc = G.pendingClaim,
-          from = pc.from,
-          tile = pc.tile;
-        var aiWins = pc.aiWins,
-          aiClaim = pc.aiClaim;
-        var humanOpts = pc.humanOpts,
-          hc = pc.humanCan;
-        var acts = [];
-        if (hc.win)
-          acts.push({
-            label: '食糊！',
-            primary: true,
-            fn: function () {
-              var winners = aiWins.concat([0]).sort(function (a, b) {
-                return ((a - from + 4) % 4) - ((b - from + 4) % 4);
-              });
-              resolveWins(winners, tile, from, pc.ding ? 'dingChong' : null);
-            },
-          });
-
-        var claimInsteadOfWin = function () {
-          if (humanOpts.win) {
-            G.players[0].passWin = true;
-          }
-        };
-        if (hc.kong)
-          acts.push({
-            label: '槓',
-            primary: true,
-            fn: function () {
-              claimInsteadOfWin();
-              GameController.dispatch({ type: 'claim', player: 0, want: 'kong', tile: tile, from: from });
-            },
-          });
-        if (hc.pung)
-          acts.push({
-            label: '碰',
-            fn: function () {
-              claimInsteadOfWin();
-              GameController.dispatch({ type: 'claim', player: 0, want: 'pung', tile: tile, from: from });
-            },
-          });
-        if (hc.chow) {
-          humanOpts.chow.forEach(function (pair) {
-            acts.push({
-              label: '上' + tileName(pair[0]) + tileName(pair[1]),
-              fn: function () {
-                claimInsteadOfWin();
-                GameController.dispatch({
-                  type: 'claim',
-                  player: 0,
-                  want: { chow: pair },
-                  tile: tile,
-                  from: from,
-                });
-              },
-            });
-          });
-        }
-        acts.push({
-          label: '過',
-          fn: function () {
-            claimInsteadOfWin();
-            if (humanOpts.pung || humanOpts.kong) markPassPung(0, tile);
-            G.pendingClaim = null;
-            if (aiWins.length) resolveWins(aiWins, tile, from, pc.ding ? 'dingChong' : null);
-            else if (aiClaim) takeClaim(aiClaim.player, aiClaim.want, tile, from);
-            else beginTurn((from + 1) % 4);
-          },
+          if (can.win || can.kong || can.pung || can.chow) humanCanBySeat[seat] = can;
+          else decisions[seat] = 'pass';
         });
-        showActions(acts);
-        setHint(NAMES[from] + ' 打 ' + tileName(tile) + '，你是否要？');
+        G.pendingClaim = { kind: 'claim', from: from, tile: tile, ding: !!isDingDiscard, aiWins: aiWins, aiClaim: aiClaim ? { player: aiClaim.player, want: cloneJSON(aiClaim.want) } : null, humanOptsBySeat: humanOptsBySeat, humanCanBySeat: humanCanBySeat, decisions: decisions };
+        var waiting = Object.keys(humanCanBySeat).map(Number);
+        if (!waiting.length) { finishClaimDecisions(); return; }
+        waiting.forEach(function (seat) {
+          if (seat !== 0) setPrompt(seat, claimPromptFor(seat));
+        });
+        if (waiting.indexOf(0) >= 0) showClaimPrompt();
+        else { showActions([]); setHint('等待其他玩家決定是否上碰槓食…'); GameController.commit(); }
+      }
+      function claimPromptFor(seat) {
+        var pc = G.pendingClaim, opts = pc.humanOptsBySeat[seat], can = pc.humanCanBySeat[seat], acts = [];
+        if (can.win) acts.push({ label: '食糊！', primary: true, action: { type: 'claim', want: 'win' } });
+        if (can.kong) acts.push({ label: '槓', primary: true, action: { type: 'claim', want: 'kong' } });
+        if (can.pung) acts.push({ label: '碰', action: { type: 'claim', want: 'pung' } });
+        if (can.chow) opts.chow.forEach(function (pair) { acts.push({ label: '上' + tileName(pair[0]) + tileName(pair[1]), action: { type: 'claim', want: { chow: pair } } }); });
+        acts.push({ label: '過', action: { type: 'claim', want: 'pass' } });
+        return { kind: 'claim', hint: NAMES[pc.from] + ' 打 ' + tileName(pc.tile) + '，你是否要？', actions: acts };
+      }
+      function claimDecision(seat, want) {
+        var pc = G.pendingClaim;
+        if (!pc || pc.kind !== 'claim' || !pc.humanCanBySeat[seat] || seat in pc.decisions) return;
+        var can = pc.humanCanBySeat[seat], opts = pc.humanOptsBySeat[seat], valid = false;
+        if (want === 'pass') valid = true;
+        else if (want === 'win') valid = can.win;
+        else if (want === 'kong') valid = can.kong;
+        else if (want === 'pung') valid = can.pung;
+        else if (want && want.chow) valid = can.chow && opts.chow.some(function (pair) { return pair[0] === want.chow[0] && pair[1] === want.chow[1]; });
+        if (!valid) return;
+        pc.decisions[seat] = cloneJSON(want);
+        if (seat !== 0) setPrompt(seat, null);
+        if (Object.keys(pc.humanCanBySeat).every(function (key) { return key in pc.decisions; })) finishClaimDecisions();
+        else { showActions([]); setHint('等待其他玩家決定是否上碰槓食…'); GameController.commit(); }
+      }
+      function finishClaimDecisions() {
+        var pc = G.pendingClaim;
+        if (!pc || pc.kind !== 'claim') return;
+        var from = pc.from, tile = pc.tile, winners = pc.aiWins.slice(), claims = pc.aiClaim ? [pc.aiClaim] : [];
+        Object.keys(pc.humanOptsBySeat).forEach(function (key) {
+          var seat = +key, want = pc.decisions[seat] || 'pass', opts = pc.humanOptsBySeat[seat];
+          if (want === 'win') winners.push(seat);
+          else {
+            if (opts.win) G.players[seat].passWin = true;
+            if ((opts.pung || opts.kong) && want !== 'pung' && want !== 'kong') markPassPung(seat, tile);
+            if (want !== 'pass') claims.push({ player: seat, want: want });
+          }
+        });
+        winners.sort(function (a, b) { return ((a - from + 4) % 4) - ((b - from + 4) % 4); });
+        G.pendingClaim = null;
+        clearPrompts();
+        if (winners.length) { resolveWins(winners, tile, from, pc.ding ? 'dingChong' : null); return; }
+        var best = pickBestClaim(claims, from);
+        if (best) takeClaim(best.player, best.want, tile, from);
+        else beginTurn((from + 1) % 4);
+      }
+      function showClaimPrompt() {
+        var prompt = claimPromptFor(0);
+        showActions(prompt.actions.map(function (a) {
+          return { label: a.label, primary: a.primary, fn: function () { claimDecision(0, a.action.want); } };
+        }));
+        setHint(prompt.hint);
         GameController.commit();
       }
       function takeClaim(pIdx, want, tile, from) {
@@ -8727,6 +8927,7 @@
 
         meldFeedback(pIdx, claimMeldIdx, tile, claimSrc, 1);
         if (pIdx === 0) humanTurn();
+        else if (online.hostGame && isHumanSeat(pIdx)) remoteTurn(pIdx);
         else {
           setHint('');
           later(function () {
@@ -8902,6 +9103,13 @@
       }
 
       function humanCanDiscard(tile) {
+        if (online.guestGame) {
+          var prompt = online.guestPrompt;
+          if (!prompt || prompt.kind !== 'turn' || G.turn !== 0 || G.handOver) return false;
+          if ((prompt.noDiscard || []).indexOf(tile) >= 0) return false;
+          if ((online.guestDingArmed || prompt.dingKind) && (prompt.dingBlocked || []).indexOf(tile) >= 0) return false;
+          return G.players[0].hand.indexOf(tile) >= 0;
+        }
         if (G.phase !== 'humanDiscard' || G.turn !== 0 || G.handOver) return false;
         var p = G.players[0];
 
@@ -8917,6 +9125,13 @@
       }
 
       function humanDiscardTile(tile) {
+        if (online.guestGame) {
+          var prompt = online.guestPrompt;
+          GameState.select(null);
+          sendGuestAction({ type: 'discard', promptId: prompt && prompt.id, tile: tile, dingKind: online.guestDingArmed ? 'ding' : (prompt && prompt.dingKind) || null });
+          online.guestDingArmed = false;
+          return;
+        }
         GameState.select(null);
         var dingDiscard = !!G.dingArmed;
         if (dingDiscard) {
@@ -9445,11 +9660,13 @@
           '）。拉劈保留。</p>';
 
         resumeState = { kind: 'drawGame', html: drawHTML, open: true };
+        captureEndDesc(resumeState);
         GameController.commit();
         showDrawer(drawHTML, pendingEndActs(resumeState), { pendingLabel: '流局' });
       }
       function advanceDealer(dealerKept) {
         resumeState = null;
+        if (online.hostGame) { online.endDesc = null; clearPrompts(); }
         if (!dealerKept) {
           G.dealer = (G.dealer + 1) % 4;
           G.streak = 1;
@@ -9469,6 +9686,7 @@
         startHand();
       }
       function showMatchChoice() {
+        if (online.hostGame) { online.endDesc = { seq: ++online.endSeq, kind: 'matchChoice', label: '四圈完成', html: '<h2>四圈打完</h2><p>等待房主選擇繼續或結束。</p>', surrenderBySeat: {} }; schedulePublishViews(); }
         showModal(
           '<h2>四圈打完</h2>' +
             '<p>東南西北四圈完成。繼續則由東圈重新開始，分數、拉劈與統計保留，不結算拉劈；' +
@@ -9480,6 +9698,7 @@
         );
       }
       function continueNextWinds() {
+        if (online.hostGame) online.endDesc = null;
         if (G.matchEnd !== 'choice') return;
         G.matchEnd = null;
         resumeState = null;
@@ -9633,6 +9852,7 @@
             })
             .join('') +
           '</div>';
+        if (online.hostGame) { online.endDesc = { seq: ++online.endSeq, kind: kind, label: isMid ? '中途結束結算' : '完場結算', html: html, surrenderBySeat: {} }; schedulePublishViews(); }
         showModal(html, [{ label: '開新局', primary: true, fn: clearSaveAndShowAiSetup }]);
       }
 
@@ -10004,6 +10224,7 @@
 
         var aiSurrenderLines = [];
         for (var i = 1; i < 4; i++) {
+          if (!isAiSeat(i)) continue;
           surrenderEligible(i).forEach(function (w) {
             var amt = G.debt[i][w];
             doSurrender(i, w);
@@ -10189,6 +10410,7 @@
           from: from,
           winTile: winTile,
         };
+        captureEndDesc(resumeState);
         var acts = pendingEndActs(resumeState);
         saveGame();
         if (revealFirst) {
@@ -10725,6 +10947,7 @@
         Renderer.renderWaits();
 
         if (
+          !online.guestGame &&
           G.phase === 'humanDiscard' &&
           G.turn === 0 &&
           !G.handOver &&
@@ -11080,6 +11303,7 @@
       }
 
       function confirmNewGame() {
+        if (online.guestGame) { showModal('<h2>連線牌局</h2><p>只有房主可以結束連線牌局。</p>', [{ label: '知道了', primary: true, fn: hideModal }]); modalEscapable = true; return; }
         if (!G || G.phase === 'setup' || G.handNo < 1 || G.matchEnd) return;
         if (!document.getElementById('modal').hidden) return;
         if (!G.handOver) ensureHandInstantLedger();
