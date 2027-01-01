@@ -97,7 +97,7 @@
         --text-boost: calc(0.35 + 0.65 * var(--inv-fit));
         --pool-w: clamp(10px, min(3.3cqw, calc(9.5cqh - 42.2px)), 30px);
         --meld-w: clamp(13px, min(2.55cqw, 4.4cqh), 24px);
-        --meld-h: calc(var(--meld-w) * 1.4 + 1.2px);
+        --meld-h: calc(var(--meld-w) * 1.4);
         --hand-w: clamp(23px, 4.45cqw, 46px);
       }
 
@@ -402,8 +402,8 @@
           'self self self self self';
         --opp-w: clamp(14px, calc((100cqh - 300px) / 11), 30px);
 
-        --pool-h: calc(var(--pool-w) * 1.4 + 1.2px);
-        --meld-h: calc(var(--meld-w) * 1.4 + 1.2px);
+        --pool-h: calc(var(--pool-w) * 1.4);
+        --meld-h: calc(var(--meld-w) * 1.4);
       }
 
       .table .action-btn {
@@ -524,7 +524,7 @@
       }
       .tile.ding-claim-ding {
         outline: 3px solid #a855f7;
-        background: #f3e8fd;
+        --tile-face: #f3e8fd;
         position: relative;
         z-index: 2;
         box-shadow:
@@ -533,7 +533,7 @@
       }
       .tile.ding-claim-di-ding {
         outline: 3px solid #4ade80;
-        background: #e2f8e9;
+        --tile-face: #e2f8e9;
         position: relative;
         z-index: 2;
         box-shadow:
@@ -542,7 +542,7 @@
       }
       .tile.ding-claim-tian-ding {
         outline: 3px solid var(--gold);
-        background: #fbf2d8;
+        --tile-face: #fbf2d8;
         position: relative;
         z-index: 2;
         box-shadow:
@@ -780,7 +780,8 @@
 
       .opp-back {
         display: block;
-        border-radius: 4px;
+        aspect-ratio: 5 / 7;
+        border-radius: 15% / 10.714%;
         border: 1px solid rgba(0, 0, 0, 0.42);
         background: linear-gradient(160deg, #585e67, #3b3f46 55%, #26292e);
         box-shadow:
@@ -795,7 +796,7 @@
 
       .tile.win-side {
         outline: 3px solid var(--gold);
-        background: #fbf2d8;
+        --tile-face: #fbf2d8;
         position: relative;
         z-index: 2;
         box-shadow:
@@ -832,14 +833,10 @@
       }
       .opp-waits .tile.small {
         width: calc(var(--meld-w) * 0.72);
-        height: calc(var(--meld-h) * 0.72);
-        border-radius: 4px;
-        border-bottom-width: 2px;
       }
       .opp-waits .tile.small.rot90,
       .opp-waits .tile.small.rot270 {
         width: calc(var(--meld-h) * 0.72);
-        height: calc(var(--meld-w) * 0.72);
       }
       .seat-top .seat-headwrap {
         display: flex;
@@ -1117,7 +1114,6 @@
 
       #waits .tile.small {
         width: calc(var(--meld-w) * 0.78);
-        height: calc(var(--meld-h) * 0.78);
         flex: none;
       }
       #hint {
@@ -1156,10 +1152,6 @@
       }
       #self-melds .tile.small {
         width: calc(var(--meld-w) * var(--self-meld-scale, 1));
-        height: calc(var(--meld-h) * var(--self-meld-scale, 1));
-        border-width: calc(1px * var(--self-meld-scale, 1));
-        border-bottom-width: calc(3px * var(--self-meld-scale, 1));
-        border-radius: calc(6px * var(--self-meld-scale, 1));
       }
       #self-melds .meld {
         gap: calc(1.5px * var(--self-meld-scale, 1));
@@ -1317,7 +1309,7 @@
       }
       .hand-tile.drawn .tile {
         outline: 3px solid var(--gold);
-        background: #fbf2d8;
+        --tile-face: #fbf2d8;
         transform: translateY(-4px);
         box-shadow: 0 7px 16px rgba(0, 0, 0, 0.38);
       }
@@ -1333,7 +1325,7 @@
 
       .hand-tile.drawn.no-discard .tile {
         outline: none;
-        background: var(--tile-bg);
+        --tile-face: var(--tile-bg);
       }
       .hand-tile.no-discard:hover .tile,
       .hand-tile.no-discard:focus-visible .tile {
@@ -1347,7 +1339,7 @@
       }
       .hand-tile.selected .tile {
         outline: 3px solid var(--gold);
-        background: #fff0be;
+        --tile-face: #fff0be;
         transform: translateY(calc(var(--hand-w) * -0.3));
         box-shadow:
           0 14px 24px rgba(0, 0, 0, 0.48),
@@ -1367,13 +1359,13 @@
       .hand-tile.dragging .tile {
         transition: none;
         outline: 3px solid var(--gold);
-        background: #fff0be;
+        --tile-face: #fff0be;
         box-shadow:
           0 18px 30px rgba(0, 0, 0, 0.55),
           0 0 0 1px rgba(216, 182, 106, 0.55);
       }
       .hand-tile.drag-ready .tile {
-        background: #ffe9a8;
+        --tile-face: #ffe9a8;
         box-shadow:
           0 18px 30px rgba(0, 0, 0, 0.55),
           0 0 0 3px rgba(216, 182, 106, 0.85);
@@ -1397,9 +1389,6 @@
 
       .hand-tile .drag-preview .tile {
         width: 100%;
-        height: 100%;
-        border-radius: 10px;
-        background: var(--tile-bg);
         transform: none;
         outline: none;
         transition: none;
@@ -1407,7 +1396,7 @@
         animation: drag-preview-in 0.14s ease-out;
       }
       .hand-tile .drag-preview.ready .tile {
-        background: #ffe9a8;
+        --tile-face: #ffe9a8;
       }
       @keyframes drag-preview-in {
         from {
@@ -1442,13 +1431,12 @@
 
       .tile {
         display: inline-block;
-        background: var(--tile-bg);
-        border: 1px solid var(--tile-edge);
-        border-bottom: 3px solid var(--tile-edge-dark);
-        border-radius: 6px;
+        background: transparent;
+        border: 0;
+        border-radius: 15% / 10.714%;
         box-shadow: var(--tile-shadow);
         width: 30px;
-        height: 43.2px;
+        aspect-ratio: 5 / 7;
         vertical-align: middle;
         overflow: hidden;
         flex: none;
@@ -1457,16 +1445,18 @@
       }
       .tile.small {
         width: var(--meld-w);
-        height: var(--meld-h);
       }
 
       .tile.pool-tile {
         width: var(--pool-w);
-        height: var(--pool-h);
-        border-radius: calc(var(--pool-w) * 0.16);
-        box-shadow:
-          0 1px 2px rgba(0, 0, 0, 0.24),
-          inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      }
+      .pool-bottom .tile.pool-ding,
+      .pool-top .tile.pool-ding {
+        margin: 0 calc((var(--pool-w) - var(--pool-h)) / 2);
+      }
+      .pool-left .tile.pool-ding,
+      .pool-right .tile.pool-ding {
+        margin: calc((var(--pool-w) - var(--pool-h)) / 2) 0;
       }
 
       .tile.pool-last {
@@ -1476,64 +1466,51 @@
       }
       .tile.big {
         width: var(--hand-w);
-        height: calc(var(--hand-w) * 1.4 + 1.2px);
       }
       .tile.big.rot90,
       .tile.big.rot270 {
-        width: calc(var(--hand-w) * 1.4 + 1.2px);
-        height: var(--hand-w);
+        width: calc(var(--hand-w) * 1.4);
       }
       .tile.flower {
-        background: #fff6e8;
         color: #c2410c;
       }
 
-      .tile.rot90 {
-        border-left: 3px solid var(--tile-edge-dark);
-        border-bottom: 1px solid var(--tile-edge);
-      }
+      .tile.rot90,
       .tile.rot270 {
-        border-right: 3px solid var(--tile-edge-dark);
-        border-bottom: 1px solid var(--tile-edge);
-      }
-      .tile.rot180 {
-        border-top: 3px solid var(--tile-edge-dark);
-        border-bottom: 1px solid var(--tile-edge);
+        aspect-ratio: 7 / 5;
       }
       .tile.pool-tile.rot90,
       .tile.pool-tile.rot270 {
         width: var(--pool-h);
-        height: var(--pool-w);
       }
       .tile.small.rot90,
       .tile.small.rot270 {
         width: var(--meld-h);
-        height: var(--meld-w);
       }
 
       .tile.opp,
       .seat-top .opp-back {
         width: var(--opp-w);
-        height: calc(var(--opp-w) * 1.4 + 1.2px);
       }
       .tile.opp.rot90,
       .tile.opp.rot270,
       .seat-left .opp-back,
       .seat-right .opp-back {
-        width: calc(var(--opp-w) * 1.4 + 1.2px);
-        height: var(--opp-w);
+        width: calc(var(--opp-w) * 1.4);
+      }
+      .seat-left .opp-back,
+      .seat-right .opp-back {
+        aspect-ratio: 7 / 5;
       }
 
       .seat-melds .tile.small {
         width: calc(var(--meld-w) * var(--seat-meld-scale, 1));
-        height: calc(var(--meld-h) * var(--seat-meld-scale, 1));
       }
       .seat-left .tile.small.rot90,
       .seat-left .tile.small.rot270,
       .seat-right .tile.small.rot90,
       .seat-right .tile.small.rot270 {
         width: calc(var(--meld-h) * var(--seat-meld-scale, 1));
-        height: calc(var(--meld-w) * var(--seat-meld-scale, 1));
       }
       .meld {
         display: inline-flex;
@@ -1929,16 +1906,13 @@
       }
       .fan-ex .tile {
         width: 27px;
-        height: 38.8px;
-        border-radius: 5px;
       }
       .fan-ex .die {
         width: 30px;
         height: 30px;
       }
       .fan-ex .tile.rot90 {
-        width: 38.8px;
-        height: 27px;
+        width: 37.8px;
       }
       .fan-ex .tile.fan-hl {
         outline: 2px solid var(--gold);
@@ -2234,7 +2208,7 @@
         flex: 0 1 28px;
         width: 28px;
         height: auto;
-        aspect-ratio: 40/57.2;
+        aspect-ratio: 5 / 7;
         min-width: 0;
       }
       .settle-group .tile,
@@ -2251,7 +2225,7 @@
 
       .settle-tiles .tile.win-tile {
         outline: 3px solid var(--gold);
-        background: #fbf2d8;
+        --tile-face: #fbf2d8;
         box-shadow:
           0 6px 14px rgba(0, 0, 0, 0.35),
           0 0 0 4px var(--gold-soft);
@@ -2260,14 +2234,14 @@
       }
 
       .settle-row .tile.win-tile {
-        flex: 0 1 40.04px;
-        width: 40.04px;
+        flex: 0 1 39.2px;
+        width: 39.2px;
         height: auto;
-        aspect-ratio: 57.2/40;
+        aspect-ratio: 7 / 5;
         align-self: center;
       }
       .settle-group-win .tile.win-tile {
-        flex: 1 1 40.04px;
+        flex: 1 1 39.2px;
       }
 
       .settle-from {
@@ -2573,11 +2547,9 @@
         }
         #last-action .tile.small {
           width: 15px;
-          height: 22.2px;
         }
         #last-action .tile.small.rot90 {
-          width: 22.2px;
-          height: 15px;
+          width: 21px;
         }
         .seat-top .opp-main {
           gap: 2px;
@@ -3464,27 +3436,33 @@
         h4: C_GREEN,
       };
 
-      function tileSVG(inner, cls) {
+      function tileSVG(inner, cls, fill) {
         cls = cls || '';
+        inner =
+          '<rect x="0.7" y="0.7" width="38.6" height="54.6" rx="5.3" style="fill:var(--tile-face,' +
+          (fill || '#fffdf5') +
+          ')" stroke="#ddd5c4" stroke-width="1.4"/>' +
+          '<path d="M1 52.8h38v1.5a5.3 5.3 0 0 1-5.3 5.3H6.3A5.3 5.3 0 0 1 1 54.3z" fill="#c2b696"/>' +
+          inner;
         if (/(^| )rot90( |$)/.test(cls))
           return (
-            '<svg viewBox="0 0 56 40" aria-hidden="true" focusable="false"><g transform="translate(56 0) rotate(90)">' +
+            '<svg viewBox="0 0 56 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g transform="translate(56 0) rotate(90)">' +
             inner +
             '</g></svg>'
           );
         if (/(^| )rot270( |$)/.test(cls))
           return (
-            '<svg viewBox="0 0 56 40" aria-hidden="true" focusable="false"><g transform="translate(0 40) rotate(-90)">' +
+            '<svg viewBox="0 0 56 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g transform="translate(0 40) rotate(-90)">' +
             inner +
             '</g></svg>'
           );
         if (/(^| )rot180( |$)/.test(cls))
           return (
-            '<svg viewBox="0 0 40 56" aria-hidden="true" focusable="false"><g transform="translate(40 56) rotate(180)">' +
+            '<svg viewBox="0 0 40 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g transform="translate(40 56) rotate(180)">' +
             inner +
             '</g></svg>'
           );
-        return '<svg viewBox="0 0 40 56" aria-hidden="true" focusable="false">' + inner + '</svg>';
+        return '<svg viewBox="0 0 40 56" preserveAspectRatio="none" aria-hidden="true" focusable="false">' + inner + '</svg>';
       }
       function tileHTML(id, cls) {
         return (
@@ -3514,7 +3492,8 @@
               f[1] +
               '</text>' +
               svgText(47.2, 14.5, FLOWER_COLOR[f], FLOWERCH[f]),
-            cls
+            cls,
+            '#fff6e8'
           ) +
           '</span>'
         );
@@ -5322,7 +5301,9 @@
           var pool = poolElOf(ev.from), rect = layoutRect(pool);
           if (!rect) return null;
           var size = Math.max(18, Math.min(rect.w, rect.h) / 3);
-          return { rect: { x: rect.x + rect.w / 2 - size / 2, y: rect.y + rect.h / 2 - size / 2, w: size, h: size * 1.35 }, rot: SEAT_ROT[ev.from] };
+          var rot = SEAT_ROT[ev.from], horiz = rot === 90 || rot === 270;
+          var w = horiz ? size * 1.4 : size, h = horiz ? size : size * 1.4;
+          return { rect: { x: rect.x + rect.w / 2 - w / 2, y: rect.y + rect.h / 2 - h / 2, w: w, h: h }, rot: rot };
         }
         if (ev.sourceKind === 'meld') return captureMeldTile(ev.from, ev.tile);
         return captureHandTile(ev.seat, ev.tile);
@@ -5339,7 +5320,7 @@
           else if (ev.type === 'discard') {
             playDiscardSound(true);
             var pool = poolElOf(ev.seat), dest = pool && pool.children.length ? pool.children[pool.children.length - 1] : null;
-            if (dest) flyTileTo(ev.tile, guestEventSource(ev), dest, SEAT_ROT[ev.seat], 'pool:' + ev.seat + ':' + (pool.children.length - 1));
+            if (dest) flyTileTo(ev.tile, guestEventSource(ev), dest, (SEAT_ROT[ev.seat] + (ev.ding ? 90 : 0)) % 360, 'pool:' + ev.seat + ':' + (pool.children.length - 1));
           } else if (ev.type === 'meld') meldFeedback(ev.seat, ev.meldIndex, ev.tile, guestEventSource(ev), ev.destTileIdx, ev.faceDown, true);
           else if (ev.type === 'win') winFeedback(ev.winners, ev.tile, ev.winners.map(function () { return guestEventSource(ev); }), true);
           else if (ev.type === 'flower') {
@@ -5653,7 +5634,7 @@
         return (G && G.aiLevels && G.aiLevels[pIdx]) || 2;
       }
 
-      var GAME_VERSION = 'v0.9.9z';
+      var GAME_VERSION = 'v0.9.10a';
       var SAVE_STORAGE_KEY = 'gang-shi-tai-pai-save';
       var SAVE_VERSION = 1;
       var resumeState = null;
@@ -7114,7 +7095,6 @@
         el.style.left = src.rect.x + 'px';
         el.style.top = src.rect.y + 'px';
         el.style.width = src.rect.w + 'px';
-        el.style.height = src.rect.h + 'px';
         layer.appendChild(el);
         if (hideKey) flyHides.push({ key: hideKey, until: Date.now() + FLY_MS });
         applyFeedbackState();
@@ -10863,7 +10843,7 @@
             var isLast = G.lastDiscard && G.lastDiscard.from === i && idx === p.discards.length - 1;
 
             var rot = p.discardDing[idx] ? (base + 90) % 360 : base;
-            return tileHTML(t, 'pool-tile' + rotCls(rot) + (isLast ? ' pool-last' : ''));
+            return tileHTML(t, 'pool-tile' + rotCls(rot) + (p.discardDing[idx] ? ' pool-ding' : '') + (isLast ? ' pool-last' : ''));
           })
           .join('');
       }
