@@ -5059,7 +5059,7 @@
       var SUPABASE_URL = 'https://epzmtvudowobksresvue.supabase.co';
       var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwem10dnVkb3dvYmtzcmVzdnVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg4MTY2ODYsImV4cCI6MjExNDM5MjY4Nn0.clwRiCtbN33HO7k-AAig20dOxqRIZ5w-mv8bx_p23rs';
       var SUPABASE_SESSION_KEY = 'gang-shi-tai-pai-supabase-session';
-      var online = { code: '', isHost: false, mySeat: null, seats: null, status: '', error: '', busy: false, pollTimer: null, startedNotified: false, pendingJoinSeat: null, pendingCopy: false, initDone: false, lastStateJson: '', gameActive:false, hostGame:false, guestGame:false, humanSeats:[0], prompts:{}, promptSeq:0, viewSeq:0, guestSeq:0, guestPrompt:null, guestDingArmed:false, guestModalPromptId:0, endDesc:null, endSeq:0, guestEndSeq:0, lastActionId:0, actionTimer:null, viewTimer:null, publishTimer:null, publishing:false, publishQueued:false, dingArmedBySeat:{}, diDingPassedBySeat:{} };
+      var online = { code: '', isHost: false, mySeat: null, seats: null, status: '', error: '', busy: false, pollTimer: null, startedNotified: false, pendingJoinSeat: null, pendingCopy: false, initDone: false, lastStateJson: '', gameActive:false, hostGame:false, guestGame:false, humanSeats:[0], prompts:{}, promptSeq:0, viewSeq:0, guestSeq:0, guestPrompt:null, guestDingArmed:false, guestModalPromptId:0, endDesc:null, endSeq:0, guestEndSeq:0, lastActionId:0, actionTimer:null, viewTimer:null, publishTimer:null, publishing:false, publishQueued:false, dingArmedBySeat:{}, diDingPassedBySeat:{}, rtSocket:null, rtCode:'', rtJoined:false, rtRef:0, rtHeartbeat:null, rtReconnect:null, rtConnecting:false, actionPolling:false, viewPolling:false };
       try { var roomParam = new URLSearchParams(window.location.search).get('room') || ''; if (/^[A-Za-z0-9]{4,16}$/.test(roomParam)) online.code = roomParam.toUpperCase(); } catch (e) {}
       var currentRoomCode = online.code;
       function onlineActive() { return !!online.code && !!online.seats; }
@@ -5106,13 +5106,63 @@
           });
         });
       }
+
+      function rtTopic() { return 'realtime:mj-room:' + online.code; }
+      function rtSend(topic, event, payload, ref) {
+        if (!online.rtSocket || online.rtSocket.readyState !== 1) return false;
+        try { online.rtSocket.send(JSON.stringify({ topic: topic, event: event, payload: payload || {}, ref: ref || null })); return true; } catch (e) { return false; }
+      }
+      function rtBroadcast(event, payload) {
+        if (!online.code || !online.rtJoined) return false;
+        return rtSend(rtTopic(), 'broadcast', { type: 'broadcast', event: event, payload: payload || {} });
+      }
+      function rtHandle(msg) {
+        if (!msg || msg.topic !== rtTopic()) return;
+        if (msg.event === 'phx_reply' && msg.payload && msg.payload.status === 'ok') { online.rtJoined = true; if (online.hostGame) pollHostActions(); if (online.guestGame) pollGuestView(); return; }
+        if (msg.event !== 'broadcast' || !msg.payload) return;
+        var data = msg.payload.payload || {};
+        if (msg.payload.event === 'action' && online.hostGame) { pollHostActions(); window.setTimeout(pollHostActions, 120); }
+        else if (msg.payload.event === 'view' && online.guestGame && (!data.seq || data.seq > online.guestSeq)) pollGuestView();
+        else if (msg.payload.event === 'room' && G && G.phase === 'setup') fetchRoom();
+      }
+      function stopRealtime() {
+        if (online.rtHeartbeat) window.clearInterval(online.rtHeartbeat);
+        if (online.rtReconnect) window.clearTimeout(online.rtReconnect);
+        online.rtHeartbeat = null; online.rtReconnect = null; online.rtJoined = false; online.rtConnecting = false;
+        if (online.rtSocket) { var ws = online.rtSocket; online.rtSocket = null; online.rtCode = ''; try { ws.onclose = null; ws.close(); } catch (e) {} }
+      }
+      function startRealtime() {
+        if (!online.code || online.rtConnecting || (online.rtSocket && online.rtCode === online.code && online.rtSocket.readyState <= 1)) return;
+        if (online.rtSocket && online.rtCode !== online.code) stopRealtime();
+        online.rtConnecting = true;
+        ensureSession().then(function (sess) {
+          if (!online.code) { online.rtConnecting = false; return; }
+          var ws = new WebSocket(SUPABASE_URL.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SUPABASE_ANON_KEY) + '&vsn=1.0.0');
+          online.rtSocket = ws; online.rtCode = online.code;
+          ws.onopen = function () {
+            online.rtConnecting = false;
+            rtSend(rtTopic(), 'phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, private: false }, access_token: sess.access_token }, String(++online.rtRef));
+            if (online.rtHeartbeat) window.clearInterval(online.rtHeartbeat);
+            online.rtHeartbeat = window.setInterval(function () { rtSend('phoenix', 'heartbeat', {}, String(++online.rtRef)); }, 25000);
+          };
+          ws.onmessage = function (ev) { try { rtHandle(JSON.parse(ev.data)); } catch (e) {} };
+          ws.onerror = function () { try { ws.close(); } catch (e) {} };
+          ws.onclose = function () {
+            if (online.rtSocket !== ws) return;
+            online.rtSocket = null; online.rtJoined = false; online.rtConnecting = false;
+            if (online.rtHeartbeat) window.clearInterval(online.rtHeartbeat);
+            online.rtHeartbeat = null;
+            if (online.code && !online.rtReconnect) online.rtReconnect = window.setTimeout(function () { online.rtReconnect = null; startRealtime(); }, 1000);
+          };
+        }).catch(function () { online.rtConnecting = false; });
+      }
       function applyRoomState(state) {
         if (!state || !state.code) return;
         online.code = state.code; online.isHost = !!state.is_host; online.status = state.status || 'lobby';
         online.seats = (state.seats || []).slice().sort(function (a, b) { return a.seat - b.seat; });
         online.mySeat = null;
         online.seats.forEach(function (x) { if (x.is_you) online.mySeat = x.seat; });
-        online.error = ''; setRoomUrl(state.code);
+        online.error = ''; setRoomUrl(state.code); startRealtime();
         var json = JSON.stringify(state);
         var changed = json !== online.lastStateJson; online.lastStateJson = json;
         if (online.status === 'started' && !online.isHost && online.mySeat !== null && !online.guestGame) startGuestGame();
@@ -5123,7 +5173,7 @@
         online.pollTimer = window.setInterval(function () {
           if (!online.code || online.busy || typeof G === 'undefined' || !G || G.phase !== 'setup') return;
           rpc('mj_get_room', { p_code: online.code }).then(applyRoomState).catch(function (e) { var t = onlineErrorText(e); if (online.error !== t) { online.error = t; Renderer.render(); } });
-        }, 2000);
+        }, 1000);
       }
       function stopPolling() { if (online.pollTimer) { window.clearInterval(online.pollTimer); online.pollTimer = null; } }
       function fetchRoom() {
@@ -5137,7 +5187,7 @@
         });
       }
       function initOnlineLobby() { if (online.initDone || !online.code) return; online.initDone = true; fetchRoom(); }
-      function resetOnlineLobby() { stopPolling(); stopOnlineGame(); NAMES = ['你', '下家', '對家', '上家']; online.code = ''; online.isHost = false; online.mySeat = null; online.seats = null; online.status = ''; online.error = ''; online.startedNotified = false; online.pendingJoinSeat = null; online.pendingCopy = false; online.initDone = false; online.lastStateJson = ''; setRoomUrl(''); }
+      function resetOnlineLobby() { stopPolling(); stopRealtime(); stopOnlineGame(); NAMES = ['你', '下家', '對家', '上家']; online.code = ''; online.isHost = false; online.mySeat = null; online.seats = null; online.status = ''; online.error = ''; online.startedNotified = false; online.pendingJoinSeat = null; online.pendingCopy = false; online.initDone = false; online.lastStateJson = ''; setRoomUrl(''); }
       function createOnlineRoom() {
         if (!playerName) { online.pendingCopy = true; showNamePrompt(false); return Promise.resolve(false); }
         online.busy = true;
@@ -5165,21 +5215,21 @@
       function joinOnlineSeat(serverSeat) {
         if (!playerName) { online.pendingJoinSeat = serverSeat; showNamePrompt(false); return; }
         online.busy = true;
-        rpc('mj_join_room', { p_code: online.code, p_nickname: playerName, p_seat: serverSeat }).then(function (state) { applyRoomState(state); startPolling(); }).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); }).then(function () { online.busy = false; });
+        rpc('mj_join_room', { p_code: online.code, p_nickname: playerName, p_seat: serverSeat }).then(function (state) { applyRoomState(state); startPolling(); rtBroadcast('room', {}); }).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); }).then(function () { online.busy = false; });
       }
       function setOnlineAi(serverSeat, mode) {
         online.busy = true;
         var cur = online.seats && online.seats[serverSeat];
         var chain = cur && cur.kind === 'ai' ? rpc('mj_remove_ai', { p_code: online.code, p_seat: serverSeat }) : Promise.resolve();
-        chain.then(function () { return rpc('mj_add_ai', { p_code: online.code, p_seat: serverSeat, p_level: modeToLevel(mode) }); }).then(applyRoomState).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); }).then(function () { online.busy = false; });
+        chain.then(function () { return rpc('mj_add_ai', { p_code: online.code, p_seat: serverSeat, p_level: modeToLevel(mode) }); }).then(function (state) { applyRoomState(state); rtBroadcast('room', {}); }).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); }).then(function () { online.busy = false; });
       }
       function removeOnlineAi(serverSeat) {
         online.busy = true;
-        rpc('mj_remove_ai', { p_code: online.code, p_seat: serverSeat }).then(applyRoomState).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); }).then(function () { online.busy = false; });
+        rpc('mj_remove_ai', { p_code: online.code, p_seat: serverSeat }).then(function (state) { applyRoomState(state); rtBroadcast('room', {}); }).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); }).then(function () { online.busy = false; });
       }
       function changeOnlineName() {
         if (!onlineActive() || online.mySeat === null) return;
-        rpc('mj_change_name', { p_code: online.code, p_nickname: playerName }).then(applyRoomState).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); });
+        rpc('mj_change_name', { p_code: online.code, p_nickname: playerName }).then(function (state) { applyRoomState(state); rtBroadcast('room', {}); }).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); });
       }
       function isOnlineGame() { return !!(online.gameActive && (online.hostGame || online.guestGame)); }
       function isHumanSeat(i) { return online.hostGame ? online.humanSeats.indexOf(i) >= 0 : i === 0; }
@@ -5190,7 +5240,7 @@
         if (online.actionTimer) window.clearInterval(online.actionTimer);
         if (online.viewTimer) window.clearInterval(online.viewTimer);
         if (online.publishTimer) window.clearTimeout(online.publishTimer);
-        online.actionTimer = null; online.viewTimer = null; online.publishTimer = null;
+        online.actionTimer = null; online.viewTimer = null; online.publishTimer = null; online.actionPolling = false; online.viewPolling = false; online.publishing = false; online.publishQueued = false;
         online.gameActive = false; online.hostGame = false; online.guestGame = false;
         online.prompts = {}; online.guestPrompt = null; online.endDesc = null; online.lastActionId = 0;
       }
@@ -5209,7 +5259,7 @@
         setOnlineNames(0);
         clearSavedGame();
         GameController.dispatch({ type: 'newGame', mode: onlineLevels() });
-        startActionPolling();
+        startRealtime(); startActionPolling(); pollHostActions();
         schedulePublishViews();
       }
       function startGuestGame() {
@@ -5219,8 +5269,8 @@
         setOnlineNames(online.mySeat || 0);
         clearSavedGame();
         setHint('房主已開始，正在同步牌局…');
-        pollGuestView();
-        if (!online.viewTimer) online.viewTimer = window.setInterval(pollGuestView, 700);
+        startRealtime(); pollGuestView();
+        if (!online.viewTimer) online.viewTimer = window.setInterval(pollGuestView, 250);
       }
       function rotSeat(seat, base) { return seat === null || seat === undefined ? seat : (seat - base + 4) % 4; }
       function rotArr(arr, base) { return [0, 1, 2, 3].map(function (i) { return arr ? arr[(base + i) % 4] : null; }); }
@@ -5272,8 +5322,11 @@
       }
       function schedulePublishViews() {
         if (!online.hostGame || !G || G.phase === 'setup') return;
+        if (online.publishing) { online.publishQueued = true; return; }
         if (online.publishTimer) return;
-        online.publishTimer = window.setTimeout(function () { online.publishTimer = null; publishViews(); }, 60);
+        online.publishTimer = 1;
+        var run = function () { online.publishTimer = null; publishViews(); };
+        if (window.queueMicrotask) window.queueMicrotask(run); else window.setTimeout(run, 0);
       }
       function publishViews() {
         if (!online.hostGame || !G || G.phase === 'setup') return;
@@ -5282,9 +5335,10 @@
         var views = online.humanSeats.filter(function (s) { return s !== 0; }).map(function (s) { return { seat: s, view: makeView(s) }; });
         if (!views.length) return;
         online.publishing = true;
-        rpc('mj_publish_views', { p_code: online.code, p_views: views }).catch(function () {}).then(function () {
+        var seq = online.viewSeq;
+        rpc('mj_publish_views', { p_code: online.code, p_views: views }).then(function () { rtBroadcast('view', { seq: seq }); }).catch(function () {}).then(function () {
           online.publishing = false;
-          if (online.publishQueued) { online.publishQueued = false; schedulePublishViews(); }
+          if (online.publishQueued) { online.publishQueued = false; publishViews(); }
         });
       }
       function setPrompt(seat, prompt) {
@@ -5297,32 +5351,32 @@
       function clearPrompts() { online.prompts = {}; schedulePublishViews(); }
       function startActionPolling() {
         if (online.actionTimer) return;
-        online.actionTimer = window.setInterval(pollHostActions, 700);
+        online.actionTimer = window.setInterval(pollHostActions, 250);
       }
       function pollHostActions() {
-        if (!online.hostGame || online.busy) return;
+        if (!online.hostGame || online.busy || online.actionPolling) return;
+        online.actionPolling = true;
         rpc('mj_get_actions', { p_code: online.code, p_after: online.lastActionId }).then(function (rows) {
-          if (!rows || !rows.length) return;
-          var maxId = online.lastActionId;
-          rows.forEach(function (row) {
-            maxId = Math.max(maxId, row.id);
-            try { handleGuestAction(row.seat, row.action || {}); } catch (e) {}
-          });
+          rows = (rows || []).filter(function (row) { return row.id > online.lastActionId; }).sort(function (a, b) { return a.id - b.id; });
+          if (!rows.length) return;
+          var maxId = rows[rows.length - 1].id;
           online.lastActionId = maxId;
+          rows.forEach(function (row) { try { handleGuestAction(row.seat, row.action || {}); } catch (e) {} });
           rpc('mj_ack_actions', { p_code: online.code, p_up_to: maxId }).catch(function () {});
           schedulePublishViews();
-        }).catch(function () {});
+        }).catch(function () {}).then(function () { online.actionPolling = false; });
       }
       function sendGuestAction(action) {
         if (!online.guestGame) return;
         showActions([]);
-        rpc('mj_send_action', { p_code: online.code, p_action: action }).then(function () { window.setTimeout(pollGuestView, 250); }).catch(function (e) { setHint(onlineErrorText(e)); pollGuestView(); });
+        rtBroadcast('action', { seat: online.mySeat }); rpc('mj_send_action', { p_code: online.code, p_action: action }).then(function () { rtBroadcast('action', { seat: online.mySeat }); pollGuestView(); window.setTimeout(pollGuestView, 120); }).catch(function (e) { setHint(onlineErrorText(e)); pollGuestView(); });
       }
       function pollGuestView() {
-        if (!online.guestGame) return;
+        if (!online.guestGame || online.viewPolling) return;
+        online.viewPolling = true;
         rpc('mj_get_view', { p_code: online.code }).then(function (view) {
           if (view && view.state && view.seq > online.guestSeq) applyGuestView(view);
-        }).catch(function () {});
+        }).catch(function () {}).then(function () { online.viewPolling = false; });
       }
       function applyGuestView(view) {
         online.guestSeq = view.seq;
@@ -5460,7 +5514,7 @@
           else if (action.type === 'discard') guestDiscard(seat, action);
           return;
         }
-        if (prompt.kind === 'claim') { claimDecision(seat, action.want || 'pass'); return; }
+        if (prompt.kind === 'claim') { var pc0 = G.pendingClaim; claimDecision(seat, action.want || 'pass'); if (pc0 && G.pendingClaim === pc0 && !(seat in pc0.decisions)) schedulePublishViews(); return; }
         if (prompt.kind === 'robKong') { robKongDecision(seat, !!action.choice); return; }
         if (prompt.kind === 'robDarkKong') { robDarkKongDecision(seat, !!action.choice); return; }
       }
@@ -5500,7 +5554,7 @@
           if (!online.isHost) return;
           online.busy = true;
           rpc('mj_start_room', { p_code: online.code }).then(function (state) {
-            applyRoomState(state);
+            applyRoomState(state); rtBroadcast('room', {});
             startHostGame();
           }).catch(function (e) { online.error = onlineErrorText(e); Renderer.render(); }).then(function () { online.busy = false; });
           return;
@@ -5525,7 +5579,7 @@
         return (G && G.aiLevels && G.aiLevels[pIdx]) || 2;
       }
 
-      var GAME_VERSION = 'v0.9.9v';
+      var GAME_VERSION = 'v0.9.9x';
       var SAVE_STORAGE_KEY = 'gang-shi-tai-pai-save';
       var SAVE_VERSION = 1;
       var resumeState = null;
@@ -8072,6 +8126,7 @@
         pc.decisions[seat] = !!choice;
         if (seat !== 0) setPrompt(seat, null);
         if (pc.waiting.every(function (s) { return s in pc.decisions; })) finishRobKongDecisions();
+        else if (pc.waiting.indexOf(0) >= 0 && !(0 in pc.decisions)) showRobKongPrompt();
         else { showActions([]); setHint('等待其他玩家決定是否搶槓…'); GameController.commit(); }
       }
       function finishRobKongDecisions() {
@@ -8099,6 +8154,7 @@
         pc.decisions[seat] = !!choice;
         if (seat !== 0) setPrompt(seat, null);
         if (pc.waiting.every(function (s) { return s in pc.decisions; })) finishRobDarkKongDecisions();
+        else if (pc.waiting.indexOf(0) >= 0 && !(0 in pc.decisions)) showRobDarkKongPrompt();
         else { showActions([]); setHint('等待其他玩家決定是否搶暗槓…'); GameController.commit(); }
       }
       function finishRobDarkKongDecisions() {
@@ -8831,6 +8887,7 @@
         pc.decisions[seat] = cloneJSON(want);
         if (seat !== 0) setPrompt(seat, null);
         if (Object.keys(pc.humanCanBySeat).every(function (key) { return key in pc.decisions; })) finishClaimDecisions();
+        else if (pc.humanCanBySeat[0] && !(0 in pc.decisions)) showClaimPrompt();
         else { showActions([]); setHint('等待其他玩家決定是否上碰槓食…'); GameController.commit(); }
       }
       function finishClaimDecisions() {
