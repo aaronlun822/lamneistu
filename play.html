@@ -491,11 +491,6 @@
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
       }
-      .p-debt {
-        font-size: calc(0.78rem * var(--text-boost));
-        color: #e3b86b;
-        font-variant-numeric: tabular-nums;
-      }
       .badge {
         font-size: calc(0.7rem * var(--text-boost));
         font-weight: 800;
@@ -1093,14 +1088,6 @@
       #self-info .badge {
         flex: none;
       }
-      #self-info .p-debt {
-        flex: 0 1 auto;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        min-width: 0;
-      }
-
       #waits {
         font-weight: 700;
         font-size: calc(0.92rem * var(--text-boost));
@@ -4994,7 +4981,7 @@
         return (G && G.aiLevels && G.aiLevels[pIdx]) || 2;
       }
 
-      var GAME_VERSION = 'v0.9.9n';
+      var GAME_VERSION = 'v0.9.9p';
       var SAVE_STORAGE_KEY = 'gang-shi-tai-pai-save';
       var SAVE_VERSION = 1;
       var resumeState = null;
@@ -9141,14 +9128,14 @@
             lines.push(
               '拉：' +
                 NAMES[ev.payer] +
-                ' 舊債 ' +
+                ' 累積欠 ' +
                 fmt(ev.oldDebt) +
-                ' ×1.5 ＋ 新番 ' +
+                ' ×1.5 ＋ 本局 ' +
                 ev.fan +
                 dealerNote(ev) +
                 '，累積欠 ' +
                 NAMES[ev.payee] +
-                ' ' +
+                ' 共 ' +
                 fmt(ev.newDebt) +
                 ' 番' +
                 (roundedUp ? '（向上進位）' : '') +
@@ -10031,12 +10018,6 @@
             '</span>';
         return html;
       }
-      function debtHTML(i) {
-        var debts = [];
-        for (var b = 0; b < 4; b++) if (G.debt[i][b] > 0) debts.push('欠' + NAMES[b] + ' ' + fmt(G.debt[i][b]));
-        return debts.length ? '<div class="p-debt">' + debts.join('；') + '</div>' : '';
-      }
-
       function handsRevealed() {
         return !!(G.players[0].ding || G.handOver);
       }
@@ -10160,7 +10141,6 @@
           '<span class="p-score">' +
           fmt(p.score) +
           ' 番</span></div>' +
-          debtHTML(i) +
           (i === 2 ? waitsBlock : '') +
           '</div>';
         if (i === 2) return '<div class="opp-main">' + handBlock + meldsBlock + '</div>' + headBlock;
@@ -10376,8 +10356,7 @@
           badgesHTML(0) +
           '<span class="p-score">' +
           fmt(p.score) +
-          ' 番</span>' +
-          debtHTML(0);
+          ' 番</span>';
 
         document.getElementById('self-melds').innerHTML =
           (p.flowers.length
